@@ -13,8 +13,8 @@ libodom is a library for building an application from independently selected mod
 
 | Backend ID (actual or reserved design name) | Algorithm | Dependency | Intended purpose | Status |
 |---|---|---|---|---|
-| mherb.ekf | Extended KF | mherb/kalman | Default low overhead planar | Implemented, registry change CI pending |
-| mherb.ukf | Unscented KF | mherb/kalman | Nonlinear planar | Adapter implemented, CI pending |
+| mherb.ekf | Extended KF | mherb/kalman | Default low overhead planar | Implemented; GCC/Clang CI passed |
+| mherb.ukf | Unscented KF | mherb/kalman | Nonlinear planar | Implemented; GCC/Clang CI passed |
 | mherb.sr_ekf | Square-root EKF | mherb/kalman | Covariance conditioning | Planned |
 | mherb.sr_ukf | Square-root UKF | mherb/kalman | Nonlinear conditioning | Planned |
 | mrpt.iekf | Iterated EKF | MRPT | Relinearized observation update | Candidate |
@@ -42,7 +42,7 @@ auto backend = registry.create("mherb.ekf");
 // Validate non-null before passing it into Fusion.
 ```
 
-Link odom::odom plus the selected targets odom::mherb and/or odom::mherb_ukf. Disable both optional modules to build without mherb headers. Configure LIBODOM_KALMAN_INCLUDE_DIR for pinned offline builds. Other modules must follow the same pattern with separate optional build targets. Registration is explicit, not automatically discovered.
+Default build enables EKF only. Enable UKF with `-DLIBODOM_WITH_MHERB_UKF=ON`. Link odom::odom plus the selected targets odom::mherb and/or odom::mherb_ukf. Disable both optional modules to build without mherb headers. Configure LIBODOM_KALMAN_INCLUDE_DIR for pinned offline builds. Other modules must follow the same pattern with separate optional build targets. Registration is explicit, not automatically discovered.
 
 ## Compatibility and safety
 
