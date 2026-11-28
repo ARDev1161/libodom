@@ -5,7 +5,7 @@ add_library(odom src/fusion.cpp src/planar_estimator.cpp src/planar_models.cpp s
 target_link_libraries(odom PUBLIC Eigen3::Eigen)
 add_library(odom::odom ALIAS odom)
 option(LIBODOM_WITH_MHERB "Build the mherb EKF backend" ON)
-option(LIBODOM_WITH_MHERB_UKF "Build the mherb UKF backend" ON)
+option(LIBODOM_WITH_MHERB_UKF "Build the mherb UKF backend" OFF)
 set(LIBODOM_KALMAN_INCLUDE_DIR "" CACHE PATH "Offline path containing kalman/ExtendedKalmanFilter.hpp")
 if(LIBODOM_WITH_MHERB OR LIBODOM_WITH_MHERB_UKF)
   if(NOT LIBODOM_KALMAN_INCLUDE_DIR)

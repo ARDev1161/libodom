@@ -16,6 +16,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
-      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release
+      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB_UKF=ON
+      - run: cmake --build build --parallel 2
+      - run: ctest --test-dir build --output-on-failure
+
+  module_selection:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: core-only
+            ekf: 'OFF'
+            ukf: 'OFF'
+          - profile: ekf-only
+            ekf: 'ON'
+            ukf: 'OFF'
+          - profile: ukf-only
+            ekf: 'OFF'
+            ukf: 'ON'
+    name: modules (${{ matrix.profile }})
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB=${{ matrix.ekf }} -DLIBODOM_WITH_MHERB_UKF=${{ matrix.ukf }}
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
