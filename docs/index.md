@@ -36,6 +36,7 @@ backends
 measurements
 runtime_configuration
 roadmap
+execution_plan
 validation
 adr/0001-scope
 adr/0002-numerical-backends

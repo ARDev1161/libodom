@@ -5,6 +5,7 @@ Documentation-only branch. Code lives in [dev](https://github.com/ARDev1161/libo
 - [Measurement contract](docs/measurements.md)
 - [Runtime configuration](docs/runtime_configuration.md)
 - [Roadmap](docs/roadmap.md)
+- [Detailed execution plan](docs/execution_plan.md)
 - [Validation](docs/validation.md)
 - [Architecture decisions](docs/adr/0001-scope.md)
 - [Development rules](AGENTS.md)

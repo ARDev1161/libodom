@@ -1,0 +1,203 @@
+# Detailed execution plan
+
+## Current position — update on every run
+
+- Active milestone: **M0 — architecture and execution baseline**
+- Current substep: **M0.03 — TODO**
+- Next permitted action: audit the current dev API against goals and contracts.
+- Last verified implementation: [e5be85b](https://github.com/ARDev1161/libodom/commit/e5be85bc29405ecb606b7e2a11cfc8450f58d28f); [CI 46203726870](https://github.com/ARDev1161/libodom/actions/runs/46203726870) success.
+- Pending CI for current step: none.
+- Blockers: none known; detailed architecture review remains open.
+- Last update: 2026-11-29, initial plan.
+- Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
+
+## Execution protocol
+
+This file is the single source of truth for the next permitted substep. Read it, roadmap, relevant architecture/contracts and AGENTS.md on both branches before working. Exactly one substep per hourly iteration, including any work necessary to repair that same substep. Each row is a bounded deliverable with an acceptance condition. If a row is too large, first split it into stable child IDs (e.g. M7.06a) with one deliverable each, preserve dependencies and stop; do not tackle several unrelated steps in a run. Do not renumber completed IDs.
+
+Status: TODO / IN PROGRESS / WAIT CI / PASS / BLOCKED / NOT APPLICABLE. PASS requires actual implementation or documentation artifact as appropriate, evidence, commit and all relevant green CI. NOT APPLICABLE requires explicit documented reason and owner approval for removing a committed capability. Do not advance on failed or pending CI; next run checks the exact head and fixes or waits for the same step. If blocked on owner input or hardware, report precisely and stop rather than invent data or skip. Candidate integrations may produce a documented no-go; do not present a rejected candidate as supported. Ask owner before dropping a planned capability or changing scope.
+
+Code and tests in dev; plans/docs/site in documentation; main release-only. Never force-push or overwrite concurrent work. Use latest branch heads, compare-and-set updates where possible. At start verify previous progress/CI and branch heads; if another run has an active change, do not duplicate it. At finish update this header, row status, evidence (commit SHA, workflow links and conclusions, limitations), and roadmap milestone status as appropriate. Record WAIT CI if the run has not finished. If CI fails, fix the same substep on the next iteration; no unrelated changes. Each run reports what changed, which CI jobs passed/failed/pending, blockers, and next permitted ID. Do not equate green synthetic tests with production safety. Functionality first, focused tests. No custom filter/optimizer recursion where a suitable upstream implementation exists. No live robot movement, deployment, release or main merge without explicit owner approval. No automatic action in other repositories without permission. Core must remain sensor-agnostic; optional backends may declare stricter requirements. No absolute promise of safe continued movement from insufficient observations.
+
+## Substeps
+
+### M0 — Architecture and execution baseline
+Milestone acceptance: Approved project direction; documented API, safety, backend and milestone contracts; explicit unresolved decisions.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M0.01 | PASS | Define scope, branch separation, normalized observations and transform conventions | Existing architecture and contracts; documentation commits 6be0e3e, 3e15fb9. |
+| M0.02 | PASS | Approve lightweight, fault-tolerant, sensor-agnostic, composable-backend direction | Owner approved direction in conversation; goals and backends catalog committed. This does not approve unreviewed implementation details. |
+| M0.03 | TODO | Audit current dev API against goals and measurement contracts; publish concise gap list and resolve noncontroversial discrepancies in docs | Document checked interfaces, exact gaps and decisions; any safety/contract ambiguity requiring owner input is BLOCKED. No implementation changes in this step. |
+
+### M1 — Core facade and registry foundation
+Milestone acceptance: Compilable facade, independent same-type sources, generations, time/TF validation, injectable estimator, compiler CI.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M1.01 | PASS | Implement Fusion facade, registry, source generation and lifecycle | 7b39254; CI 46198778419. |
+| M1.02 | PASS | Validate observations, resolve timestamped extrinsics, reject invalid/stale inputs | 7b39254; CI 46198778419. |
+| M1.03 | PASS | Exercise injected backend and duplicate sensor types | 7b39254; CI 46198778419. Full transactional behavior is M3. |
+
+### M2 — Lightweight recursive estimator and composable model foundation
+Milestone acceptance: EKF/UKF from upstream, independent optional build targets, interchangeable motion/model contracts, numerical and nominal trajectory checks.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M2.01 | PASS | Implement six-state planar estimator with wheel, gyro, local flow and heading models | 83a4761; CI 46201517943; superseded numerical recursion. |
+| M2.02 | PASS | Replace in-house EKF with pinned external mherb/kalman adapter | c11b1a3; CI 46201855582. |
+| M2.03 | PASS | Implement backend factory registry and upstream UKF adapter | 5d22ed4; CI 46203581420. |
+| M2.04 | PASS | Make EKF default, UKF opt-in; validate independent builds | e5be85b; CI 46203726870. |
+| M2.05 | TODO | Extract current constant-body-velocity transition and process noise behind IMotionModel; preserve numerical behavior | Inject existing model through constructor; same EKF/UKF scenario remains green. |
+| M2.06 | TODO | Introduce motion-model factory/metadata and state-layout compatibility | Custom compatible motion model can be selected; incompatible layout rejected; no fixed sensor requirement. |
+| M2.07 | TODO | Define measurement model descriptor with dimension, periodic rows, frames, temporal requirements and observed components | Built-in descriptors and custom registration; dimension/capability mismatch rejected before fusion. |
+| M2.08 | TODO | Separate pure observation prediction/residual/Jacobian contract and adapt existing models without regressions | EKF/UKF share same model; retain circular residual semantics; finite-difference check of representative nonlinear model. |
+| M2.09 | TODO | Add differential-drive constraint as optional uncertain pseudo-observation; retain unconstrained planar default | Configurable lateral noise, no mandatory zero lateral velocity; test slip and disabled constraint. |
+| M2.10 | TODO | Add deterministic nominal replay fixtures for straight, rotation, arc, stationary and rotated/offset sensors | Both filters replay same observations; compare truth and finite covariance; include AHRS angle wrap. |
+| M2.11 | TODO | Check numerical conditioning, covariance PSD and bounded prediction across gaps | Fix demonstrable numerical regressions without reimplementing filter mathematics; document limitations. |
+| M2.12 | TODO | Close M2 baseline with evidence review and installable example for choosing EKF/UKF | Nominal acceptance green, runnable example. Slip adaptive improvement explicitly deferred to M5. |
+
+### M3 — Runtime configuration, chronology and bounded recovery
+Milestone acceptance: Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M3.01 | TODO | Add validated batch configuration transaction for sources | All-or-nothing add/remove/enable/noise changes; failed transaction leaves state unchanged. |
+| M3.02 | TODO | Define and implement source reset epoch and sequence restart | Reject stale handles/queued observations; replacement does not reset odom. |
+| M3.03 | TODO | Introduce bounded reorder queue with deterministic equal-stamp ordering | Configurable capacity/watermark; reject or report overflow; serialized writer. |
+| M3.04 | TODO | Add per-source freshness and timestamp/clock diagnostics | Last arrival vs measurement timestamps; no mixed clock domains; clear stale status. |
+| M3.05 | TODO | Define backend temporal capabilities and delay policy | Reject unsupported late observations explicitly; never pretend timestamp rewinding succeeded. |
+| M3.06 | TODO | Implement bounded Gaussian checkpoints for compatible recursive estimator | State, covariance, stamp and compatible history metadata captured; deterministic restore. |
+| M3.07 | TODO | Implement bounded delayed replay for supported recursive backends | Reorder and replay within budget; rollback on failure; compare ordered reference. |
+| M3.08 | TODO | Implement explicit reset and history invalidation contract | Reset epochs, local continuity vs deliberate reset events; invalid pending entries removed. |
+| M3.09 | TODO | Validate live disable, re-add, timeout and recovery under reordered input | No stale generations, no unannounced pose jump; green CI; close M3. |
+
+### M4 — Local/global estimator composition
+Milestone acceptance: Independent global alignment, map correction, uncertainty and one continuous odom output.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M4.01 | TODO | Define local/global roles, anchor state and common-time composition API | Explicit valid/invalid outputs; no global pose before anchor. |
+| M4.02 | TODO | Add bounded local pose lookup/interpolation with uncertainty semantics | Queries outside supported history return explicit failure. |
+| M4.03 | TODO | Implement absolute planar pose normalization and map-from-odom transform composition | Known synthetic anchor matches at same timestamp; local pose unchanged. |
+| M4.04 | TODO | Connect an external Gaussian filter for global alignment with conservative uncertainty policy | Repeated correlated local evidence not double-counted; uncertainty limitations explicit. |
+| M4.05 | TODO | Add global position-only model and partial anchor validity | Position cannot imply independently observed yaw; offset applied. |
+| M4.06 | TODO | Implement explicit global relocalization/reset and correction event API | Global correction may jump; local state remains continuous. |
+| M4.07 | TODO | Add local/global composition example and regression replay | EKF local + compatible global estimator; no anchor/dropout/relocalization scenarios; close M4. |
+
+### M5 — Fault tolerance, adaptive trust and observability
+Milestone acceptance: No mandatory sensor, safe partial validity, source recovery, correlation policy, measurable fault scenarios.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M5.01 | TODO | Define health state machine, reason codes and per-source configurable timeout/quality policy | Distinct configured covariance, health, trust and freshness; no mandatory sensor. |
+| M5.02 | TODO | Implement freshness/timeout health transitions and source diagnostics | A silent source becomes stale; unaffected sources continue. |
+| M5.03 | TODO | Expose per-observation innovation statistics from compatible backends | NIS uses predicted uncertainty and actual measurement dimension; unsupported statistics explicit. |
+| M5.04 | TODO | Implement robust innovation gate with configurable thresholds and reason counters | Extreme outlier rejected atomically; no change to estimator on rejection. |
+| M5.05 | TODO | Implement bounded adaptive covariance scaling with hysteresis and recovery | Trust decreases on quality/consistency evidence and recovers gradually; no arbitrary overconfidence. |
+| M5.06 | TODO | Implement ambiguous-disagreement handling and independent evidence policy | Two disagreeing sensors cannot identify culprit without independent evidence; expose ambiguity. |
+| M5.07 | TODO | Add source provenance and dependency/correlation groups | AHRS/gyro, VIO/IMU and shared hardware failure groups represented separately from topic IDs. |
+| M5.08 | TODO | Reject known duplicate evidence and unsupported correlations conservatively | Tests use shared provenance; no independent fusion of known duplicated data. |
+| M5.09 | TODO | Implement planar observed-subspace/axis validity and uncertainty tracking | Use recent information and motion-model assumptions; no false full validity from gyro-only or stale predictions. |
+| M5.10 | TODO | Handle no-source prediction, bounded outage and recovery without deadlocking at max_time_gap | Explicit degraded/invalid status, uncertainty growth, controlled resume/reanchor contract. |
+| M5.11 | TODO | Add wheel-only and complete camera-twist-only cold start and continuous replay | Each sufficient source works without IMU; partial flow or gyro reports only observed components. |
+| M5.12 | TODO | Add systematic dropout/reconnect matrix across supported source combinations | Disable all but one then recover; shared camera+IMU outage; no unannounced reset. |
+| M5.13 | TODO | Add plausible biased wheel/slip and low-texture camera-quality scenarios | Compare adaptive vs fixed-trust and wheel-only baselines; record when fault attribution is impossible. |
+| M5.14 | TODO | Add low-overhead benchmark for healthy and degraded EKF/UKF paths | Report CPU/RAM, p95/p99 latency, scenario rates and machine; do not invent target thresholds. |
+| M5.15 | TODO | Close fault-tolerance acceptance and review remaining safety limitations | Evidence links, known failure modes; navigation policy belongs to application. |
+
+### M6 — Extended sensor and motion models
+Milestone acceptance: Camera/relative odometry, pose/range/bearing models and independent sensor instances.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M6.01 | TODO | Define interval measurement and two-endpoint geometry/reset semantics | Relative pose references both timestamps; capabilities and covariance tangent explicit. |
+| M6.02 | TODO | Add planar relative-pose measurement support to compatible temporal estimator | Use proper joint temporal uncertainty or explicitly reject; no naive independent increments. |
+| M6.03 | TODO | Add normalized floor optical-flow metric twist/delta adapter contract | Scale/height/texture/rotation quality and observed axes explicit; no raw CV in core. |
+| M6.04 | TODO | Add complete planar camera odometry model including yaw when observable | Downward camera supports single-source operation only with metric scale and observable rotation. |
+| M6.05 | TODO | Add VIO and LiDAR odometry normalized adapters including reset/provenance semantics | Relative or absolute frames explicit; correlated upstream evidence checked. |
+| M6.06 | TODO | Add known-landmark pose/ArUco observation model | Known landmark transform and uncertainty; ambiguous detection handled explicitly. |
+| M6.07 | TODO | Add UWB/range scalar nonlinear model with lever arm | Known anchor, correct Jacobian, singular range handling. |
+| M6.08 | TODO | Add bearing and absolute position models with angular residuals | Degenerate geometry explicitly handled; no forced triangulation. |
+| M6.09 | TODO | Add dynamic mount model requirements and one supported velocity case | Endpoint transforms and relative mount twist where needed; reject unavailable motion information. |
+| M6.10 | TODO | Add additional planar motion models: omnidirectional and Ackermann, with configurable uncertainty | Model selection independent of sensor type; tests with slip and compatible state layout. |
+| M6.11 | TODO | Run heterogeneous replay with multiple same-type sensors and landmark/range updates | Check geometry, epochs and supported capabilities; close M6. |
+
+### M7 — Optional advanced Gaussian and graph backend modules
+Milestone acceptance: Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M7.01 | TODO | Extend backend descriptors with supported model/state/temporal/output requirements | Configuration rejects incompatible combinations; no silent fallback. |
+| M7.02 | TODO | Review and adapt upstream square-root EKF as separately selectable target | Pinned dependency, covariance conditioning and zero-dt/initialization checks; common replay. |
+| M7.03 | TODO | Review and adapt upstream square-root UKF as separately selectable target | Sigma refresh, angle charts, numerical failures and common replay. |
+| M7.04 | TODO | Audit MRPT EKF/IEKF/UKF API, license, footprint and model compatibility | Record go/no-go with source references; split integrations into separate steps if needed. |
+| M7.05 | TODO | Integrate first approved MRPT Gaussian adapter, preferably IEKF | Independent CMake target and actual common replay; blocked if no suitable adapter. |
+| M7.06 | TODO | Integrate additional approved MRPT EKF/UKF variants one at a time | Independent IDs and CI per variant; split into child steps before coding if more than one adapter is needed. |
+| M7.07 | TODO | Evaluate external linear KF and CKF implementations separately for useful compatible models | Pin candidates only after license/API review; record applicability and go/no-go. |
+| M7.08 | TODO | Integrate approved linear KF module for strictly linear model combinations | Reject nonlinear model configuration; no homegrown filter recursion. |
+| M7.09 | TODO | Integrate approved CKF module | Verify nonlinear observation, angle behavior and fault replay. |
+| M7.10 | TODO | Review IMM library and composition contract with multiple motion models | Verify license/API, transition probabilities and common state compatibility. |
+| M7.11 | TODO | Implement approved IMM adapter and mode diagnostics | Use existing algorithm; bounded modes, shared evidence not counted twice. |
+| M7.12 | TODO | Add optional GTSAM dependency with pinned version and isolated CMake target | Core-only build unaffected; graph dependency builds in CI. |
+| M7.13 | TODO | Implement sensor-agnostic planar fixed-lag graph state and motion factors | No required IMU; existing GTSAM optimizer; bounded window. |
+| M7.14 | TODO | Connect wheel, gyro and flow factors to GTSAM adapter | Same normalized measurements and lever arms; one-source compatible behavior. |
+| M7.15 | TODO | Add relative/absolute factors and delayed graph updates | Fixed lag expiry explicit; current local pose output semantics documented. |
+| M7.16 | TODO | Integrate GTSAM batch optimizer as offline reference module | Same replay input, trajectory and uncertainty limitations; no real-time claim. |
+| M7.17 | TODO | Evaluate Ceres window optimizer and marginalization/covariance contract | Proceed only with suitable existing approach; no fake support. |
+| M7.18 | TODO | Integrate approved Ceres window adapter if feasible | Bounded window, uncertainty and explicit failure; independent dependency. |
+| M7.19 | TODO | Evaluate Holistic Fusion adapter against IMU/temporal/pose contracts | Optional IMU-centric profile only; document incompatibilities and failure behavior. |
+| M7.20 | TODO | Integrate approved Holistic Fusion adapter if feasible | Pin upstream, enforce its IMU requirement at profile boundary; no requirement imposed on core. |
+| M7.21 | TODO | Define compatible Gaussian posterior export/import and transactional runtime switch | Time/frame/layout checks, rollback, continuity; no lossy graph/particle conversion. |
+| M7.22 | TODO | Implement runtime switching between compatible Gaussian modules | No pose reset; bad switch rolls back; test EKF/UKF. |
+| M7.23 | TODO | Run common replay and performance comparison across available modules | Accuracy, consistency, CPU/RAM/latency, build independence; publish evidence and close M7. |
+
+### M8 — Multi-hypothesis global localization
+Milestone acceptance: Particle/mixture output, radio fingerprints and explicit global ambiguity.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M8.01 | TODO | Define global multi-hypothesis posterior and bounded hypothesis output API | Weights, frames and validity; no forced mean/covariance flattening. |
+| M8.02 | TODO | Review and pin MRPT particle filter dependency and observation interfaces | License/API/footprint and resampling policy documented. |
+| M8.03 | TODO | Implement particle global estimator adapter with motion propagation | Bounded particle budget, no mandatory IMU, deterministic seeded replay. |
+| M8.04 | TODO | Add landmark/range likelihood adapter for particle estimator | Ambiguous measurements retain multiple hypotheses. |
+| M8.05 | TODO | Define radio fingerprint input, location hypotheses and calibrated likelihood contract | Wi-Fi/BLE observations treated as uncertain, not exact pose. |
+| M8.06 | TODO | Implement fingerprint likelihood ingestion and global hypothesis update | Ambiguous rooms retained; provenance and bounded memory. |
+| M8.07 | TODO | Implement confidence-gated map alignment selection and relocalization | No unjustified global jump; local odom independent. |
+| M8.08 | TODO | Evaluate optional Gaussian-mixture representation and reusable library | Record go/no-go; if approved, split into concrete integration steps. |
+| M8.09 | TODO | Validate ambiguous/global recovery replay and resource limits | Compare particle and available Gaussian/global modes; close M8. |
+
+### M9 — ROS 2 and deployment integration
+Milestone acceptance: Separate odom_ros2 integration, TF ownership, hardware replay and Yocto deployment readiness.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M9.01 | TODO | Define ROS 2 integration package/API and parameters from stable core contracts | Document messages, lifecycle and backend selection; no ROS in core. |
+| M9.02 | TODO | Prepare core CMake install/export and external consumer smoke | Install selected targets; independent core consumer compiles. |
+| M9.03 | TODO | Create odom_ros2 repository/package only with owner approval or use existing authorized repo | If repo creation/permissions require user, mark BLOCKED; do not create unauthorized resources. |
+| M9.04 | TODO | Implement TF2 provider and normalized timestamp handling | Correct frames and timestamps; missing TF explicit. |
+| M9.05 | TODO | Implement configurable subscriptions for multiple odometry/twist/IMU sources | Dynamic instances, no fixed mandatory topic. |
+| M9.06 | TODO | Publish odometry, covariance, validity and source diagnostics | One owner per TF edge; no duplicate map/odom broadcaster. |
+| M9.07 | TODO | Connect runtime lifecycle/configuration and backend choices to ROS 2 | Atomic updates or explicit rejection, no silent switching. |
+| M9.08 | TODO | Add ROS 2 bag replay fixture and launch smoke | Recorded inputs, correct time semantics; no live robot commands. |
+| M9.09 | TODO | Prepare offline Yocto recipe/toolchain build on arm64 | Pinned sources, optional dependencies, reproducible build evidence. |
+| M9.10 | TODO | Benchmark QCM6490/RB3 hardware using owner-provided logs or approved access | If unavailable mark BLOCKED; no invented device results. |
+| M9.11 | TODO | Prepare operator-supervised real robot validation protocol | Safety and stop criteria; no remote motion or deployment without explicit approval. |
+| M9.12 | TODO | Record owner-approved hardware results and release readiness review | Hardware evidence required; main merge and release need explicit approval. |
+
+### M10 — SE(3) and additional advanced motion models
+Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M10.01 | TODO | Define SE(3) tangent, covariance, state layouts and manifold model contract | Explicit frame convention; no Euler singularity in orientation representation. |
+| M10.02 | TODO | Review reusable SE(3) geometry and external error-state filter libraries | License/API/pinning and sensor requirements; record decision. |
+| M10.03 | TODO | Implement 3D noninertial constant-twist model using approved geometry library | No mandatory IMU; compatible full-twist source; gravity not fabricated. |
+| M10.04 | TODO | Add 3D pose/twist and gyroscope observation models | Frame/lever-arm and covariance consistency. |
+| M10.05 | TODO | Connect compatible 3D Gaussian numerical backend | Common interface, manifold update, partial observability; independent target if needed. |
+| M10.06 | TODO | Integrate approved ESKF backend with optional inertial profile | Bias and gravity semantics; declare IMU requirement for inertial profile only. |
+| M10.07 | TODO | Add 3D acceleration/AHRS models with bias and correlation policy | Specific force and gravity sign documented; shared IMU evidence controlled. |
+| M10.08 | TODO | Add 6DoF trajectory and outage replay, 2D regression and resource comparison | No regressions to lightweight core; close M10 with evidence. |
+
+## Run log
+- 2026-11-29: plan initialized; prior M1 and M2.01–04 evidence retained. First task M0.03. Project goals and backend split approved by owner; detailed implementation choices remain subject to review. No code changed by this planning commit.
