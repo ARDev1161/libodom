@@ -1,0 +1,3 @@
+# ADR 0002 — reuse numerical estimators
+Status: accepted direction.
+Use established external filtering/optimization libraries rather than maintaining EKF/UKF mathematics. Initial dependency: MIT mherb/kalman, pinned 9f40c2f7bedb08e964297a00a2b9360036590896; C++11 headers, Eigen. Optional CMake backend target; offline header path for Yocto. No upstream types in the public interface. Standard EKF uses upstream inverse and subtractive covariance update; check numerical behavior in CI and scenarios. UKF is not yet supported; evaluate angular state handling, positive definite initialization and sequential measurement updates before enabling. GTSAM can be a separate estimator. Prioritize source lifecycle, calibration, timing, correlation and health.
