@@ -3,8 +3,8 @@ Status vocabulary: PLANNED / IN PROGRESS / PASS / BLOCKED. PASS requires impleme
 | ID | Scope | Acceptance | Initial status |
 |---|---|---|---|
 | M0 | Architecture, measurement semantics, configuration, branch separation | Reviewed contracts and roadmap | IN PROGRESS |
-| M1 | Compilable facade, source registry, clock/geometry contracts, injected backend, demo | Two same-type instances, runtime enable/disable, explicit status, deterministic smoke; GCC/Clang CI | IN PROGRESS |
-| M2 | Planar EKF + motion model, wheel twist, gyro, offset optical flow | Straight/turn, offset signs, covariance PSD, slip scenario vs wheel-only baseline | PLANNED |
+| M1 | Compilable facade, source registry, clock/geometry contracts, injected backend, demo | Two same-type instances, runtime enable/disable, explicit status, deterministic smoke; GCC/Clang CI | PASS |
+| M2 | Planar EKF + motion model, wheel twist, gyro, offset optical flow | Straight/turn, offset signs, covariance PSD, slip scenario vs wheel-only baseline | IN PROGRESS |
 | M3 | Runtime transactions, bounded timestamp queue/history, delay/replay | Invalid config rollback, stale generations, out-of-order replay or explicit rejection | PLANNED |
 | M4 | Global alignment, absolute pose and reset/relocalization interface | Global correction never jumps local pose; no global validity before anchor | PLANNED |
 | M5 | Health, innovation gating, correlated input policy, fault recovery | Outlier, timeout, sensor disagreement, no false certainty under dropout | PLANNED |
@@ -16,4 +16,6 @@ Status vocabulary: PLANNED / IN PROGRESS / PASS / BLOCKED. PASS requires impleme
 Release readiness requires actual hardware evidence, install/export consumer test, performance and diagnostics. No automatic main merge.
 
 ## Implementation evidence
-- M1 initial facade: [7b39254](https://github.com/ARDev1161/libodom/commit/7b3925407a2f0f20ee73c7fc982a0f1f7436d778). Registry, per-instance generation, timestamped transforms, injectable fixture backend, runtime enable/disable, covariance validation and one smoke scenario. CI configured, no run observed at initial check. Not a production estimator; transactional configuration, separate model registry and real EKF remain open. M0 review remains pending.
+- M1 initial facade: [7b39254](https://github.com/ARDev1161/libodom/commit/7b3925407a2f0f20ee73c7fc982a0f1f7436d778). Registry, per-instance generation, timestamped transforms, injectable fixture backend, runtime enable/disable, covariance validation and one smoke scenario. [GCC/Clang CI passed](https://github.com/ARDev1161/libodom/actions/runs/46198778419). Not a production estimator; transactional configuration remains open; model registry and EKF started in M2. M0 review remains pending.
+
+- M2 first EKF: [83a4761](https://github.com/ARDev1161/libodom/commit/83a4761264813032a8a347d993a6cef1ae573f41). Eigen, six planar states, rigid sensor extrinsics, injectable models for wheel twist, gyro, flow and aligned AHRS yaw, Joseph covariance update, synthetic arc and timeout scenario. [CI](https://github.com/ARDev1161/libodom/actions/runs/46201517943) queued at recording. Full observability, slip comparison, adaptive gating, IMU bias, correlation handling and hardware validation remain open. AHRS yaw must be aligned to the local reference; do not fuse it as independent of its own raw gyro.
