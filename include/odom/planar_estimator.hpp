@@ -8,6 +8,7 @@ using PlanarCovariance=Eigen::Matrix<double,6,6>;
 struct LinearizedObservation {
     Eigen::VectorXd residual;
     Eigen::MatrixXd jacobian; // derivative of prediction
+    std::vector<std::size_t> periodic_rows; // angle innovations in radians, modulo 2*pi
 };
 using PlanarModel=std::function<std::optional<LinearizedObservation>(
     const ResolvedMeasurement&,const PlanarState&)>;
@@ -20,6 +21,7 @@ struct PlanarOptions {
     double initial_velocity_variance{10.0};
     double validity_timeout{0.5};
     double max_time_gap{5.0};
+    double initial_pose_variance{1e-9}; // local gauge, strictly positive for sigma-point filters
 };
 // Nonlinear callbacks are evaluated at arbitrary candidate states, not only at the
 // current mean. A future UKF adapter must handle circular residuals explicitly.
@@ -40,7 +42,7 @@ public:
     virtual Status correct(PlanarState& x,PlanarCovariance& p,
         const ObservationFunction&,const Eigen::MatrixXd& noise) const=0;
 };
-// Provided by the optional mherb backend target.
+// Provided by the optional mherb EKF backend target.
 std::unique_ptr<const IPlanarFilter> make_mherb_ekf();
 class PlanarEstimator final : public IEstimatorBackend {
 public:

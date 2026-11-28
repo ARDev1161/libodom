@@ -1,4 +1,4 @@
-#include "odom/planar_estimator.hpp"
+#include "odom/backends/mherb.hpp"
 #include <cmath>
 #include <stdexcept>
 using namespace odom;
@@ -11,7 +11,16 @@ struct TF final:ITransformProvider{
     }
 };
 int main(){
-    Fusion f("base",std::make_unique<PlanarEstimator>(make_mherb_ekf()),std::make_shared<TF>());
+    BackendRegistry registry;
+#ifdef TEST_UKF
+    check(register_mherb_ukf(registry)==Status::ok);
+    auto backend=registry.create("mherb.ukf");
+#else
+    check(register_mherb_ekf(registry)==Status::ok);
+    auto backend=registry.create("mherb.ekf");
+#endif
+    check(bool(backend));
+    Fusion f("base",std::move(backend),std::make_shared<TF>());
     check(f.add_source({"l","flow_xy","left","odom"})==Status::ok);
     check(f.add_source({"r","flow_xy","right","odom"})==Status::ok);
     check(f.add_source({"g","gyro_z","base","odom"})==Status::ok);

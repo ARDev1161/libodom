@@ -28,6 +28,7 @@ std::optional<LinearizedObservation> evaluate(Kind kind,const ResolvedMeasuremen
     case Kind::flow:o.jacobian=v.topRows(2);break;
     case Kind::heading:
         if(m.measurement.value.size()!=1 || b.col(0).head<2>().norm()<1e-6) return std::nullopt;
+        o.periodic_rows={0};
         o.jacobian=Eigen::MatrixXd::Zero(1,6);o.jacobian(0,2)=1.;
         o.residual=Eigen::VectorXd::Constant(1,std::remainder(m.measurement.value[0]-x(2)-
             std::atan2(b(1,0),b(0,0)),2.*std::acos(-1.)));

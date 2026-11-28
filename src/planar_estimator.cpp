@@ -13,8 +13,9 @@ bool finite(const PlanarState& x,const PlanarCovariance& p){return x.allFinite()
 PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,PlanarOptions o,PlanarModelRegistry m):filter_(std::move(filter)),options_(std::move(o)),models_(std::move(m)){
     if(!filter_ || options_.reference_frame.empty() || !positive(options_.linear_accel_noise) ||
        !positive(options_.angular_accel_noise)||!positive(options_.initial_velocity_variance)||
-       !positive(options_.validity_timeout)||!positive(options_.max_time_gap)||options_.max_time_gap>60.)
+       !positive(options_.initial_pose_variance)||!positive(options_.validity_timeout)||!positive(options_.max_time_gap)||options_.max_time_gap>60.)
         throw std::invalid_argument("invalid planar options");
+    p_.topLeftCorner<3,3>().diagonal().setConstant(options_.initial_pose_variance);
     p_.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
 }
 bool PlanarEstimator::supports(const SourceConfig& c)const{
