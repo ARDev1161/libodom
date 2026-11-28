@@ -3,7 +3,7 @@ Status vocabulary: PLANNED / IN PROGRESS / PASS / BLOCKED. PASS requires impleme
 | ID | Scope | Acceptance | Initial status |
 |---|---|---|---|
 | M0 | Architecture, measurement semantics, configuration, branch separation | Reviewed contracts and roadmap | IN PROGRESS |
-| M1 | Compilable facade, source registry, clock/geometry contracts, injected backend, demo | Two same-type instances, runtime enable/disable, explicit status, deterministic smoke; GCC/Clang CI | PLANNED |
+| M1 | Compilable facade, source registry, clock/geometry contracts, injected backend, demo | Two same-type instances, runtime enable/disable, explicit status, deterministic smoke; GCC/Clang CI | IN PROGRESS |
 | M2 | Planar EKF + motion model, wheel twist, gyro, offset optical flow | Straight/turn, offset signs, covariance PSD, slip scenario vs wheel-only baseline | PLANNED |
 | M3 | Runtime transactions, bounded timestamp queue/history, delay/replay | Invalid config rollback, stale generations, out-of-order replay or explicit rejection | PLANNED |
 | M4 | Global alignment, absolute pose and reset/relocalization interface | Global correction never jumps local pose; no global validity before anchor | PLANNED |
@@ -14,3 +14,6 @@ Status vocabulary: PLANNED / IN PROGRESS / PASS / BLOCKED. PASS requires impleme
 | M9 | odom_ros2 separate repository, TF2/pluginlib/Nav2, BeerBot Yocto | Hardware replay then operator-supervised trials; no TF conflicts | PLANNED |
 | M10 | SE(3) / additional motion models | 3D trajectory and orientation tests; no regressions in planar mode | PLANNED |
 Release readiness requires actual hardware evidence, install/export consumer test, performance and diagnostics. No automatic main merge.
+
+## Implementation evidence
+- M1 initial facade: [7b39254](https://github.com/ARDev1161/libodom/commit/7b3925407a2f0f20ee73c7fc982a0f1f7436d778). Registry, per-instance generation, timestamped transforms, injectable fixture backend, runtime enable/disable, covariance validation and one smoke scenario. CI configured, no run observed at initial check. Not a production estimator; transactional configuration, separate model registry and real EKF remain open. M0 review remains pending.
