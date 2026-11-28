@@ -32,6 +32,7 @@ These are design targets, not claims of implemented or validated behavior. Accep
 :caption: Design and development
 
 architecture
+backends
 measurements
 runtime_configuration
 roadmap

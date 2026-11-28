@@ -1,0 +1,57 @@
+# Composable estimation backends
+
+libodom is a library for building an application from independently selected modules, not a single estimator. No backend may impose a specific mandatory sensor on the core. A backend may explicitly declare additional requirements; the application must reject incompatible configurations rather than silently switch estimators or fabricate data.
+
+## Extension tiers
+
+- IEstimatorBackend: general estimator API. Recursive filters, graph smoothers, particle estimators and complete external fusion engines plug in here. History, posterior representation and state layout belong to the selected backend.
+- IPlanarFilter: current six-state Gaussian numerical strategy (state and covariance, one nonlinear transition, one observation callback). EKF/UKF and compatible variants reuse PlanarEstimator and the same measurement models. This interface is not a universal graph or particle abstraction.
+- BackendRegistry: application-owned explicit factory catalog. Only linked and explicitly registered implementations appear. Unknown IDs return null. No global registry, runtime dlopen ABI, or silent fallback. Current metadata describes family, state layout, core IMU requirement, delayed measurement support and multiple-hypothesis capability. Detailed model/axis/time requirements, observable subspace and runtime switching remain future work.
+- Motion and measurement models, source lifecycle, health/trust, correlation, transforms, time and diagnostics remain independent components. The current motion model is still embedded in PlanarEstimator. Extract a separate motion interface before claiming arbitrary model composition.
+
+## Candidate module catalog
+
+| Backend ID (actual or reserved design name) | Algorithm | Dependency | Intended purpose | Status |
+|---|---|---|---|---|
+| mherb.ekf | Extended KF | mherb/kalman | Default low overhead planar | Implemented, registry change CI pending |
+| mherb.ukf | Unscented KF | mherb/kalman | Nonlinear planar | Adapter implemented, CI pending |
+| mherb.sr_ekf | Square-root EKF | mherb/kalman | Covariance conditioning | Planned |
+| mherb.sr_ukf | Square-root UKF | mherb/kalman | Nonlinear conditioning | Planned |
+| mrpt.iekf | Iterated EKF | MRPT | Relinearized observation update | Candidate |
+| mrpt.ekf / mrpt.ukf | EKF/UKF | MRPT | Alternative independent implementation / A/B | Candidate |
+| linear.kf | Linear KF | External library TBD | Linear compatible models only | Candidate |
+| cubature.ckf | Cubature KF | External library TBD | Nonlinear Gaussian alternative | Candidate |
+| error_state.ekf | Error-state KF | External library TBD | SE(3), manifold and bias estimation | Candidate |
+| imm.boxplus | Interacting multiple model | Boxplus-IMM | Mode changes with separate motion hypotheses | Candidate; license/API review |
+| gtsam.fixed_lag | Incremental fixed-lag smoother / iSAM2 | GTSAM | Sensor-agnostic temporal factors, delayed data | Planned |
+| gtsam.batch | Batch factor graph | GTSAM | Offline reference | Candidate |
+| mrpt.particle | Particle filter | MRPT | Ambiguous global localization / radio hypotheses | Planned |
+| holistic.fusion | Complete external engine | Holistic Fusion + GTSAM | IMU-centric advanced SE(3) configuration | Candidate; requires core IMU, must not be default |
+| ceres.window | Nonlinear least squares | Ceres | Alternative window optimizer | Candidate; marginalization and uncertainty contract needed |
+
+Candidate names are not registered factories or a promise of availability. Do not ship a stub as a supported backend. Evaluate dependency licenses, version pinning, cross-compilation, fault behavior and numeric stability before promoting a candidate. Prefer existing math, not homegrown filter recursions. KF is only meaningful for linear compatible state/observation models; IEKF here means iterated, not invariant EKF. Higher computation does not guarantee higher accuracy.
+
+## Build and choose
+
+```cpp
+#include "odom/backends/mherb.hpp"
+odom::BackendRegistry registry;
+odom::register_mherb_ekf(registry);
+odom::register_mherb_ukf(registry);
+auto backend = registry.create("mherb.ekf");
+// Validate non-null before passing it into Fusion.
+```
+
+Link odom::odom plus the selected targets odom::mherb and/or odom::mherb_ukf. Disable both optional modules to build without mherb headers. Configure LIBODOM_KALMAN_INCLUDE_DIR for pinned offline builds. Other modules must follow the same pattern with separate optional build targets. Registration is explicit, not automatically discovered.
+
+## Compatibility and safety
+
+A recursive Gaussian posterior cannot losslessly represent several location hypotheses or a graph history. Do not force all algorithms into a mean/covariance-only interface. A local recursive estimator and a separate global graph/particle estimator may run concurrently in a future composition; they must account for shared evidence and publish one coherent odom/map chain. Runtime switching is not supported yet: it needs compatible posterior transfer, time/frame alignment, rollback and continuity checks. No requirement to run every backend simultaneously. Some configurations cannot observe every axis; never claim full validity merely because a source is present.
+
+UKF initial local pose covariance is strictly positive; angular observations declare periodic rows. The current UKF adapter uses local angle charts, refreshes upstream sigma points at every correction and rejects excessive angular spread. It is not a global circular-distribution estimator. Square-root methods require further conditioning and zero-dt checks.
+
+## Verification
+
+Use identical timestamped normalized observation replay for all compatible backends: nominal trajectories, source-only configurations, dropout, slip, conflicting sensors, recovery, delayed updates, covariance consistency, CPU/RAM and tail latency. Compare accuracy and failure modes, not theoretical method rankings. Run core-only, EKF-only, UKF-only and multi-module build configurations. Budget history/particle count explicitly for advanced backends.
+
+References: [mherb/kalman](https://github.com/mherb/kalman), [MRPT Bayes](https://www.mrpt.org/Kalman_Filters), [GTSAM fixed lag](https://borglab.github.io/gtsam/fixedlagsmoother/), [Ceres](https://ceres-solver.org/), [Boxplus-IMM](https://github.com/TomLKoller/Boxplus-IMM), [Holistic Fusion](https://github.com/leggedrobotics/holistic_fusion).
