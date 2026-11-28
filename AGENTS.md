@@ -1,0 +1,2 @@
+# Development
+Work in dev, main release-only. See documentation branch for architecture and roadmap. Keep implementation out of documentation. Top-down: facade, contracts, end-to-end path, then algorithms. Add functional tests for significant behavior; do not mark milestones PASS without evidence. No ROS dependencies in core. Keep unsupported capabilities explicit. Do not merge main automatically.

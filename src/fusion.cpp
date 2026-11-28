@@ -1,0 +1,118 @@
+#include "odom/fusion.hpp"
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+#include <utility>
+
+namespace odom {
+namespace {
+bool finite(const std::vector<double>& v) {
+    return std::all_of(v.begin(), v.end(), [](double x){return std::isfinite(x);});
+}
+bool valid_measurement(const Measurement& m) {
+    const auto n = m.value.size();
+    if (!n || n > 64 || m.covariance.size() != n*n ||
+        !finite(m.value) || !finite(m.covariance) ||
+        (m.start_stamp && *m.start_stamp > m.stamp)) return false;
+    // Cholesky: M1 accepts positive definite observation noise only.
+    std::vector<double> l(n*n,0.0);
+    for (std::size_t i=0;i<n;++i) {
+        for (std::size_t j=0;j<=i;++j) {
+            double a=m.covariance[i*n+j], b=m.covariance[j*n+i];
+            if (std::abs(a-b)>1e-10*std::max({1.0,std::abs(a),std::abs(b)})) return false;
+            for (std::size_t k=0;k<j;++k) a-=l[i*n+k]*l[j*n+k];
+            if (!std::isfinite(a)) return false;
+            if (i==j) {
+                if (a<=0.0) return false;
+                l[i*n+j]=std::sqrt(a);
+            } else {
+                l[i*n+j]=a/l[j*n+j];
+                if (!std::isfinite(l[i*n+j])) return false;
+            }
+        }
+    }
+    return true;
+}
+bool valid_transform(const Transform& t) {
+    double norm=0;
+    for (double x:t.translation) if (!std::isfinite(x)) return false;
+    for (double x:t.rotation_xyzw) { if (!std::isfinite(x)) return false; norm+=x*x; }
+    return std::abs(norm-1.0)<1e-6;
+}
+}
+Fusion::Fusion(FrameId base, std::unique_ptr<IEstimatorBackend> backend,
+               std::shared_ptr<const ITransformProvider> transforms)
+    : base_(std::move(base)), backend_(std::move(backend)), transforms_(std::move(transforms)) {
+    if(base_.empty() || !backend_ || !transforms_) throw std::invalid_argument("invalid fusion dependencies");
+}
+Status Fusion::add_source(const SourceConfig& c) {
+    if(c.id.empty() || c.model.empty() || c.sensor_frame.empty() ||
+       c.reference_frame.empty() || !std::isfinite(c.noise_scale) ||
+       c.noise_scale<=0 || sources_.count(c.id) ||
+       next_generation_==std::numeric_limits<std::uint64_t>::max()) return Status::invalid_configuration;
+    if(!backend_->supports(c)) return Status::unsupported;
+    SourceDiagnostics d; d.source={c.id,next_generation_++}; d.enabled=c.enabled;
+    sources_.emplace(c.id,Entry{c,d,std::nullopt});
+    return Status::ok;
+}
+Status Fusion::remove_source(const SourceId& id) {
+    return sources_.erase(id) ? Status::ok : Status::unknown_source;
+}
+Status Fusion::set_enabled(const SourceId& id,bool enabled) {
+    auto it=sources_.find(id);
+    if(it==sources_.end()) return Status::unknown_source;
+    auto& e=it->second;
+    if(e.config.enabled==enabled) return Status::ok;
+    if(next_generation_==std::numeric_limits<std::uint64_t>::max()) return Status::invalid_configuration;
+    e.config.enabled=enabled;
+    e.diag.enabled=enabled;
+    e.diag.source.generation=next_generation_++;
+    e.last_sequence.reset();
+    e.diag.last_accepted_stamp.reset();
+    e.diag.last_status=Status::ok;
+    return Status::ok;
+}
+std::optional<SourceHandle> Fusion::source(const SourceId& id) const {
+    auto it=sources_.find(id);
+    if(it==sources_.end()) return std::nullopt;
+    return it->second.diag.source;
+}
+Status Fusion::submit(const Measurement& m) {
+    auto it=sources_.find(m.source.id);
+    if(it==sources_.end()) return Status::unknown_source;
+    auto& e=it->second;
+    auto reject=[&](Status s){++e.diag.rejected; e.diag.last_status=s; return s;};
+    if(m.source.generation!=e.diag.source.generation) return reject(Status::stale_generation);
+    if(!e.config.enabled) return reject(Status::disabled);
+    if(!valid_measurement(m)) return reject(Status::invalid_measurement);
+    if(e.last_sequence && m.sequence<=*e.last_sequence) return reject(Status::duplicate);
+    if(cursor_ && m.stamp<*cursor_) return reject(Status::out_of_order);
+    auto tf=transforms_->lookup(base_,e.config.sensor_frame,m.stamp);
+    if(!tf || !valid_transform(*tf)) return reject(Status::missing_transform);
+    std::optional<Transform> start;
+    if(m.start_stamp) {
+        start=transforms_->lookup(base_,e.config.sensor_frame,*m.start_stamp);
+        if(!start || !valid_transform(*start)) return reject(Status::missing_transform);
+    }
+    ResolvedMeasurement resolved{m,e.config,*tf,start};
+    const auto s=backend_->update(resolved);
+    if(s!=Status::ok) return reject(s);
+    cursor_=m.stamp;
+    e.last_sequence=m.sequence;
+    ++e.diag.accepted; e.diag.last_accepted_stamp=m.stamp; e.diag.last_status=Status::ok;
+    return Status::ok;
+}
+Status Fusion::advance(Stamp stamp) {
+    if(cursor_ && stamp<*cursor_) return Status::out_of_order;
+    auto s=backend_->advance(stamp);
+    if(s==Status::ok) cursor_=stamp;
+    return s;
+}
+Estimate Fusion::snapshot() const {return backend_->snapshot();}
+std::vector<SourceDiagnostics> Fusion::diagnostics() const {
+    std::vector<SourceDiagnostics> out;
+    for(const auto& item:sources_) out.push_back(item.second.diag);
+    return out;
+}
+} // namespace odom
