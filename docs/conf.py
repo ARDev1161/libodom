@@ -1,0 +1,9 @@
+project = "libodom"
+extensions = ["myst_parser", "sphinxcontrib.mermaid"]
+source_suffix = {".md": "markdown"}
+root_doc = "index"
+html_theme = "furo"
+html_title = "libodom documentation"
+exclude_patterns = ["_build"]
+myst_fence_as_directive = ["mermaid"]
+myst_heading_anchors = 3
