@@ -1,0 +1,33 @@
+#include "odom/planar_ekf.hpp"
+#include <cmath>
+#include <stdexcept>
+using namespace odom;
+void check(bool b){if(!b)throw std::runtime_error("planar scenario failure");}
+struct TF final:ITransformProvider{
+    std::optional<Transform> lookup(const FrameId& p,const FrameId& c,Stamp)const override{
+        if(p!="base")return std::nullopt;
+        Transform t;if(c=="left")t.translation[1]=.2;else if(c=="right")t.translation[1]=-.2;
+        else if(c!="base")return std::nullopt;return t;
+    }
+};
+int main(){
+    Fusion f("base",std::make_unique<PlanarEkf>(),std::make_shared<TF>());
+    check(f.add_source({"l","flow_xy","left","odom"})==Status::ok);
+    check(f.add_source({"r","flow_xy","right","odom"})==Status::ok);
+    check(f.add_source({"g","gyro_z","base","odom"})==Status::ok);
+    for(int i=0;i<=100;++i){
+        Stamp t=i*10000000LL;
+        check(f.submit({*f.source("l"),t,{},static_cast<unsigned>(i),{.3,0.},{.0001,0.,0.,.0001}})==Status::ok);
+        check(f.submit({*f.source("r"),t,{},static_cast<unsigned>(i),{.7,0.},{.0001,0.,0.,.0001}})==Status::ok);
+        check(f.submit({*f.source("g"),t,{},static_cast<unsigned>(i),{1.},{.0001}})==Status::ok);
+    }
+    auto e=f.snapshot();
+    check(e.local_valid&&!e.global_valid);
+    check(std::abs(e.body_twist[0]-.5)<.001&&std::abs(e.body_twist[5]-1.)<.001);
+    check(std::abs(e.odom_from_base.translation[0]-.5*std::sin(1.))<.005);
+    check(std::abs(e.odom_from_base.translation[1]-.5*(1.-std::cos(1.)))<.005);
+    check(e.twist_covariance&&(*e.twist_covariance)[0]>0.);
+    check(f.advance(2000000000LL)==Status::ok&&!f.snapshot().local_valid);
+    check(f.advance(9000000000LL)==Status::time_gap);
+    check(f.snapshot().stamp==2000000000LL);
+}

@@ -16,7 +16,7 @@ struct Transform {
 enum class Target { local, global, relocalization };
 enum class Status {
     ok, invalid_configuration, unknown_source, disabled, stale_generation,
-    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate
+    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure
 };
 struct SourceConfig {
     SourceId id;
@@ -26,6 +26,7 @@ struct SourceConfig {
     Target target{Target::local};
     bool enabled{true};
     double noise_scale{1.0};
+    bool rigid_mount{true};
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct Measurement {
@@ -48,6 +49,7 @@ struct Estimate {
     std::array<double, 6> body_twist{};
     std::optional<std::array<double, 36>> pose_covariance;
     std::optional<Transform> map_from_odom;
+    std::optional<std::array<double,36>> twist_covariance;
     bool local_valid{false};
     bool global_valid{false};
 };
