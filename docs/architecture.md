@@ -1,0 +1,27 @@
+# Architecture
+## Goal
+Continuous robot odometry and independent global localization from heterogeneous, asynchronous observations, for mobile robots. First release planar; SE(3) frame and pose contracts from the outset. No manipulation, mapping, driver or planner functionality.
+## Top-down data flow
+```mermaid
+flowchart TD
+ A[Application / future odom_ros2] --> F[Fusion facade]
+ F --> R[Source registry / config transaction]
+ F --> T[Timestamped transform provider]
+ F --> Q[Validation / bounded time queue]
+ Q --> H[Health / innovation gate]
+ H --> L[Local estimator]
+ H --> G[Global estimator]
+ L --> G
+ L --> O[Continuous odom state]
+ G --> P[Map correction and validity]
+ F --> D[Diagnostics and replay]
+```
+Public facade: configure, submit, advance, snapshot, diagnostics, reset. Source instance IDs are arbitrary unique strings, independent of sensor type. Model registry resolves a measurement model ID to implementation. A single model can serve many source instances with independent calibration, noise, timing and health. Core receives normalized observations, not ROS messages. ROS adapter/pluginlib belongs in odom_ros2. C++ registration/factory injection first; stable binary plugin ABI not promised.
+## Estimation
+Local state is pose, body twist, covariance, timestamp and observability/validity. Initial planar backend estimates x,y,yaw,vx,vy,yaw_rate; optional biases later. No hard nonholonomic constraint unless configured. Local pose is continuous across global corrections and source changes. Global state combines absolute observations with local trajectory to estimate map alignment; T_map_odom = T_map_base * inverse(T_odom_base), at a common timestamp. No valid global output before initialization. Global corrections may jump; expose event and uncertainty. ROS wrapper owns exactly one TF publisher per edge.
+## Extension boundaries
+Measurement model provides residual, Jacobian(s), requirements and supported state layout. Relative factors can reference multiple time states; hypothesis distributions require a capable backend, never flattened silently. Estimator backend exposes capability negotiation, predict, update, snapshot and controlled reset. Motion model separate; differential, omnidirectional, Ackermann and 6DoF planned. Transform provider resolves T_base_sensor(t), reference frames and optional extrinsic covariance; dynamic mount requires relative twist/acceleration where needed. No identity fallback for missing TF.
+## Correlation
+Track provenance, correlation group, upstream source IDs, reset epoch and sequence. VIO IMU and fused SLAM odometry may share inputs. Default policy rejects known duplicate evidence / unsupported correlations; later conservative fusion or explicit cross covariance. Do not claim independence from different topic names. Global health monitors consistency, cannot identify a bad sensor from two disagreeing sensors alone.
+## Boundaries
+C++17, Eigen for production numerical backends, CMake, Linux x86_64/arm64, Yocto friendly, optional GTSAM. No compulsory ROS, network, GPU or sensor SDK. One serialized engine writer initially; immutable snapshot copies. Bounded queues/history; explicit status on overflow, stale data, missing TF, invalid covariance and unsupported model. No real-time guarantee until measured.

@@ -1,0 +1,16 @@
+# Development roadmap
+Status vocabulary: PLANNED / IN PROGRESS / PASS / BLOCKED. PASS requires implementation, acceptance evidence, commit and relevant green CI. Top-down first: facade and an end-to-end synthetic path before detailed algorithm work; unsupported capabilities return explicit errors. Functionality first; tests focused on failure modes and regressions.
+| ID | Scope | Acceptance | Initial status |
+|---|---|---|---|
+| M0 | Architecture, measurement semantics, configuration, branch separation | Reviewed contracts and roadmap | IN PROGRESS |
+| M1 | Compilable facade, source registry, clock/geometry contracts, injected backend, demo | Two same-type instances, runtime enable/disable, explicit status, deterministic smoke; GCC/Clang CI | PLANNED |
+| M2 | Planar EKF + motion model, wheel twist, gyro, offset optical flow | Straight/turn, offset signs, covariance PSD, slip scenario vs wheel-only baseline | PLANNED |
+| M3 | Runtime transactions, bounded timestamp queue/history, delay/replay | Invalid config rollback, stale generations, out-of-order replay or explicit rejection | PLANNED |
+| M4 | Global alignment, absolute pose and reset/relocalization interface | Global correction never jumps local pose; no global validity before anchor | PLANNED |
+| M5 | Health, innovation gating, correlated input policy, fault recovery | Outlier, timeout, sensor disagreement, no false certainty under dropout | PLANNED |
+| M6 | Relative pose, VIO, ArUco, range/bearing/position models | Endpoint transforms, epoch reset, correct residuals, capabilities | PLANNED |
+| M7 | Optional GTSAM fixed-lag backend and A/B harness | Same replay data, accuracy and latency comparison, bounded memory | PLANNED |
+| M8 | Radio fingerprint hypotheses / global relocalization | Ambiguous rooms retain hypotheses; no unjustified correction | PLANNED |
+| M9 | odom_ros2 separate repository, TF2/pluginlib/Nav2, BeerBot Yocto | Hardware replay then operator-supervised trials; no TF conflicts | PLANNED |
+| M10 | SE(3) / additional motion models | 3D trajectory and orientation tests; no regressions in planar mode | PLANNED |
+Release readiness requires actual hardware evidence, install/export consumer test, performance and diagnostics. No automatic main merge.

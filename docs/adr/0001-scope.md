@@ -1,0 +1,3 @@
+# ADR 0001 — scope and separation
+Status: proposed baseline.
+libodom is a middleware-independent measurement fusion library, not a SLAM or navigation stack. odom_ros2 will adapt ROS messages, TF2 and pluginlib. Keep geometry extensible to SE(3), implement planar estimator first. C++17 baseline for embedded toolchains; Eigen required only when numeric backend introduced. Multiple instances of any sensor model; runtime configuration and explicit capability rejection. Keep documentation branch free of code, dev implementation, main releases. No stable plugin binary ABI in initial releases. No license selected by this change.
