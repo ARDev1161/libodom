@@ -1,4 +1,4 @@
-#include "odom/planar_ekf.hpp"
+#include "odom/planar_estimator.hpp"
 #include <cmath>
 #include <stdexcept>
 using namespace odom;
@@ -11,7 +11,7 @@ struct TF final:ITransformProvider{
     }
 };
 int main(){
-    Fusion f("base",std::make_unique<PlanarEkf>(),std::make_shared<TF>());
+    Fusion f("base",std::make_unique<PlanarEstimator>(make_mherb_ekf()),std::make_shared<TF>());
     check(f.add_source({"l","flow_xy","left","odom"})==Status::ok);
     check(f.add_source({"r","flow_xy","right","odom"})==Status::ok);
     check(f.add_source({"g","gyro_z","base","odom"})==Status::ok);

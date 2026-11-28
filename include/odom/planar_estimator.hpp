@@ -1,0 +1,62 @@
+#pragma once
+#include "odom/fusion.hpp"
+#include <Eigen/Core>
+#include <functional>
+namespace odom {
+using PlanarState=Eigen::Matrix<double,6,1>; // odom x,y,yaw; body vx,vy,wz
+using PlanarCovariance=Eigen::Matrix<double,6,6>;
+struct LinearizedObservation {
+    Eigen::VectorXd residual;
+    Eigen::MatrixXd jacobian; // derivative of prediction
+};
+using PlanarModel=std::function<std::optional<LinearizedObservation>(
+    const ResolvedMeasurement&,const PlanarState&)>;
+using PlanarModelRegistry=std::map<std::string,PlanarModel>;
+PlanarModelRegistry default_planar_models();
+struct PlanarOptions {
+    FrameId reference_frame{"odom"};
+    double linear_accel_noise{0.3};
+    double angular_accel_noise{0.3};
+    double initial_velocity_variance{10.0};
+    double validity_timeout{0.5};
+    double max_time_gap{5.0};
+};
+// Nonlinear callbacks are evaluated at arbitrary candidate states, not only at the
+// current mean. A future UKF adapter must handle circular residuals explicitly.
+struct MotionPrediction {
+    PlanarState state;
+    PlanarCovariance jacobian;
+};
+using MotionFunction=std::function<MotionPrediction(const PlanarState&)>;
+using ObservationFunction=std::function<std::optional<LinearizedObservation>(const PlanarState&)>;
+class IPlanarFilter {
+public:
+    virtual ~IPlanarFilter()=default;
+    virtual const char* name() const noexcept=0;
+    virtual bool supports_dimension(std::size_t n) const noexcept=0;
+    // On failure leave x and p unchanged. No hidden posterior or mutable filter state.
+    virtual Status predict(PlanarState& x,PlanarCovariance& p,
+        const MotionFunction&,const PlanarCovariance& process_noise) const=0;
+    virtual Status correct(PlanarState& x,PlanarCovariance& p,
+        const ObservationFunction&,const Eigen::MatrixXd& noise) const=0;
+};
+// Provided by the optional mherb backend target.
+std::unique_ptr<const IPlanarFilter> make_mherb_ekf();
+class PlanarEstimator final : public IEstimatorBackend {
+public:
+    explicit PlanarEstimator(std::unique_ptr<const IPlanarFilter>,PlanarOptions={},PlanarModelRegistry=default_planar_models());
+    const char* filter_name() const noexcept {return filter_->name();}
+    bool supports(const SourceConfig&) const override;
+    Status update(const ResolvedMeasurement&) override;
+    Status advance(Stamp) override;
+    Estimate snapshot() const override;
+private:
+    Status predict(Stamp,PlanarState&,PlanarCovariance&) const;
+    std::unique_ptr<const IPlanarFilter> filter_;
+    PlanarOptions options_;
+    PlanarModelRegistry models_;
+    PlanarState x_{PlanarState::Zero()};
+    PlanarCovariance p_{PlanarCovariance::Zero()};
+    std::optional<Stamp> stamp_,last_update_;
+};
+}

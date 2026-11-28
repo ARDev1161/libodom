@@ -1,4 +1,4 @@
-#include "odom/planar_ekf.hpp"
+#include "odom/planar_estimator.hpp"
 #include <Eigen/Geometry>
 #include <cmath>
 namespace odom {
