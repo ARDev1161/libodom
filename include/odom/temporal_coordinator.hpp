@@ -38,6 +38,7 @@ public:
     std::vector<Measurement> take_until(Stamp);
     // Removed/replaced source entries are explicitly accounted for by caller.
     std::size_t discard(const SourceHandle&);
+    void reset_epoch()noexcept;
     bool closed(Stamp t)const noexcept{return closed_&&t<=*closed_;}
 private:
     using Key=std::tuple<Stamp,SourceId,std::uint64_t,std::uint64_t>;

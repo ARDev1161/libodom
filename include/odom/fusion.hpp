@@ -32,6 +32,8 @@ public:
     virtual TemporalCapabilities temporal_capabilities()const noexcept{return {};}
     virtual std::shared_ptr<const IBackendCheckpoint> checkpoint()const{return {};}
     virtual Status restore(const IBackendCheckpoint&){return Status::unsupported;}
+    // Failure must preserve state and checkpoint ownership.
+    virtual Status reset(ResetMode){return Status::unsupported;}
     virtual EstimateQuery predict_at(Stamp)const{return {};}
     virtual TrajectoryQuery predict_trajectory(Stamp,Stamp)const{return {};}
 };
@@ -44,6 +46,10 @@ public:
     // identity/diagnostics; changed entries get a new generation and fresh sequence.
     Status configure_sources(const std::vector<SourceConfig>&);
     Status reset_source(const SourceId&);
+    // Explicit new clock epoch. Stops transports, discards pending measurements,
+    // rotates all handles, and invalidates checkpoints; no implicit time rewind.
+    Status reset_timeline(ResetMode);
+    std::uint64_t timeline_epoch()const noexcept{return timeline_epoch_;}
     // Attachment ownership is explicit; changed/removed/reset sources are stopped
     // and must be reattached for their new generation. Direct submit remains valid.
     Status attach_source(const SourceId&,std::unique_ptr<IDataSource>,std::size_t capacity=64,
@@ -68,8 +74,8 @@ public:
     std::vector<SourceDiagnostics> diagnostics_at(Stamp now)const;
     Status advance(Stamp);
     Estimate snapshot() const;
-    EstimateQuery predict_at(Stamp stamp)const{return backend_->predict_at(stamp);}
-    TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const{return backend_->predict_trajectory(horizon_ns,step_ns);}
+    EstimateQuery predict_at(Stamp stamp)const;
+    TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const;
     std::size_t replay_history_size()const noexcept{return history_.size();}
     std::vector<SourceDiagnostics> diagnostics() const;
 private:
@@ -100,6 +106,7 @@ private:
     TemporalCoordinator temporal_;
     std::uint64_t next_generation_{1};
     std::uint64_t config_revision_{0};
+    std::uint64_t timeline_epoch_{0};
     std::optional<Stamp> cursor_;
 };
 } // namespace odom

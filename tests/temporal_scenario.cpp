@@ -27,6 +27,7 @@ int main(){
     check(f.ingest({ha,12,{},0,{0.},{.1},24})==Status::duplicate);
     check(f.ingest({hb,30,{},2,{3.},{.1},25})==Status::queued);
     check(f.ingest({hb,31,{},3,{4.},{.1},26})==Status::queue_overflow);
+    check(f.reset_timeline(ResetMode::preserve_local_pose)==Status::unsupported&&f.pending_measurements()==4&&f.timeline_epoch()==0);
     check(f.advance(40)==Status::pending_measurements);
     check(f.submit({ha,40,{},2,{4.},{.1}})==Status::pending_measurements);
     auto d=f.flush_ready();check(d.outcomes.size()==3);

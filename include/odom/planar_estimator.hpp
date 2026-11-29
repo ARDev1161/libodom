@@ -69,6 +69,7 @@ public:
     TemporalCapabilities temporal_capabilities()const noexcept override{return {true,false};}
     std::shared_ptr<const IBackendCheckpoint> checkpoint()const override;
     Status restore(const IBackendCheckpoint&)override;
+    Status reset(ResetMode)override;
     EstimateQuery predict_at(Stamp)const override;
     TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const override;
 private:
@@ -84,5 +85,6 @@ private:
     PlanarState x_{PlanarState::Zero()};
     PlanarCovariance p_{PlanarCovariance::Zero()};
     std::optional<Stamp> stamp_,last_update_;
+    std::uint64_t epoch_{};
 };
 }

@@ -112,6 +112,25 @@ Status Fusion::reset_source(const SourceId& id){
     invalidate_history();
     return Status::ok;
 }
+Status Fusion::reset_timeline(ResetMode mode){
+    if(mode!=ResetMode::preserve_local_pose&&mode!=ResetMode::reset_local_origin)return Status::invalid_configuration;
+    const auto max=std::numeric_limits<std::uint64_t>::max();
+    if(config_revision_==max||timeline_epoch_==max||sources_.size()>max-next_generation_)return Status::invalid_configuration;
+    // Prepare all new source identities before resetting the backend. On backend
+    // rejection, the previous epoch, transports and queues remain untouched.
+    auto candidate=sources_;auto generation=next_generation_;
+    for(auto& item:candidate){
+        auto& e=item.second;
+        SourceDiagnostics d;d.source={item.first,generation++};d.enabled=e.config.enabled;
+        e.diag=std::move(d);e.last_sequence.reset();
+    }
+    auto s=backend_->reset(mode);
+    if(s!=Status::ok)return s;
+    attached_.clear();temporal_.reset_epoch();
+    sources_.swap(candidate);next_generation_=generation;
+    cursor_.reset();++timeline_epoch_;++config_revision_;
+    invalidate_history();return Status::ok;
+}
 Status Fusion::attach_source(const SourceId& id,std::unique_ptr<IDataSource> data,
         std::size_t capacity,std::unique_ptr<ISourceProcessor> processor){
     auto it=sources_.find(id);
@@ -317,7 +336,9 @@ Status Fusion::replay_late(const ResolvedMeasurement& resolved){
     }catch(...){rollback(Status::numerical_failure);throw;}
     history_.swap(candidate);trim_history();return Status::ok;
 }
-Estimate Fusion::snapshot() const {return backend_->snapshot();}
+Estimate Fusion::snapshot() const {auto e=backend_->snapshot();e.timeline_epoch=timeline_epoch_;return e;}
+EstimateQuery Fusion::predict_at(Stamp stamp)const{auto q=backend_->predict_at(stamp);if(q.estimate)q.estimate->timeline_epoch=timeline_epoch_;return q;}
+TrajectoryQuery Fusion::predict_trajectory(Stamp horizon,Stamp step)const{auto q=backend_->predict_trajectory(horizon,step);for(auto& e:q.estimates)e.timeline_epoch=timeline_epoch_;return q;}
 std::vector<SourceDiagnostics> Fusion::diagnostics() const {
     std::vector<SourceDiagnostics> out;
     for(const auto& item:sources_) out.push_back(item.second.diag);

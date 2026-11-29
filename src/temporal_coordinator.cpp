@@ -39,6 +39,7 @@ std::vector<Measurement> TemporalCoordinator::take_until(Stamp through){
     }
     closed_=through;return out;
 }
+void TemporalCoordinator::reset_epoch()noexcept{queue_.clear();newest_.reset();closed_.reset();}
 std::size_t TemporalCoordinator::discard(const SourceHandle& h){
     std::size_t count=0;
     for(auto it=queue_.begin();it!=queue_.end();){

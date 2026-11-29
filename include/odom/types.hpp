@@ -15,6 +15,7 @@ struct Transform {
     std::array<double, 4> rotation_xyzw{0,0,0,1};
 }; // T_parent_child
 enum class Target { local, global, relocalization };
+enum class ResetMode { preserve_local_pose, reset_local_origin };
 enum class Status {
     ok, invalid_configuration, unknown_source, disabled, stale_generation,
     invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements, history_unavailable, uninitialized
@@ -57,6 +58,7 @@ struct Estimate {
     std::optional<std::array<double,36>> twist_covariance;
     bool local_valid{false};
     bool global_valid{false};
+    std::uint64_t timeline_epoch{}; // changes on explicit clock/odometry reset
 };
 struct EstimateQuery {
     Status status{Status::unsupported};

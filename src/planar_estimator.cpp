@@ -106,6 +106,21 @@ Status PlanarEstimator::restore(const IBackendCheckpoint& c){
     if(!saved||saved->owner!=checkpoint_owner_)return Status::invalid_configuration;
     x_=saved->x;p_=saved->p;stamp_=saved->stamp;last_update_=saved->last_update;return Status::ok;
 }
+Status PlanarEstimator::reset(ResetMode mode){
+    if((mode!=ResetMode::preserve_local_pose&&mode!=ResetMode::reset_local_origin)||
+       epoch_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
+    auto owner=std::make_shared<const int>(0);
+    PlanarState x=PlanarState::Zero();PlanarCovariance p=PlanarCovariance::Zero();
+    if(mode==ResetMode::preserve_local_pose){
+        x.head<3>()=x_.head<3>();
+        p.topLeftCorner<3,3>()=p_.topLeftCorner<3,3>();
+    }else p.topLeftCorner<3,3>().diagonal().setConstant(options_.initial_pose_variance);
+    // The old velocity is not evidence in a new clock epoch. Zero is merely the
+    // initial prior with large configured uncertainty, not a measured standstill.
+    p.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
+    x_=x;p_=p;stamp_.reset();last_update_.reset();checkpoint_owner_=std::move(owner);++epoch_;
+    return Status::ok;
+}
 Estimate PlanarEstimator::snapshot()const{return make_estimate(x_,p_,stamp_);}
 EstimateQuery PlanarEstimator::predict_at(Stamp target)const{
     if(!stamp_)return {Status::uninitialized,{}};
@@ -134,7 +149,7 @@ TrajectoryQuery PlanarEstimator::predict_trajectory(Stamp horizon,Stamp step)con
     return out;
 }
 Estimate PlanarEstimator::make_estimate(const PlanarState& x,const PlanarCovariance& p,std::optional<Stamp> stamp)const{
-    Estimate e;e.stamp=stamp.value_or(0);
+    Estimate e;e.stamp=stamp.value_or(0);e.timeline_epoch=epoch_;
     e.odom_from_base.translation={x(0),x(1),0.};
     e.odom_from_base.rotation_xyzw={0.,0.,std::sin(x(2)/2.),std::cos(x(2)/2.)};
     e.body_twist={x(3),x(4),0.,0.,0.,x(5)};
