@@ -20,7 +20,7 @@ libodom is a library for building an application from independently selected mod
 | mrpt.iekf | Iterated EKF | MRPT 3.6.2 | Relinearized observation update | Implemented; CI passed |
 | mrpt.ekf | EKF | MRPT 3.6.2 | Alternative independent implementation / A/B | Implemented; CI passed |
 | mrpt.ukf | UKF | MRPT | Alternative independent implementation | No implementation in inspected Bayes API; not registered |
-| linear.kf | Linear KF | joslo2345/kalman-cpp | Strict affine reference-frame profile | Selected candidate |
+| linear.kf | Linear KF | joslo2345/kalman-cpp | Strict affine reference-frame profile | Implemented; WAIT CI |
 | cubature.ckf | Cubature KF | mherb/kalman | Spherical-radial cubature weights | Selected candidate |
 | error_state.ekf | Error-state KF | External library TBD | SE(3), manifold and bias estimation | Candidate |
 | imm.boxplus | Interacting multiple model | Boxplus-IMM | Mode changes with separate motion hypotheses | Candidate; license/API review |
@@ -73,3 +73,5 @@ M7.05/06 pending: separate opt-in MRPT targets require exact installed mrpt_baye
 M7.07 independent [draft candidate comparison](linear_ckf_review.md): no new dependency selected for implementation yet; strict reference-frame affine motion versus nonlinear body-frame planar6, and exact spherical-radial parameterization of existing upstream UKF reviewed. M7.05/06 acceptance remains prerequisite.
 
 MRPT acceptance [CI 46270318624](https://github.com/ARDev1161/libodom/actions/runs/46270318624) 13/13 jobs green. M7.07 selected linear/CKF candidates in [review](linear_ckf_review.md), site CI pending. Neither new filter registered yet.
+
+M7.08 pending: `register_linear_kf(registry, base_frame, options)` creates `linear.kf`, layout `planar6.reference_velocity` (x,y,unwrapped yaw,vx_ref,vy_ref,wz); fixed constant reference velocity model, distinct normalized base-origin `reference_position_xy`, `reference_velocity_xy`, `reference_heading`, `reference_yaw_rate` IDs. No custom motion/models, cross-validation or anchors; reject sensor frame other than declared base and nonidentity resolved transform. Input covariance already in measurement frame; nearest periodic heading lift. Body output covariance and instantaneous observability transformed through local Jacobian; heading evidence additionally required. Standard replay, coast/gap/reset and adaptive noise retained. Optional `odom::linear_kf` uses pinned MIT upstream LinearFilter, Joseph correction and checked posterior, private C++20/Eigen 3.4. No cross-layout switching. [639b298](https://github.com/ARDev1161/libodom/commit/639b298f9ca4bb067692b4be2413859632fc6d9d); [CI 46272853681](https://github.com/ARDev1161/libodom/actions/runs/46272853681) pending.
