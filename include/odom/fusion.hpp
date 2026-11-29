@@ -92,6 +92,14 @@ public:
     Status advance(Stamp);
     Estimate snapshot() const;
     Status configure_pose_history(PoseHistoryOptions);
+    // Dedicated global input path, separate from local Measurement/SourceConfig.
+    Status configure_global_alignment(std::unique_ptr<GlobalAlignment>);
+    Status submit_global_pose(AbsolutePlanarPose,bool relocalize=false);
+    Status submit_global_position(AbsolutePlanarPosition);
+    Status reset_global_alignment();
+    AnchorQuery global_anchor_at(Stamp)const;
+    GlobalPoseQuery global_pose_at(Stamp)const;
+    std::optional<GlobalCorrectionEvent> last_global_correction()const;
     LocalPoseQuery local_pose_at(Stamp stamp)const{return local_pose_history_.at(stamp);}
     std::size_t local_pose_history_size()const noexcept{return local_pose_history_.size();}
     EstimateQuery predict_at(Stamp stamp)const;
@@ -146,6 +154,10 @@ private:
     std::map<SourceId,std::unique_ptr<SensorInstance>> attached_;
     TemporalCoordinator temporal_;
     LocalPoseHistory local_pose_history_;
+    std::unique_ptr<GlobalAlignment> global_alignment_;
+    LocalPoseSample local_sample(const Estimate&)const;
+    LocalPoseQuery local_for_global(Stamp)const;
+    void decorate_global(Estimate&)const;
     void record_local_pose();
     EvidenceLedger evidence_ledger_;
     std::uint64_t next_generation_{1};

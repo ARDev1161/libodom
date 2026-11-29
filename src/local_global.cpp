@@ -1,6 +1,7 @@
 #include "odom/local_global.hpp"
 #include "odom/planar_estimator.hpp"
 #include <stdexcept>
+#include <limits>
 #include <Eigen/Geometry>
 #include <Eigen/Cholesky>
 #include <algorithm>
@@ -149,26 +150,46 @@ AnchorQuery normalize_absolute_pose(const AbsolutePlanarPose& z,const LocalPoseS
         return {Status::numerical_failure,{}};
     GlobalAnchor a;a.stamp=z.stamp;a.timeline_epoch=z.timeline_epoch;a.map_frame=z.map_frame;
     a.odom_frame=l.odom_frame;a.base_frame=l.base_frame;a.observed_axes={true,true,true};
-    a.map_from_odom=planar_transform({at.x(),at.y(),theta});a.covariance=array_covariance(cov);
+    a.map_from_odom=planar_transform({at.x(),at.y(),theta});a.covariance=array_covariance(cov);a.heading_stamp=z.stamp;
     return {Status::ok,std::move(a)};
 }
 GlobalAlignment::GlobalAlignment(std::unique_ptr<const IPlanarFilter> f,AlignmentOptions o):filter_(std::move(f)),options_(o){
-    if(!filter_||!filter_->supports_dimension(3)||o.max_anchor_age_ns<=0||o.max_anchor_age_ns>60000000000LL)
+    if(!filter_||!filter_->supports_dimension(3)||!filter_->supports_dimension(2)||o.max_anchor_age_ns<=0||o.max_anchor_age_ns>60000000000LL)
         throw std::invalid_argument("invalid global alignment options");
 }
 GlobalAlignment::~GlobalAlignment()=default;
-Status GlobalAlignment::update(const AbsolutePlanarPose& z,const LocalPoseSample& l){
-    auto prior=watermarks_.find(z.evidence.stream);
-    if(prior!=watermarks_.end()&&(z.evidence.epoch<prior->second.epoch||
-       (z.evidence.epoch==prior->second.epoch&&z.evidence.sequence<=prior->second.sequence)))return Status::duplicate;
+Status GlobalAlignment::admit(const GlobalAnchor& candidate,const EvidenceId& id)const{
+    if(!valid_stream(id))return Status::invalid_configuration;
+    auto prior=watermarks_.find(id.stream);
+    if(prior!=watermarks_.end()&&(id.epoch<prior->second.epoch||
+       (id.epoch==prior->second.epoch&&id.sequence<=prior->second.sequence)))return Status::duplicate;
     if(prior==watermarks_.end()&&watermarks_.size()>=256)return Status::queue_overflow;
-    auto q=normalize_absolute_pose(z,l);if(q.status!=Status::ok)return q.status;
-    auto candidate=std::move(*q.anchor);
     if(anchor_){
         const auto& a=*anchor_;
-        if(a.timeline_epoch!=candidate.timeline_epoch||a.map_frame!=candidate.map_frame||a.odom_frame!=candidate.odom_frame||a.base_frame!=candidate.base_frame)
-            return Status::invalid_configuration;
+        if(a.timeline_epoch!=candidate.timeline_epoch||a.map_frame!=candidate.map_frame||
+           a.odom_frame!=candidate.odom_frame||a.base_frame!=candidate.base_frame)return Status::invalid_configuration;
         if(candidate.stamp<a.stamp)return Status::out_of_order;
+    }
+    return Status::ok;
+}
+Status GlobalAlignment::accept(GlobalAnchor candidate,const EvidenceId& id,GlobalCorrectionKind kind){
+    watermarks_.insert_or_assign(id.stream,id);
+    if(revision_!=std::numeric_limits<std::uint64_t>::max())++revision_;
+    event_=GlobalCorrectionEvent{kind,revision_,candidate.timeline_epoch,candidate.stamp,
+        anchor_?anchor_->map_from_odom:std::nullopt,candidate.map_from_odom};
+    anchor_=std::move(candidate);return Status::ok;
+}
+Status GlobalAlignment::update(const AbsolutePlanarPose& z,const LocalPoseSample& l){return update_full(z,l,false);}
+Status GlobalAlignment::relocalize(const AbsolutePlanarPose& z,const LocalPoseSample& l){return update_full(z,l,true);}
+Status GlobalAlignment::update_full(const AbsolutePlanarPose& z,const LocalPoseSample& l,bool force){
+    auto q=normalize_absolute_pose(z,l);if(q.status!=Status::ok)return q.status;
+    auto candidate=std::move(*q.anchor);
+    auto status=admit(candidate,z.evidence);if(status!=Status::ok)return status;
+    bool filtered=false;
+    if(!force&&anchor_&&anchor_->map_from_odom&&anchor_->covariance&&anchor_->heading_stamp&&
+       static_cast<long double>(candidate.stamp)-*anchor_->heading_stamp<=options_.max_anchor_age_ns){
+        const auto& a=*anchor_;
+        filtered=true;
         // Fixed-weight covariance intersection in the local x/y/yaw chart:
         // inflate BOTH prior and candidate by 2, then delegate Gaussian
         // correction to the selected upstream filter. Identity observation
@@ -189,14 +210,73 @@ Status GlobalAlignment::update(const AbsolutePlanarPose& z,const LocalPoseSample
         x(2)=std::remainder(x(2),2.*std::acos(-1.));
         candidate.map_from_odom=planar_transform(x.head<3>());candidate.covariance=array_covariance(cov);
     }
-    watermarks_.insert_or_assign(z.evidence.stream,z.evidence);
-    anchor_=std::move(candidate);return Status::ok;
+    return accept(std::move(candidate),z.evidence,force?GlobalCorrectionKind::relocalized:
+        filtered?GlobalCorrectionKind::filtered:GlobalCorrectionKind::initialized);
+}
+Status GlobalAlignment::update(const AbsolutePlanarPosition& z,const LocalPoseSample& l){
+    if(z.stamp!=l.stamp||z.timeline_epoch!=l.timeline_epoch||!l.local_valid||l.trajectory_gap||l.interpolated||!l.covariance)
+        return Status::history_unavailable;
+    if(z.map_frame.empty()||z.sensor_frame.empty()||l.odom_frame.empty()||l.base_frame.empty()||
+       l.odom_frame==l.base_frame||z.map_frame==l.odom_frame||z.map_frame==l.base_frame||
+       z.map_frame==z.sensor_frame||z.sensor_frame==l.odom_frame)return Status::invalid_configuration;
+    auto ly=planar_yaw(l.odom_from_base);
+    if(!ly||!rotation(z.base_from_sensor))return Status::invalid_measurement;
+    const Eigen::Vector2d zm(z.map_sensor_xy.data()),offset(z.base_from_sensor.translation.data());
+    const Eigen::Matrix2d rz=Eigen::Map<const Eigen::Matrix<double,2,2,Eigen::RowMajor>>(z.covariance.data());
+    const Eigen::Matrix3d pl=pose_covariance(l);
+    if(!zm.allFinite()||!rz.allFinite()||!rz.isApprox(rz.transpose(),1e-10)||Eigen::LLT<Eigen::Matrix2d>(rz).info()!=Eigen::Success||!valid_covariance(pl))
+        return Status::invalid_measurement;
+    Eigen::Matrix2d j;j<<0.,-1.,1.,0.;
+    const Eigen::Vector2d lever=Eigen::Rotation2Dd(*ly)*offset;
+    const Eigen::Vector2d os=Eigen::Vector2d(l.odom_from_base.translation.data())+lever;
+    Eigen::Matrix<double,2,3> g;g.leftCols(2).setIdentity();g.col(2)=j*lever;
+    const Eigen::Matrix2d po=g*pl*g.transpose();
+    if(!os.allFinite()||!po.allFinite())return Status::numerical_failure;
+    GlobalPositionConstraint constraint;constraint.map_sensor_xy=z.map_sensor_xy;
+    constraint.odom_sensor_xy={os.x(),os.y()};constraint.map_covariance=z.covariance;
+    for(int i=0;i<2;++i)for(int k=0;k<2;++k)constraint.odom_covariance[i*2+k]=po(i,k);
+    GlobalAnchor candidate;candidate.stamp=z.stamp;candidate.timeline_epoch=z.timeline_epoch;
+    candidate.map_frame=z.map_frame;candidate.odom_frame=l.odom_frame;candidate.base_frame=l.base_frame;
+    candidate.position_constraint=constraint;
+    auto status=admit(candidate,z.evidence);if(status!=Status::ok)return status;
+    if(anchor_&&anchor_->map_from_odom&&anchor_->covariance&&anchor_->heading_stamp&&
+       static_cast<long double>(z.stamp)-*anchor_->heading_stamp<=options_.max_anchor_age_ns){
+        // Conservative partial CI in the local linearization. Position alone
+        // cannot refresh independent heading evidence; the yaw prior may grow.
+        PlanarState x=PlanarState::Zero();x.head<3>()=planar_vector(*anchor_->map_from_odom);
+        PlanarCovariance p=PlanarCovariance::Identity();
+        p.topLeftCorner<3,3>()=2.*Eigen::Map<const Cov3>(anchor_->covariance->data());
+        const Eigen::Matrix2d rot=Eigen::Rotation2Dd(x(2)).toRotationMatrix();
+        Eigen::MatrixXd noise=4.*(rz+rot*po*rot.transpose()); // unknown local/fix correlation, then CI
+        ObservationFunction observe=[zm,os,j](const PlanarState& state)->std::optional<LinearizedObservation>{
+            const Eigen::Vector2d rotated=Eigen::Rotation2Dd(state(2))*os;
+            LinearizedObservation o;o.residual=zm-state.head<2>()-rotated;
+            o.jacobian=Eigen::MatrixXd::Zero(2,6);o.jacobian.leftCols(2).setIdentity();o.jacobian.col(2)=j*rotated;return o;
+        };
+        status=filter_->correct(x,p,observe,noise);if(status!=Status::ok)return status;
+        Eigen::Matrix3d cov=p.topLeftCorner<3,3>();
+        if(!x.allFinite()||!valid_covariance(cov)||Eigen::LLT<Eigen::Matrix3d>(cov).info()!=Eigen::Success)return Status::numerical_failure;
+        candidate.map_from_odom=planar_transform(x.head<3>());candidate.covariance=array_covariance(cov);
+        candidate.heading_stamp=anchor_->heading_stamp;candidate.observed_axes=anchor_->observed_axes;
+    }
+    return accept(std::move(candidate),z.evidence,GlobalCorrectionKind::position_only);
+}
+void GlobalAlignment::reset(Stamp stamp,std::uint64_t epoch,bool invalidated)noexcept{
+    if(revision_!=std::numeric_limits<std::uint64_t>::max())++revision_;
+    event_=GlobalCorrectionEvent{invalidated?GlobalCorrectionKind::local_history_invalidated:GlobalCorrectionKind::reset,
+        revision_,epoch,stamp,anchor_?anchor_->map_from_odom:std::nullopt,{}};
+    anchor_.reset(); // keep producer watermarks, even across clock reset
 }
 AnchorQuery GlobalAlignment::anchor_at(Stamp t,std::uint64_t epoch)const{
     if(!anchor_)return {};
     if(anchor_->timeline_epoch!=epoch||t<anchor_->stamp)return {Status::history_unavailable,{}};
     if(static_cast<long double>(t)-anchor_->stamp>options_.max_anchor_age_ns)return {Status::time_gap,{}};
-    return {Status::ok,anchor_};
+    auto out=*anchor_;
+    if(out.heading_stamp&&static_cast<long double>(t)-*out.heading_stamp>options_.max_anchor_age_ns){
+        if(!out.position_constraint)return {Status::time_gap,{}};
+        out.map_from_odom.reset();out.covariance.reset();out.observed_axes={};
+    }
+    return {Status::ok,std::move(out)};
 }
 GlobalPoseQuery GlobalAlignment::compose(const LocalPoseSample& l)const{
     auto a=anchor_at(l.stamp,l.timeline_epoch);if(a.status!=Status::ok)return {a.status,{}};

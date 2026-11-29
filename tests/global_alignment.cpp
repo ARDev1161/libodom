@@ -44,4 +44,21 @@ int main(){
     check(g.update(z,l)==Status::ok);
     check(g.anchor_at(0,1).anchor->map_from_odom->translation[0]>10.4);
     check(l.odom_from_base.translation[0]==2.);
+    GlobalAlignment partial(filter(),{100});
+    AbsolutePlanarPosition pos;pos.timeline_epoch=1;pos.map_frame="map";pos.sensor_frame="gps";
+    pos.base_from_sensor=z.base_from_sensor;pos.map_sensor_xy={z.map_from_sensor.translation[0],z.map_from_sensor.translation[1]};
+    pos.covariance={.01,0.,0.,.01};pos.evidence={"fix",1,0};
+    check(partial.update(pos,l)==Status::ok);
+    auto pa=partial.anchor_at(0,1);check(pa.anchor&&pa.anchor->position_constraint&&!pa.anchor->map_from_odom&&!pa.anchor->observed_axes[2]);
+    check(std::abs(pa.anchor->position_constraint->odom_sensor_xy[0]-ox)<1e-9);
+    check(partial.compose(l).status==Status::unsupported);
+    check(partial.update(z,l)==Status::ok);
+    z.evidence.sequence=21;
+    check(partial.relocalize(z,l)==Status::ok&&partial.last_event()->kind==GlobalCorrectionKind::relocalized);
+    pos.stamp=l.stamp=80;pos.evidence.sequence=1;
+    check(partial.update(pos,l)==Status::ok);
+    check(partial.anchor_at(80,1).anchor->heading_stamp==0);
+    check(partial.anchor_at(101,1).anchor->position_constraint&&!partial.anchor_at(101,1).anchor->map_from_odom);
+    partial.reset(80,1);check(partial.anchor_at(80,1).status==Status::uninitialized);
+    check(partial.update(pos,l)==Status::duplicate);
 }

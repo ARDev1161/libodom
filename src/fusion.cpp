@@ -151,6 +151,7 @@ Status Fusion::reset_timeline(ResetMode mode){
     attached_.clear();temporal_.reset_epoch();
     sources_.swap(candidate);next_generation_=generation;
     cursor_.reset();local_pose_history_.clear();cross_group_.reset();cross_closed_.reset();++timeline_epoch_;++config_revision_;
+    if(global_alignment_)global_alignment_->reset(0,timeline_epoch_);
     invalidate_history();return Status::ok;
 }
 Status Fusion::attach_source(const SourceId& id,std::unique_ptr<IDataSource> data,
@@ -446,7 +447,10 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
     }
     evidence_ledger_.commit(m);
     ++e.diag.accepted;e.diag.last_status=Status::ok;accept_health(e,m.stamp,previous);
-    if(late)local_pose_history_.clear(); // historical snapshots superseded by successful replay
+    if(late){
+        local_pose_history_.clear(); // historical snapshots superseded by successful replay
+        if(global_alignment_)global_alignment_->reset(*cursor_,timeline_epoch_,true);
+    }
     record_local_pose();return Status::ok;
 }
 Status Fusion::advance(Stamp stamp) {
@@ -639,9 +643,67 @@ void Fusion::record_local_pose(){
         e.pose_covariance,e.local_valid,e.trajectory_gap,false};
     if(local_pose_history_.append(std::move(s))!=Status::ok)local_pose_history_.clear();
 }
-Estimate Fusion::snapshot() const {auto e=backend_->snapshot();e.timeline_epoch=timeline_epoch_;return e;}
-EstimateQuery Fusion::predict_at(Stamp stamp)const{auto q=backend_->predict_at(stamp);if(q.estimate)q.estimate->timeline_epoch=timeline_epoch_;return q;}
-TrajectoryQuery Fusion::predict_trajectory(Stamp horizon,Stamp step)const{auto q=backend_->predict_trajectory(horizon,step);for(auto& e:q.estimates)e.timeline_epoch=timeline_epoch_;return q;}
+LocalPoseSample Fusion::local_sample(const Estimate& e)const{
+    return {e.stamp,timeline_epoch_,backend_->local_reference_frame(),base_,e.odom_from_base,
+        e.pose_covariance,e.local_valid,e.trajectory_gap,false};
+}
+LocalPoseQuery Fusion::local_for_global(Stamp t)const{
+    if(!cursor_||t>*cursor_)return {Status::history_unavailable,{}};
+    if(t==*cursor_)return {Status::ok,local_sample(backend_->snapshot())};
+    return local_pose_history_.at(t);
+}
+Status Fusion::configure_global_alignment(std::unique_ptr<GlobalAlignment> alignment){
+    if(alignment&&backend_->local_reference_frame().empty())return Status::unsupported;
+    global_alignment_=std::move(alignment);return Status::ok;
+}
+Status Fusion::submit_global_pose(AbsolutePlanarPose z,bool relocalize){
+    if(!global_alignment_)return Status::unsupported;
+    if(z.timeline_epoch!=timeline_epoch_)return Status::stale_generation;
+    if(!temporal_.empty())return Status::pending_measurements;
+    auto l=local_for_global(z.stamp);if(l.status!=Status::ok)return l.status;
+    auto tf=transforms_->lookup(base_,z.sensor_frame,z.stamp);
+    if(!tf||!valid_transform(*tf))return Status::missing_transform;
+    z.base_from_sensor=*tf;
+    return relocalize?global_alignment_->relocalize(z,*l.pose):global_alignment_->update(z,*l.pose);
+}
+Status Fusion::submit_global_position(AbsolutePlanarPosition z){
+    if(!global_alignment_)return Status::unsupported;
+    if(z.timeline_epoch!=timeline_epoch_)return Status::stale_generation;
+    if(!temporal_.empty())return Status::pending_measurements;
+    auto l=local_for_global(z.stamp);if(l.status!=Status::ok)return l.status;
+    auto tf=transforms_->lookup(base_,z.sensor_frame,z.stamp);
+    if(!tf||!valid_transform(*tf))return Status::missing_transform;
+    z.base_from_sensor=*tf;return global_alignment_->update(z,*l.pose);
+}
+Status Fusion::reset_global_alignment(){
+    if(!global_alignment_)return Status::unsupported;
+    global_alignment_->reset(cursor_.value_or(0),timeline_epoch_);return Status::ok;
+}
+AnchorQuery Fusion::global_anchor_at(Stamp t)const{
+    if(!global_alignment_)return {Status::unsupported,{}};
+    return global_alignment_->anchor_at(t,timeline_epoch_);
+}
+GlobalPoseQuery Fusion::global_pose_at(Stamp t)const{
+    if(!global_alignment_)return {Status::unsupported,{}};
+    auto l=local_for_global(t);if(l.status!=Status::ok)return {l.status,{}};
+    return global_alignment_->compose(*l.pose);
+}
+std::optional<GlobalCorrectionEvent> Fusion::last_global_correction()const{
+    return global_alignment_?global_alignment_->last_event():std::nullopt;
+}
+void Fusion::decorate_global(Estimate& e)const{
+    e.timeline_epoch=timeline_epoch_;
+    if(!global_alignment_)return;
+    e.global_valid=false;e.map_from_odom.reset();
+    if(!cursor_)return;
+    auto a=global_alignment_->anchor_at(e.stamp,timeline_epoch_);
+    if(a.status!=Status::ok)return;
+    auto g=compose_global_pose(a.anchor,local_sample(e));
+    if(g.status==Status::ok&&g.pose&&g.pose->valid){e.global_valid=true;e.map_from_odom=a.anchor->map_from_odom;}
+}
+Estimate Fusion::snapshot() const {auto e=backend_->snapshot();decorate_global(e);return e;}
+EstimateQuery Fusion::predict_at(Stamp stamp)const{auto q=backend_->predict_at(stamp);if(q.estimate)decorate_global(*q.estimate);return q;}
+TrajectoryQuery Fusion::predict_trajectory(Stamp horizon,Stamp step)const{auto q=backend_->predict_trajectory(horizon,step);for(auto& e:q.estimates)decorate_global(e);return q;}
 std::vector<SourceDiagnostics> Fusion::diagnostics() const {
     std::vector<SourceDiagnostics> out;
     for(const auto& item:sources_) out.push_back(item.second.diag);
