@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M5 — fault tolerance, adaptive trust and observability**
-- Current substep: **M5.08f — WAIT CI (documentation review)**
-- Next permitted action: verify current documentation CI for M5.08f candidate review, then M5.09 observed-subspace validity and M5.10 outage recovery.
+- Current substep: **M5.09 — TODO**
+- Next permitted action: implement M5.09 observed-subspace validity and M5.10 bounded outage recovery.
 - Last verified implementation: [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) success (all five jobs).
-- Pending CI for current step: site CI after adding track_fusion_review to Sphinx toctree; no new dev changes.
+- Pending CI for current step: none for dev; site CI follows this ledger update.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, M5.08d/e verified PASS; M5.08f documented candidate review WAIT CI.
+- Last update: 2026-11-29, M5.08f candidate review PASS; M5.09 next; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -114,7 +114,7 @@ Milestone acceptance: No mandatory sensor, safe partial validity, source recover
 | M5.08c | PASS | Implement configurable cross-validation trust update and recovery | Opt-in trust score with prior peer snapshot, asymmetric configurable hysteresis, bounded score recovery and max(intrinsic adaptation,1/trust) covariance inflation. Explicit or automatic acquisition-group closure, one vote per stamp, live outlier probes, historical replay decisions frozen. Functional slip/ambiguity/recovery tests for both EKF/UKF. [1d4bf31](https://github.com/ARDev1161/libodom/commit/1d4bf31d9521a5c7546e55d4b59aa9d2347f6710); [CI 46255893491](https://github.com/ARDev1161/libodom/actions/runs/46255893491) success (all five jobs). |
 | M5.08d | PASS | Define optional source-local belief/odometry provider contract | Optional read-only ISourceBeliefProvider returns bounded Gaussian/mixture with source generation, acquisition and estimate stamps, expression and subject frames, observed components, positive-definite tangent covariance, normalized weights and lineage. Exact requested frames/horizon validated; no core fusion or fabricated unobserved axes. [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) success (all five jobs). |
 | M5.08e | PASS | Implement per-source diagnostic uncertainty and context hook | Opt-in observation uncertainty diagnostics record native, contextual and actual applied covariance with sample identity and status; validated timestamp/sample-associated evidence frozen in ResolvedMeasurement at admission and reused in replay. Height context synthetic regression, stale evidence excluded; trust separate. Optional aligned source belief query exact frame only. [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) success (all five jobs). |
-| M5.08f | WAIT CI | Implement correlation-aware Gaussian track-fusion candidate evaluation | [Candidate review](track_fusion_review.md): pinned Stone Soup MIT offline reference, JPL Apache-2.0 VIO-linked C++ no-go, KIT Python license unverified. Optional runtime track fusion not implemented or dropped; no new dependency. Documentation CI pending. |
+| M5.08f | PASS | Implement correlation-aware Gaussian track-fusion candidate evaluation | [Candidate review](track_fusion_review.md): pinned Stone Soup MIT offline reference, JPL Apache-2.0 VIO-linked C++ no-go, KIT Python license unverified. Optional runtime track fusion not implemented or dropped; no new dependency. Site [CI 46256667578](https://github.com/ARDev1161/libodom/actions/runs/46256667578) success; candidate review only. |
 | M5.09 | TODO | Implement planar observed-subspace/axis validity and uncertainty tracking | Use recent information and motion-model assumptions; no false full validity from gyro-only or stale predictions. |
 | M5.10 | TODO | Handle no-source prediction, bounded outage and recovery without deadlocking at max_time_gap | Explicit degraded/invalid status, uncertainty growth, controlled resume/reanchor contract. |
 | M5.11 | TODO | Add wheel-only and complete camera-twist-only cold start and continuous replay | Use current generic metric planar twist observation for wheel/camera fixtures; no dependence on M6 image adapters. Each sufficient source works without IMU; partial flow or gyro reports only observed components. |
@@ -320,3 +320,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: M5.08d/e CI 46256223230 five jobs green and site CI 46256293579 green. M5.08f candidate review recorded, no suitable lightweight direct C++ dependency selected among inspected candidates; runtime optional integration remains unimplemented. Next M5.09 after review site CI. Hourly task paused by owner.
 
 - 2026-11-29: site CI 46256563367 failed because the new review page was not included in a toctree. Added it to docs/index.md; code CI remains green. Recheck site before closing M5.08f.
+
+- 2026-11-29: M5.08f review site CI 46256667578 build and publish success. Review acceptance closed; optional runtime CI track fusion not implemented. M5.09 next. Manual execution only; no automatic runs.
