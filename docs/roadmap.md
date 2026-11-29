@@ -9,9 +9,9 @@
 | M0 | Architecture and execution baseline | Approved project direction; documented API, safety, backend and milestone contracts; explicit unresolved decisions | PASS |
 | M1 | Core facade and registry foundation | Compilable facade, independent same-type sources, generations, time/TF validation, injectable estimator, compiler CI | PASS |
 | M2 | Lightweight recursive estimator and composable model foundation | EKF/UKF from upstream, independent optional build targets, interchangeable motion/model contracts, numerical and nominal trajectory checks | PASS |
-| M3 | Runtime configuration, chronology and bounded recovery | Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability | IN PROGRESS |
+| M3 | Runtime configuration, chronology and bounded recovery | Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability | PASS |
 | M4 | Local/global estimator composition | Independent global alignment, map correction, uncertainty and one continuous odom output | PLANNED |
-| M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | PLANNED |
+| M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | IN PROGRESS |
 | M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PLANNED |
 | M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | PLANNED |
 | M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PLANNED |
@@ -71,4 +71,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M3.06/07/07a/07b checkpoint, bounded rewind and read-only forecast batch verified. [77415b2](https://github.com/ARDev1161/libodom/commit/77415b2582f8e7c74a4cf6236174aac55b225252); [CI 46216652909](https://github.com/ARDev1161/libodom/actions/runs/46216652909) success (five jobs).
 
-- M3.08/09 explicit clock epoch reset and recovery scenarios awaiting CI. [1e4aa69](https://github.com/ARDev1161/libodom/commit/1e4aa69400d0ca378eb1d625585a9bd88d4c798f); [CI 46216834041](https://github.com/ARDev1161/libodom/actions/runs/46216834041) in progress.
+- M3.08/09 explicit clock epoch reset and recovery scenarios verified. [1e4aa69](https://github.com/ARDev1161/libodom/commit/1e4aa69400d0ca378eb1d625585a9bd88d4c798f); [CI 46216834041](https://github.com/ARDev1161/libodom/actions/runs/46216834041) success (five jobs).
+
+- M3 closed with timeline reset and recovery CI 46216834041 green. M5.01/01a/02 health and quality diagnostics implementation awaiting CI. [9bdab5f](https://github.com/ARDev1161/libodom/commit/9bdab5f782a3613ab475d34771d52ef54032aae2); [CI 46217081042](https://github.com/ARDev1161/libodom/actions/runs/46217081042) queued at recording.
