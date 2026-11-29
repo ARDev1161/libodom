@@ -84,3 +84,43 @@ jobs:
       - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB=${{ matrix.ekf }} -DLIBODOM_WITH_MHERB_UKF=${{ matrix.ukf }} -DLIBODOM_WITH_LIDAR_EVIDENCE=${{ matrix.lidar }} -DLIBODOM_WITH_GNSS=${{ matrix.gnss || 'OFF' }} -DLIBODOM_WITH_ENCODER=${{ matrix.encoder || 'OFF' }} -DLIBODOM_WITH_IMU_EVIDENCE=${{ matrix.imu || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_EKF=${{ matrix.sr_ekf || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_UKF=${{ matrix.sr_ukf || 'OFF' }}
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
+
+  mrpt:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [IEKF, EKF]
+    name: mrpt (${{ matrix.variant }}-only)
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install isolated build dependencies
+        run: sudo apt-get update && sudo apt-get install -y libeigen3-dev libicu-dev libsimpleini-dev python3-colcon-common-extensions libfyaml-dev
+      - uses: actions/cache@v4
+        id: mrpt-cache
+        with:
+          path: ${{ runner.temp }}/mrpt-install
+          key: mrpt-bayes-3.6.2-2fddfe438-ubuntu24-gcc-v1
+      - uses: actions/checkout@v4
+        if: steps.mrpt-cache.outputs.cache-hit != 'true'
+        with:
+          repository: MRPT/mrpt
+          ref: 2fddfe438c0de9b83229a51d3474ca3af070041c
+          path: external/mrpt
+          persist-credentials: false
+      - name: Build pinned Bayes dependency closure only
+        if: steps.mrpt-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          git -C external/mrpt submodule update --init modules/mrpt_config/3rdparty/simpleini modules/mrpt_math/3rdparty/nanoflann modules/mrpt_containers/3rdparty/libfyaml
+          cd "$RUNNER_TEMP"
+          colcon --log-base mrpt-log build --base-paths "$GITHUB_WORKSPACE/external/mrpt/modules" --packages-up-to mrpt_bayes --merge-install --install-base "$RUNNER_TEMP/mrpt-install" --build-base mrpt-build --parallel-workers 2 --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_DISABLE_FIND_PACKAGE_pybind11=ON
+      - name: Configure and build selected MRPT adapter
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/mrpt-install/setup.bash"
+          du -sh "$RUNNER_TEMP/mrpt-install"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/mrpt-install" -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_MHERB_UKF=OFF -DLIBODOM_WITH_MRPT_${{ matrix.variant }}=ON
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          ctest --test-dir build -V -R 'mrpt_gaussian|heterogeneous_replay|fault_replay'
