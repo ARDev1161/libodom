@@ -103,3 +103,7 @@ Latest rigid extrinsics verification (018fd3a): native AArch64 25/25, same error
 ## Scope clarification (2026-11-30)
 
 Owner-approved M7.20 NO-GO / NOT APPLICABLE supersedes all earlier Holistic Fusion re-entry proposals in this draft. No Holistic Fusion integration or new async API required for M10. Spatial graph extensions are possible future work only with separate approval. M10 formal acceptance remains subject to M9 gates.
+
+## Platform scope clarification (2026-11-30)
+
+Owner removed Yocto/BitBake/SDK from M9 and M10 acceptance. Historical references to target SDK blockers are superseded. Portable x86-64/AArch64 CMake and ROS 2 build/replay remain in scope. M10 formal acceptance still follows portable M9 ROS integration; no hardware deployment claim.

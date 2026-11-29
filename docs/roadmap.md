@@ -15,7 +15,7 @@
 | M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PASS |
 | M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | PASS |
 | M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PASS |
-| M9 | ROS 2 and deployment integration | Separate odom_ros2 integration, TF ownership, hardware replay and Yocto deployment readiness | IN PROGRESS |
+| M9 | Portable ROS 2 integration | Separate odom_ros2 integration, TF ownership, synthetic bag replay, x86-64/AArch64 ROS 2 builds; no robot OS packaging | IN PROGRESS |
 | M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | PLANNED |
 | M11 | Simulation acceptance | Gazebo or Isaac Sim; two robot models, sensors, ground truth, nominal/fault replay and owner review | MANUAL ONLY |
 | M12 | BeerBot acceptance | Owner-operated real robot, recorded evidence, CPU under SLAM load, fixes and release readiness review | MANUAL ONLY |
@@ -199,3 +199,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Latest 018fd3a native AArch64 25/25, QEMU 2/2, x86 23/23 green; none remaining. M10 code remains draft; execution gates unchanged.
 
 - 2026-11-30: M7 closed after explicit owner approval of M7.20 NOT APPLICABLE / NO-GO; all retained tasks have verified evidence. Holistic Fusion is not planned for integration; no fork or registered backend. See [final decision](holistic_fusion_review.md). M9 remains active.
+
+- Owner scope clarification (2026-11-30): M9 is ROS 2 only; M9.09 portable ARM64 CMake verification PASS, M9.09b NOT APPLICABLE. Yocto/BitBake/SDK deployment belongs to robot projects, not libodom or odom_ros2. Historical SDK blockers superseded. Cleanup PR #16 pending CI.

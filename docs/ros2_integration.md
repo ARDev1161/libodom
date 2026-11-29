@@ -1,6 +1,6 @@
 # odom_ros2 integration contract (M9.01)
 
-Proposed initial CI distribution: ROS 2 Jazzy / Ubuntu 24.04, C++17, ament_cmake. Keep middleware code in a separate owner-authorized repository; libodom remains a normal CMake package. Do not require ROS or create a repository as part of this document. Distribution choice is a proposed first supported profile, not a promise that the actual BeerBot Yocto image uses Jazzy.
+Proposed initial CI distribution: ROS 2 Jazzy / Ubuntu 24.04, C++17, ament_cmake. Keep middleware code in a separate owner-authorized repository; libodom remains a normal CMake package. Do not require ROS or create a repository as part of this document. Distribution choice is the initial CI baseline, not an OS-specific runtime dependency. Build and test on x86-64 and native AArch64 where supported. Robot-specific Yocto/BitBake, SDK, system services and image/deployment integration belong to the robot project and are explicitly out of scope. Use standard ament/CMake dependencies and install/export; do not impose Ubuntu-only runtime logic.
 
 ## Package boundary
 

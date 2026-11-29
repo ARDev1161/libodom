@@ -12,3 +12,5 @@ Resource policy: prefer the default lightweight RK3588 A55 profile and bounded w
 Owner-approved CPU budget <=50% of one A55 average for enabled lightweight pipeline; optimize toward <=10%, stretch <=5%. RF2O integration is optional separate executable via future odom_ros2 build profile, default OFF, never link GPL code into libodom. Do not add a no-op option. Project-authored code and documentation are Apache-2.0 (owner approved); preserve upstream licenses.
 
 Manual handoff: hourly automation must stop after automated M0–M10, excluding M9.10/M9.12 which are explicitly deferred to M12. Do not mark them passed without evidence. M11 (Gazebo/Isaac Sim) and M12 (BeerBot) are interactive owner-led milestones only. Report and pause at handoff; never start manual tests or release automatically.
+
+Platform boundary: libodom is ordinary portable CMake; odom_ros2 is ordinary ROS 2/ament. Validate x86-64 and AArch64 independently of a robot OS. Robot-specific SDK, Yocto/BitBake recipes, image integration and deployment are out of scope; no platform-specific packaging gates. Keep generic install/export and offline cross-build support.
