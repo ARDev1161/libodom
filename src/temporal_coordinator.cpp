@@ -5,8 +5,8 @@
 namespace odom {
 Status TemporalCoordinator::configure(const TemporalOptions& o){
     if(!o.capacity||o.capacity>65536||o.reorder_window_ns<0)return Status::invalid_configuration;
-    if(o.policy==TemporalPolicy::rewind_and_replay&&(o.capacity>4096||o.replay_window_ns<=0||o.replay_window_ns>60000000000LL))return Status::invalid_configuration;
-    if(o.policy!=TemporalPolicy::reject_late&&o.policy!=TemporalPolicy::reorder&&o.policy!=TemporalPolicy::rewind_and_replay)return Status::unsupported;
+    if((o.policy==TemporalPolicy::rewind_and_replay||o.policy==TemporalPolicy::fixed_lag)&&(o.capacity>4096||o.replay_window_ns<=0||o.replay_window_ns>60000000000LL))return Status::invalid_configuration;
+    if(o.policy!=TemporalPolicy::reject_late&&o.policy!=TemporalPolicy::reorder&&o.policy!=TemporalPolicy::rewind_and_replay&&o.policy!=TemporalPolicy::fixed_lag)return Status::unsupported;
     if(!queue_.empty())return Status::pending_measurements;
     options_=o;newest_.reset();closed_.reset();return Status::ok;
 }

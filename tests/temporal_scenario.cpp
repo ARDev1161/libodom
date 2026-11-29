@@ -12,7 +12,42 @@ struct Backend final:IEstimatorBackend{
     Status advance(Stamp t)override{e.stamp=t;return Status::ok;}
     Estimate snapshot()const override{return e;}
 };
+// Admission-only fixture: native late dispatch and identity ordering, not
+// a graph optimizer. No rewind/checkpoint methods are implemented.
+struct Native final:IEstimatorBackend{
+    Estimate e;unsigned late_count{};
+    bool supports(const SourceConfig&)const override{return true;}
+    TemporalCapabilities temporal_capabilities()const noexcept override{return {false,true,false};}
+    Status update(const ResolvedMeasurement& m)override{e.stamp=m.measurement.stamp;return Status::ok;}
+    UpdateReport update_late_report(const ResolvedMeasurement& m)override{
+        if(m.measurement.value[0]<0.)return {Status::invalid_measurement,{}};
+        ++late_count;e.body_twist[0]=late_count;return {Status::ok,{}};
+    }
+    Status advance(Stamp t)override{e.stamp=t;return Status::ok;}
+    Estimate snapshot()const override{return e;}
+};
+void native_late(){
+    Fusion f("base",std::make_unique<Native>(),std::make_shared<TF>());
+    SourceConfig c{"a","test","base","odom"};
+    check(f.add_source(c)==Status::ok);
+    check(f.configure_temporal({TemporalPolicy::fixed_lag,4,0,30})==Status::ok);
+    auto send=[&](Stamp t,unsigned n,double value=1.){return f.submit({*f.source("a"),t,{},n,{value},{.1}});};
+    check(send(10,0)==Status::ok&&send(30,2)==Status::ok);
+    check(send(20,1)==Status::ok&&f.snapshot().stamp==30&&f.snapshot().body_twist[0]==1.);
+    check(send(21,1)==Status::duplicate);
+    check(send(19,3)==Status::out_of_order);
+    check(send(40,4)==Status::ok);
+    check(send(35,3,-1.)==Status::invalid_measurement&&f.snapshot().body_twist[0]==1.);
+    check(send(35,3)==Status::ok&&f.snapshot().stamp==40&&f.snapshot().body_twist[0]==2.);
+    check(f.replay_history_size()<=4);
+    check(f.advance(80)==Status::ok&&f.replay_history_size()==0);
+    check(send(35,3)==Status::history_unavailable);
+    check(f.reset_source("a")==Status::ok);
+    check(send(75,0)==Status::history_unavailable);
+    check(send(81,0)==Status::ok);
+}
 int main(){
+    native_late();
     Fusion f("base",std::make_unique<Backend>(),std::make_shared<TF>());
     SourceConfig a{"a","test","base","odom"},b{"b","test","base","odom"};
     a.freshness_timeout_ns=10;

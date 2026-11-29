@@ -67,9 +67,7 @@ Fusion::Fusion(FrameId base, std::unique_ptr<IEstimatorBackend> backend,
 Status Fusion::check_backend_requirements(const BackendRequirements& req)const{
     auto c=backend_->capabilities();
     if(!c||!supports_backend_requirements(*c,req))return Status::unsupported;
-    // The general coordinator does not implement fixed-lag dispatch yet (M7.15).
-    if(req.temporal==TemporalPolicy::fixed_lag||
-       (req.temporal==TemporalPolicy::rewind_and_replay&&!backend_->checkpoint()))return Status::unsupported;
+    if(req.temporal==TemporalPolicy::rewind_and_replay&&!backend_->checkpoint())return Status::unsupported;
     return Status::ok;
 }
 Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
@@ -357,6 +355,7 @@ void Fusion::note_receipt(Entry& e,const Measurement& m){
     }
 }
 Status Fusion::configure_temporal(const TemporalOptions& o){
+    if(o.policy==TemporalPolicy::fixed_lag&&!backend_->temporal_capabilities().fixed_lag)return Status::unsupported;
     if(o.policy==TemporalPolicy::rewind_and_replay&&
        (!backend_->temporal_capabilities().delayed_replay||!backend_->checkpoint()))return Status::unsupported;
     auto s=temporal_.configure(o);
@@ -427,8 +426,9 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
     }
     const auto previous=e.diag.last_accepted_stamp;
     const bool late=cursor_&&m.stamp<*cursor_;
-    if((!late||!replay_enabled())&&e.last_sequence&&m.sequence<=*e.last_sequence)return reject(Status::duplicate);
-    if(late&&!replay_enabled())return reject(Status::out_of_order);
+    if((!late||(!replay_enabled()&&!fixed_lag_enabled()))&&e.last_sequence&&m.sequence<=*e.last_sequence)return reject(Status::duplicate);
+    if(late&&!replay_enabled()&&!fixed_lag_enabled())return reject(Status::out_of_order);
+    if(late&&fixed_lag_enabled()&&e.interval_floor&&m.stamp<*e.interval_floor)return reject(Status::history_unavailable);
     auto tf=transforms_->lookup(base_,e.config.sensor_frame,m.stamp);
     if(!tf || !valid_transform(*tf)) return reject(Status::missing_transform);
     std::optional<Transform> start;
@@ -470,7 +470,7 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         }
     };
     if(late){
-        const auto s=replay_late(resolved,report);
+        const auto s=fixed_lag_enabled()?graph_late(resolved,report):replay_late(resolved,report);
         record_innovation();
         if(s!=Status::ok)return reject(s);
         // Historic input is not a new independent trust vote. Keep the latest live comparison sample.
@@ -484,10 +484,10 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         if(report.status==Status::ok||report.status==Status::outlier)cache_cross_sample(e,resolved);
         if(report.status!=Status::ok)return reject(report.status);
         cursor_=m.stamp;e.last_sequence=m.sequence;e.diag.last_accepted_stamp=m.stamp;
-        if(before){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}
+        if(before||fixed_lag_enabled()){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}
     }
     evidence_ledger_.commit(m);
-    ++e.diag.accepted;e.diag.last_status=Status::ok;accept_health(e,m.stamp,previous);
+    ++e.diag.accepted;e.diag.last_status=Status::ok;if(!late||!fixed_lag_enabled())accept_health(e,m.stamp,previous);
     if(late){
         local_pose_history_.clear(); // historical snapshots superseded by successful replay
         if(global_alignment_)global_alignment_->reset(*cursor_,timeline_epoch_,true);
@@ -505,13 +505,14 @@ Status Fusion::advance(Stamp stamp) {
     if(s==Status::ok){
         cursor_=stamp;
         if(before){history_.push_back({stamp,{},std::move(before)});trim_history();}
+        else if(fixed_lag_enabled())trim_history();
         record_local_pose();
     }
     return s;
 }
 void Fusion::invalidate_history(){
     history_.clear();history_floor_=cursor_;history_floor_sequences_.clear();
-    if(replay_enabled())for(const auto& entry:sources_)history_floor_sequences_.emplace(entry.first,entry.second.last_sequence);
+    if(replay_enabled()||fixed_lag_enabled())for(const auto& entry:sources_)history_floor_sequences_.emplace(entry.first,entry.second.last_sequence);
 }
 void Fusion::trim_history(){
     const auto& o=temporal_.options();
@@ -524,6 +525,34 @@ void Fusion::trim_history(){
         ++count;
     }
     if(count)history_.erase(history_.begin(),history_.begin()+count);
+}
+Status Fusion::graph_late(const ResolvedMeasurement& resolved,UpdateReport& report){
+    const auto& m=resolved.measurement;
+    const auto& opts=temporal_.options();
+    if(!cursor_||(history_floor_&&m.stamp<=*history_floor_)||
+       static_cast<long double>(*cursor_)-m.stamp>opts.replay_window_ns)
+        return Status::history_unavailable;
+    if(m.start_stamp&&((history_floor_&&*m.start_stamp<*history_floor_)||
+       static_cast<long double>(*cursor_)-*m.start_stamp>opts.replay_window_ns))return Status::history_unavailable;
+    const auto floor=history_floor_sequences_.find(m.source.id);
+    if(floor!=history_floor_sequences_.end()&&floor->second&&m.sequence<=*floor->second)return Status::duplicate;
+    std::size_t at=0;
+    while(at<history_.size()&&history_[at].stamp<=m.stamp)++at;
+    for(std::size_t i=0;i<history_.size();++i){
+        if(!history_[i].observation)continue;
+        const auto& old=history_[i].observation->measurement;
+        if(old.source.id!=m.source.id||old.source.generation!=m.source.generation)continue;
+        if(old.sequence==m.sequence)return Status::duplicate;
+        if((i<at&&old.sequence>m.sequence)||(i>=at&&old.sequence<m.sequence))return Status::out_of_order;
+    }
+    // Prepare bounded identity history before touching the graph. No checkpoint
+    // history or numerical replay: the backend inserts one native factor.
+    auto candidate=history_;
+    candidate.insert(candidate.begin()+at,HistoryEvent{m.stamp,resolved,{}});
+    report=backend_->update_late_report(resolved);
+    if(report.status!=Status::ok)return report.status;
+    if(backend_->snapshot().stamp!=*cursor_)throw std::logic_error("native late backend changed live stamp");
+    history_.swap(candidate);trim_history();return Status::ok;
 }
 Status Fusion::replay_late(const ResolvedMeasurement& resolved,UpdateReport& report){
     const auto& m=resolved.measurement;

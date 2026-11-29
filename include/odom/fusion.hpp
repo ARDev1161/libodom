@@ -44,6 +44,11 @@ public:
         if(m.config.innovation_gate_nis||m.config.adaptive_noise||m.config.cross_validation||m.adaptive_noise_scale!=1.)return {Status::unsupported,{},{}};
         return {update(m),{},{}};
     }
+    // Native graph update at a retained historical acquisition stamp.
+    // Must leave the live snapshot stamp and state unchanged on failure,
+    // and leave the live stamp unchanged on success. No replay/checkpoint
+    // requirement or implicit fallback to a current-time correction.
+    virtual UpdateReport update_late_report(const ResolvedMeasurement&){return {};}
     virtual Status advance(Stamp) = 0;
     virtual Estimate snapshot() const = 0;
     virtual TemporalCapabilities temporal_capabilities()const noexcept{return {};}
@@ -150,6 +155,8 @@ private:
         std::shared_ptr<const IBackendCheckpoint> before;
     };
     bool replay_enabled()const noexcept{return temporal_.options().policy==TemporalPolicy::rewind_and_replay;}
+    bool fixed_lag_enabled()const noexcept{return temporal_.options().policy==TemporalPolicy::fixed_lag;}
+    Status graph_late(const ResolvedMeasurement&,UpdateReport&);
     void invalidate_history();
     void trim_history();
     Status replay_late(const ResolvedMeasurement&,UpdateReport&);
