@@ -59,6 +59,18 @@ int main(){
     check(partial.update(pos,l)==Status::ok);
     check(partial.anchor_at(80,1).anchor->heading_stamp==0);
     check(partial.anchor_at(101,1).anchor->position_constraint&&!partial.anchor_at(101,1).anchor->map_from_odom);
+    GlobalSelectionOptions o{.9,.5,.3,.5,.3,2,{.01,0,0,0,.01,0,0,0,.01},1,.3};
+    GlobalAlignment selected(filter(),{100});
+    GlobalPosterior p{80,1,"map","base",GlobalPosteriorKind::weighted_particles,{true,true,true},
+        {{.5,{4.,1.,.3},{}},{.5,{4.1,1.,.3},{}}}};
+    check(selected.update(p,l,o,{"posterior",1,0})==Status::ok);
+    check(selected.update(p,l,o,{"posterior",1,0})==Status::duplicate);
+    const auto old=selected.last_event()->revision;
+    p.hypotheses[0].map_pose[0]+=10;p.hypotheses[1].map_pose[0]+=10;
+    check(selected.update(p,l,o,{"posterior",1,1})==Status::outlier);
+    check(selected.last_event()->revision==old);
+    check(selected.update(p,l,o,{"posterior",1,1},true)==Status::ok);
+    check(selected.last_event()->kind==GlobalCorrectionKind::relocalized&&l.odom_from_base.translation[0]==2.);
     partial.reset(80,1);check(partial.anchor_at(80,1).status==Status::uninitialized);
     check(partial.update(pos,l)==Status::duplicate);
 }

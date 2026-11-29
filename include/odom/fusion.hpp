@@ -113,6 +113,8 @@ public:
     Status configure_global_alignment(std::unique_ptr<GlobalAlignment>);
     Status submit_global_pose(AbsolutePlanarPose,bool relocalize=false);
     Status submit_global_position(AbsolutePlanarPosition);
+    Status submit_global_posterior(const GlobalPosterior&,const GlobalSelectionOptions&,
+                                   const EvidenceId& posterior_revision,bool relocalize=false);
     Status reset_global_alignment();
     AnchorQuery global_anchor_at(Stamp)const;
     GlobalPoseQuery global_pose_at(Stamp)const;

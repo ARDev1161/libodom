@@ -736,6 +736,14 @@ Status Fusion::submit_global_pose(AbsolutePlanarPose z,bool relocalize){
     z.base_from_sensor=*tf;
     return relocalize?global_alignment_->relocalize(z,*l.pose):global_alignment_->update(z,*l.pose);
 }
+Status Fusion::submit_global_posterior(const GlobalPosterior& p,const GlobalSelectionOptions& o,
+                                       const EvidenceId& id,bool relocalize){
+    if(!global_alignment_)return Status::unsupported;
+    if(p.timeline_epoch!=timeline_epoch_)return Status::stale_generation;
+    if(!temporal_.empty())return Status::pending_measurements;
+    auto l=local_for_global(p.stamp);if(l.status!=Status::ok)return l.status;
+    return global_alignment_->update(p,*l.pose,o,id,relocalize);
+}
 Status Fusion::submit_global_position(AbsolutePlanarPosition z){
     if(!global_alignment_)return Status::unsupported;
     if(z.timeline_epoch!=timeline_epoch_)return Status::stale_generation;

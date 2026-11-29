@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <set>
 namespace odom {
 namespace {
 std::optional<Eigen::Quaterniond> rotation(const Transform& t){
@@ -118,6 +119,54 @@ Eigen::Vector3d planar_vector(const Transform& t){
 }
 bool valid_stream(const EvidenceId& id){return !id.stream.empty()&&id.stream.size()<=128;}
 }
+GlobalSelectionQuery select_global_particle_pose(const GlobalPosterior& p,const GlobalSelectionOptions& o,const EvidenceId& id){
+    constexpr double pi=3.14159265358979323846;
+    const auto positive=[](double x){return std::isfinite(x)&&x>0;};
+    Eigen::Matrix3d floor=Eigen::Map<const Cov3>(o.covariance_floor.data());
+    if(!std::isfinite(o.minimum_mass)||o.minimum_mass<=.5||o.minimum_mass>1||
+       !positive(o.position_radius_m)||!positive(o.yaw_radius_rad)||o.yaw_radius_rad>=pi/2||
+       !positive(o.max_position_std_m)||!positive(o.max_yaw_std_rad)||o.max_yaw_std_rad>=pi/2||
+       o.minimum_distinct_particles<2||o.minimum_distinct_particles>max_global_hypotheses||
+       !positive(o.max_correction_translation_m)||!positive(o.max_correction_yaw_rad)||o.max_correction_yaw_rad>pi||
+       !valid_covariance(floor)||Eigen::LLT<Eigen::Matrix3d>(floor).info()!=Eigen::Success||!valid_stream(id))
+        return {Status::invalid_configuration,{},0};
+    const auto status=validate_global_posterior({p.stamp,p.timeline_epoch,p.map_frame,p.base_frame,max_global_hypotheses},p);
+    if(status!=Status::ok)return {status,{},0};
+    if(p.kind!=GlobalPosteriorKind::weighted_particles)return {Status::unsupported,{},0};
+    if(!std::all_of(p.observed_axes.begin(),p.observed_axes.end(),[](bool x){return x;}))
+        return {Status::outlier,{},0};
+    // Use full empirical support, not the maximum individual weight or a
+    // covariance computed only after discarding a competing mode.
+    Eigen::Vector3d mean=Eigen::Vector3d::Zero();
+    double c=0,s=0,total=0;
+    for(const auto& h:p.hypotheses){
+        const double w=h.weight;total+=w;
+        mean[0]+=w*h.map_pose[0];mean[1]+=w*h.map_pose[1];
+        c+=w*std::cos(h.map_pose[2]);s+=w*std::sin(h.map_pose[2]);
+    }
+    if(std::hypot(c,s)<1e-12)return {Status::outlier,{},0};
+    mean[0]/=total;mean[1]/=total;mean[2]=std::atan2(s,c);
+    if(!mean.allFinite())return {Status::numerical_failure,{},0};
+    Eigen::Matrix3d cov=floor;double mass=0;
+    std::set<std::array<double,3>> distinct;
+    for(const auto& h:p.hypotheses){
+        if(h.weight==0)continue;
+        Eigen::Vector3d d(h.map_pose[0]-mean[0],h.map_pose[1]-mean[1],std::remainder(h.map_pose[2]-mean[2],2*pi));
+        const double w=h.weight/total;
+        cov.noalias()+=w*d*d.transpose();
+        if(std::hypot(d[0],d[1])<=o.position_radius_m&&std::abs(d[2])<=o.yaw_radius_rad){
+            mass+=w;distinct.insert(h.map_pose);
+        }
+    }
+    if(!valid_covariance(cov))return {Status::numerical_failure,{},mass};
+    if(mass+1e-12<o.minimum_mass||distinct.size()<o.minimum_distinct_particles||
+       std::sqrt(cov(0,0)+cov(1,1))>o.max_position_std_m||std::sqrt(cov(2,2))>o.max_yaw_std_rad)
+        return {Status::outlier,{},mass};
+    AbsolutePlanarPose z;
+    z.stamp=p.stamp;z.timeline_epoch=p.timeline_epoch;z.map_frame=p.map_frame;z.sensor_frame=p.base_frame;
+    z.map_from_sensor=planar_transform(mean);z.covariance=array_covariance(cov);z.evidence=id;
+    return {Status::ok,std::move(z),mass};
+}
 AnchorQuery normalize_absolute_pose(const AbsolutePlanarPose& z,const LocalPoseSample& l){
     if(z.stamp!=l.stamp||z.timeline_epoch!=l.timeline_epoch||!l.local_valid||l.trajectory_gap||l.interpolated||!l.covariance)
         return {Status::history_unavailable,{}};
@@ -178,6 +227,22 @@ Status GlobalAlignment::accept(GlobalAnchor candidate,const EvidenceId& id,Globa
     event_=GlobalCorrectionEvent{kind,revision_,candidate.timeline_epoch,candidate.stamp,
         anchor_?anchor_->map_from_odom:std::nullopt,candidate.map_from_odom};
     anchor_=std::move(candidate);return Status::ok;
+}
+Status GlobalAlignment::update(const GlobalPosterior& p,const LocalPoseSample& l,const GlobalSelectionOptions& o,
+                               const EvidenceId& id,bool force){
+    if(p.base_frame!=l.base_frame)return Status::invalid_configuration;
+    if(p.stamp!=l.stamp||p.timeline_epoch!=l.timeline_epoch)return Status::history_unavailable;
+    auto z=select_global_particle_pose(p,o,id);
+    if(z.status!=Status::ok)return z.status;
+    auto q=normalize_absolute_pose(*z.pose,l);
+    if(q.status!=Status::ok)return q.status;
+    if(!force&&anchor_&&anchor_->map_from_odom){
+        const auto a=planar_vector(*anchor_->map_from_odom),b=planar_vector(*q.anchor->map_from_odom);
+        if((a.head<2>()-b.head<2>()).norm()>o.max_correction_translation_m||
+           std::abs(std::remainder(a[2]-b[2],2*std::acos(-1.)))>o.max_correction_yaw_rad)
+            return Status::outlier;
+    }
+    return update_full(*z.pose,l,force);
 }
 Status GlobalAlignment::update(const AbsolutePlanarPose& z,const LocalPoseSample& l){return update_full(z,l,false);}
 Status GlobalAlignment::relocalize(const AbsolutePlanarPose& z,const LocalPoseSample& l){return update_full(z,l,true);}

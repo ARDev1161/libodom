@@ -1,5 +1,6 @@
 #pragma once
 #include "odom/types.hpp"
+#include "odom/global_hypotheses.hpp"
 #include <deque>
 #include <map>
 
@@ -107,6 +108,23 @@ struct AnchorQuery {
 };
 AnchorQuery normalize_absolute_pose(const AbsolutePlanarPose&,const LocalPoseSample&);
 
+// Explicit application-calibrated acceptance policy, no permissive defaults.
+// Particle mass is an empirical diagnostic, not a guaranteed probability of
+// correct localization. The floor must represent calibrated model/sample error.
+struct GlobalSelectionOptions {
+    double minimum_mass{},position_radius_m{},yaw_radius_rad{};
+    double max_position_std_m{},max_yaw_std_rad{};
+    std::size_t minimum_distinct_particles{};
+    std::array<double,9> covariance_floor{};
+    double max_correction_translation_m{},max_correction_yaw_rad{};
+};
+struct GlobalSelectionQuery {
+    Status status{Status::unsupported};
+    std::optional<AbsolutePlanarPose> pose;
+    double concentrated_mass{};
+};
+GlobalSelectionQuery select_global_particle_pose(const GlobalPosterior&,const GlobalSelectionOptions&,const EvidenceId& posterior_revision);
+
 class IPlanarFilter;
 struct AlignmentOptions {
     Stamp max_anchor_age_ns{5000000000LL};
@@ -121,6 +139,9 @@ public:
     GlobalAlignment& operator=(const GlobalAlignment&)=delete;
     Status update(const AbsolutePlanarPose&,const LocalPoseSample&);
     Status update(const AbsolutePlanarPosition&,const LocalPoseSample&);
+    // Explicit posterior promotion only, never an implicit local observation.
+    Status update(const GlobalPosterior&,const LocalPoseSample&,const GlobalSelectionOptions&,
+                  const EvidenceId& posterior_revision,bool relocalize=false);
     Status relocalize(const AbsolutePlanarPose&,const LocalPoseSample&);
     void reset(Stamp,std::uint64_t,bool history_invalidated=false)noexcept;
     const std::optional<GlobalCorrectionEvent>& last_event()const noexcept{return event_;}

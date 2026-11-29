@@ -32,4 +32,18 @@ int main(){
     check(h.at(40).status==Status::history_unavailable);
     b.stamp=150;check(h.append(b)==Status::ok&&h.size()==2&&h.at(20).status==Status::history_unavailable);
     h.clear();check(h.at(150).status==Status::history_unavailable);
+    GlobalSelectionOptions o{.9,.5,.3,.5,.3,2,{.01,0,0,0,.01,0,0,0,.01},1,.3};
+    GlobalPosterior p{150,1,"map","base",GlobalPosteriorKind::weighted_particles,{true,true,true},
+        {{.5,{-5,0,0},{}},{.5,{5,0,0},{}}}};
+    check(select_global_particle_pose(p,o,{"posterior",1,1}).status==Status::outlier);
+    p.hypotheses[0].map_pose={5.05,0,3.13};p.hypotheses[1].map_pose={4.95,0,-3.13};
+    auto selected=select_global_particle_pose(p,o,{"posterior",1,1});
+    check(selected.status==Status::ok&&selected.pose&&selected.concentrated_mass>.99);
+    check(std::abs(selected.pose->map_from_sensor.translation[0]-5)<1e-9);
+    check(std::abs(selected.pose->map_from_sensor.rotation_xyzw[3])<1e-6);
+    check(selected.pose->covariance[0]>.01);
+    p.observed_axes[2]=false;check(select_global_particle_pose(p,o,{"posterior",1,1}).status==Status::outlier);
+    p.observed_axes[2]=true;p.hypotheses[0].map_pose=p.hypotheses[1].map_pose;
+    check(select_global_particle_pose(p,o,{"posterior",1,1}).status==Status::outlier);
+    o.covariance_floor[0]=0;check(select_global_particle_pose(p,o,{"posterior",1,1}).status==Status::invalid_configuration);
 }
