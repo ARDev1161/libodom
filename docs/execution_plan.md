@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M4 — local/global estimator composition**
-- Current substep: **M4.01 — TODO**
-- Next permitted action: M4.01/02 local/global contracts and bounded local pose lookup, then M4.03 planar anchor normalization.
+- Current substep: **M4.01 / M4.02 — WAIT CI**
+- Next permitted action: verify local/global composition and history batch CI, fix if needed, then M4.03 absolute planar pose normalization.
 - Last verified implementation: [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) success (all five jobs).
-- Pending CI for current step: none.
+- Pending CI for current step: [4925d09](https://github.com/ARDev1161/libodom/commit/4925d0949000f1bac6da12c9463226f34c2b789b); [CI 46258273624](https://github.com/ARDev1161/libodom/actions/runs/46258273624) pending.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, M5.15 verified and M5 closed; M4 next; hourly task paused.
+- Last update: 2026-11-29, M4.01/02 manual implementation WAIT CI; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -87,8 +87,8 @@ Milestone acceptance: Independent global alignment, map correction, uncertainty 
 
 | ID | Status | Deliverable | Acceptance / evidence |
 |---|---|---|---|
-| M4.01 | TODO | Define local/global roles, anchor state and common-time composition API | Explicit valid/invalid outputs; no global pose before anchor. |
-| M4.02 | TODO | Add bounded local pose lookup/interpolation with uncertainty semantics | Queries outside supported history return explicit failure. |
+| M4.01 | WAIT CI | Define local/global roles, anchor state and common-time composition API | Typed LocalPoseSample, GlobalAnchor and GlobalPoseQuery; no global output without complete compatible anchor, common timeline epoch and local validity. Independent read-only planar composition with conservative first-order covariance bound when cross-correlation is unknown; interpolated geometry without covariance not valid for global publication. [4925d09](https://github.com/ARDev1161/libodom/commit/4925d0949000f1bac6da12c9463226f34c2b789b); [CI 46258273624](https://github.com/ARDev1161/libodom/actions/runs/46258273624) pending. |
+| M4.02 | WAIT CI | Add bounded local pose lookup/interpolation with uncertainty semantics | Opt-in Fusion pose history (disabled default), bounded age/count, exact lookup and bounded translation/quaternion interpolation. Explicit unsupported/out-of-history failures, no interpolated covariance without cross-covariance/model-error data. Replay invalidates superseded history; epoch reset clears, source change refreshes last validity. Core and EKF/UKF tests. [4925d09](https://github.com/ARDev1161/libodom/commit/4925d0949000f1bac6da12c9463226f34c2b789b); [CI 46258273624](https://github.com/ARDev1161/libodom/actions/runs/46258273624) pending. |
 | M4.03 | TODO | Implement absolute planar pose normalization and map-from-odom transform composition | Known synthetic anchor matches at same timestamp; local pose unchanged. |
 | M4.04 | TODO | Connect an external Gaussian filter for global alignment with conservative uncertainty policy | Repeated correlated local evidence not double-counted; uncertainty limitations explicit. |
 | M4.05 | TODO | Add global position-only model and partial anchor validity | Position cannot imply independently observed yaw; offset applied. |
@@ -330,3 +330,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: M5.12/13/13a/14 exact CI 46257583856 all five jobs green, prior site CI 46257662054 green. Retrieved actual GCC/Clang job logs, recorded fault errors and CPU/RSS/latency in validation.md. M5.15 acceptance review pending documentation CI; no RK3588 measurement or robot safety certification.
 
 - 2026-11-29: M5.15 acceptance site CI 46257855217 confirmed successful, M5 PASS. M4.01 next. Synthetic prototype acceptance only, no real robot safety certification.
+
+- 2026-11-29: M5 closure documentation CI 46258042285 green. Continued M4.01/02 in same manual run. [4925d09](https://github.com/ARDev1161/libodom/commit/4925d0949000f1bac6da12c9463226f34c2b789b); [CI 46258273624](https://github.com/ARDev1161/libodom/actions/runs/46258273624) pending. No global source admission, anchor normalization or global filter yet; these remain M4.03–06. History optional, does not add per-update snapshot overhead when disabled.

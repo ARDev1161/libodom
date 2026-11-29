@@ -94,3 +94,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M5.12/13/13a/14 verified all five jobs; actual fault replay and benchmark results in [validation](validation.md). M5.15 synthetic acceptance review pending site CI.
 
 - M5.15 verified, M5 synthetic planar fault-tolerance acceptance PASS. [5dbdcf1](https://github.com/ARDev1161/libodom/commit/5dbdcf14b37f038024ccd22dab4f8243180b3cf7); [site CI 46257855217](https://github.com/ARDev1161/libodom/actions/runs/46257855217) success. M4 active.
+
+- M4.01/02 local/global composition and bounded history awaiting CI. [4925d09](https://github.com/ARDev1161/libodom/commit/4925d0949000f1bac6da12c9463226f34c2b789b); [CI 46258273624](https://github.com/ARDev1161/libodom/actions/runs/46258273624) pending.
