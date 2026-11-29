@@ -10,10 +10,11 @@ namespace {
 using C=ObservationComponent;
 using Mat6=Eigen::Matrix<double,6,6>;
 constexpr const char* imu_model="inertial_imu_interval";
-bool identity(const Transform& t){
-    return Eigen::Map<const Eigen::Vector3d>(t.translation.data()).norm()<1e-9&&
-      Eigen::Map<const Eigen::Vector3d>(t.rotation_xyzw.data()).norm()<1e-9&&
-      std::abs(std::abs(t.rotation_xyzw[3])-1)<1e-9;
+std::optional<Eigen::Matrix3d> core_rotation(const Transform& t){
+    const Eigen::Map<const Eigen::Vector3d> p(t.translation.data());
+    const Eigen::Map<const Eigen::Vector4d> q(t.rotation_xyzw.data());
+    if(!p.allFinite()||p.norm()>1e-9||!q.allFinite()||std::abs(q.squaredNorm()-1.)>1e-8)return {};
+    return Eigen::Quaterniond(q[3],q[0],q[1],q[2]).normalized().toRotationMatrix();
 }
 class Backend final:public IEstimatorBackend{
 public:
@@ -65,14 +66,19 @@ public:
         auto primary=std::find_if(z.evidence_ids.begin(),z.evidence_ids.end(),[&](const auto& e){return e.stream==m.config.id;});
         if(primary==z.evidence_ids.end()||!valid_evidence_ids(z.evidence_ids))return {Status::invalid_measurement};
         if(m.config.model==imu_model){
-            if(!identity(m.base_from_sensor)||z.evidence_ids.size()!=1||!m.start_base_from_sensor||!identity(*m.start_base_from_sensor))return {Status::unsupported};
+            if(z.evidence_ids.size()!=1||!m.start_base_from_sensor)return {Status::unsupported};
+            const auto r=core_rotation(m.base_from_sensor),start=core_rotation(*m.start_base_from_sensor);
+            if(!r||!start||!r->isApprox(*start,1e-9)||(core_rotation_&&!r->isApprox(*core_rotation_,1e-9)))
+                return {Status::unsupported};
             if(m.config.max_interval_ns&&static_cast<long double>(z.stamp)-*z.start_stamp>*m.config.max_interval_ns)return {Status::time_gap};
             Mat6 expected=Mat6::Zero();expected.topLeftCorner<3,3>()=o_.session.noise.accelerometer;expected.bottomRightCorner<3,3>()=o_.session.noise.gyro;
             const Eigen::Map<const Eigen::Matrix<double,6,6,Eigen::RowMajor>> density(z.covariance.data());
-            if(!density.isApprox(expected,1e-9))return {Status::invalid_measurement};
-            const InertialInterval interval{*z.start_stamp,z.stamp,Eigen::Map<const Eigen::Vector3d>(z.value.data()),Eigen::Map<const Eigen::Vector3d>(z.value.data()+3)};
+            Mat6 rotate=Mat6::Zero();rotate.topLeftCorner<3,3>()=*r;rotate.bottomRightCorner<3,3>()=*r;
+            const Mat6 body_density=rotate*density*rotate.transpose();
+            if(!body_density.isApprox(expected,1e-9))return {Status::invalid_measurement};
+            const InertialInterval interval{*z.start_stamp,z.stamp,(*r)*Eigen::Map<const Eigen::Vector3d>(z.value.data()),(*r)*Eigen::Map<const Eigen::Vector3d>(z.value.data()+3)};
             const auto status=session_.predict(interval,epoch_,*primary);
-            if(status==Status::ok)now_=z.stamp;
+            if(status==Status::ok){now_=z.stamp;core_rotation_=*r;}
             return {status};
         }
         auto snap=session_.snapshot(now_);
@@ -107,7 +113,7 @@ public:
     Status reset(ResetMode mode)override{
         if(mode!=ResetMode::reset_local_origin||epoch_==std::numeric_limits<std::uint64_t>::max())return Status::unsupported;
         const auto status=session_.reset(o_.initial,epoch_+1);
-        if(status==Status::ok){++epoch_;now_=o_.initial.stamp;}return status;
+        if(status==Status::ok){++epoch_;now_=o_.initial.stamp;core_rotation_.reset();}return status;
     }
     Estimate snapshot()const override{
         Estimate e;auto s=session_.snapshot(now_);e.prediction_held=!s.imu_fresh;e.trajectory_gap=s.trajectory_gap;
@@ -127,6 +133,7 @@ public:
     }
 private:
     InertialBackendOptions o_;InertialSession session_;Stamp now_;std::uint64_t epoch_{};
+    std::optional<Eigen::Matrix3d> core_rotation_;
 };
 }
 std::unique_ptr<IEstimatorBackend> make_inertial_backend(InertialBackendOptions o){return std::make_unique<Backend>(std::move(o));}

@@ -1,10 +1,14 @@
 #include "odom/backends/inertial.hpp"
 #include <stdexcept>
+#include <Eigen/Geometry>
 using namespace odom;
 #define check(v) do{if(!(v))throw std::runtime_error("inertial backend line "+std::to_string(__LINE__)+": " #v);}while(false)
 struct TF final:ITransformProvider{
-    std::optional<Transform> lookup(const FrameId&,const FrameId& child,Stamp)const override{
-        Transform t;if(child=="offset")t.translation[0]=1;return t;
+    std::optional<Transform> lookup(const FrameId&,const FrameId& child,Stamp stamp)const override{
+        Transform t;if(child=="offset")t.translation[0]=1;
+        if(child=="rotated"){t.rotation_xyzw={0,0,std::sqrt(.5),std::sqrt(.5)};}
+        if(child=="moving_axes"&&stamp>0)t.rotation_xyzw={0,0,std::sqrt(.5),std::sqrt(.5)};
+        return t;
     }
 };
 SourceConfig source(const char* id,const char* model,const char* physical){
@@ -46,4 +50,23 @@ int main(){
     m.source=*f.source("imu");m.start_stamp=0;m.stamp=10000000;m.sequence=1;m.evidence_ids={{"imu",2,1}};
     check(f.submit(m)==Status::ok&&f.snapshot().local_valid);
     check(f.reset_source("imu")==Status::ok&&!f.snapshot().local_valid&&f.snapshot().trajectory_gap);
+    // A rotated co-located sensor has anisotropic density in its own axes.
+    o.session.noise.accelerometer.diagonal()<<.01,.02,.03;
+    o.session.noise.gyro.diagonal()<<.0001,.0002,.0003;
+    Fusion rotated("base",make_inertial_backend(o),std::make_shared<TF>());
+    imu.sensor_frame="rotated";check(rotated.configure_sources({imu})==Status::ok);
+    m.source=*rotated.source("imu");m.evidence_ids={{"imu",1,1}};m.value={0,-1,9.81,0,0,0};
+    m.covariance.assign(36,0);
+    const double densities[]={.02,.01,.03,.0002,.0001,.0003};
+    for(int i=0;i<6;++i)m.covariance[7*i]=densities[i];
+    auto bad=m;bad.covariance[0]=.01;check(rotated.submit(bad)==Status::invalid_measurement);
+    check(rotated.submit(m)==Status::ok);
+    const auto rs=rotated.snapshot();check(rs.local_valid&&std::abs(rs.inertial_status->reference_velocity[0]-.01)<1e-9);
+    check(std::abs(rs.inertial_status->reference_velocity[1])<1e-9);
+    Fusion moving("base",make_inertial_backend(o),std::make_shared<TF>());
+    imu.sensor_frame="moving_axes";check(moving.configure_sources({imu})==Status::ok);
+    m.source=*moving.source("imu");check(moving.submit(m)==Status::unsupported&&!moving.snapshot().local_valid);
+    Fusion offset("base",make_inertial_backend(o),std::make_shared<TF>());
+    imu.sensor_frame="offset";check(offset.configure_sources({imu})==Status::ok);
+    m.source=*offset.source("imu");check(offset.submit(m)==Status::unsupported&&!offset.snapshot().local_valid);
 }
