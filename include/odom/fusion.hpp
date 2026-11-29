@@ -6,6 +6,7 @@
 #include "odom/adaptive_noise.hpp"
 #include "odom/provenance.hpp"
 #include "odom/cross_validation.hpp"
+#include "odom/source_belief.hpp"
 #include <map>
 #include <memory>
 
@@ -95,6 +96,9 @@ public:
     // Close an acquisition-time comparison group explicitly, once per stamp.
     // Also automatically closes the prior group on a newer validated observation.
     Status evaluate_trust(Stamp);
+    // Diagnostic only. Requested frame/subject must match exactly; no invented
+    // conversion, fusion, or promotion of a partial belief to full pose.
+    SourceBeliefQuery source_belief_at(const SourceId&,Stamp,const FrameId&,const FrameId&)const;
 private:
     Status submit_impl(const Measurement&,bool record_receipt);
     struct Entry {

@@ -90,6 +90,8 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
         if(!effective||effective->size()!=n*n)return {Status::invalid_measurement,{}};
     }
     Eigen::MatrixXd r=effective?Eigen::MatrixXd(Eigen::Map<const RowMatrix>(effective->data(),n,n)):native;
+    std::optional<ObservationNoise> observation_noise;
+    if(m.config.report_uncertainty)observation_noise=ObservationNoise{n,m.measurement.covariance,effective?*effective:m.measurement.covariance,{}};
     r*=m.config.noise_scale;
     if(!r.allFinite()||!r.isApprox(r.transpose(),1e-10)||!o->residual.allFinite()||!o->jacobian.allFinite())return {Status::invalid_measurement,{}};
     Eigen::LLT<Eigen::MatrixXd> noise(r);if(noise.info()!=Eigen::Success)return {Status::invalid_measurement,{}};
@@ -102,20 +104,24 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     }
     r*=m.adaptive_noise_scale;
     if(!r.allFinite())return {Status::invalid_measurement,{},std::move(baseline)};
+    if(observation_noise){
+        observation_noise->effective_covariance.resize(n*n);
+        for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)observation_noise->effective_covariance[i*n+j]=r(i,j);
+    }
     if(m.config.report_innovation||m.config.innovation_gate_nis||needs_baseline){
         stats=needs_baseline&&m.adaptive_noise_scale==1.?baseline:filter_->innovation(x,p,observe,r);
-        if(stats.status!=Status::ok&&stats.status!=Status::unsupported)return {stats.status,std::move(stats),std::move(baseline)};
+        if(stats.status!=Status::ok&&stats.status!=Status::unsupported)return {stats.status,std::move(stats),std::move(baseline),std::move(observation_noise)};
         if(m.config.innovation_gate_nis){
-            if(!stats.statistics)return {Status::unsupported,std::move(stats),std::move(baseline)};
-            if(stats.statistics->nis>*m.config.innovation_gate_nis)return {Status::outlier,std::move(stats),std::move(baseline)};
+            if(!stats.statistics)return {Status::unsupported,std::move(stats),std::move(baseline),std::move(observation_noise)};
+            if(stats.statistics->nis>*m.config.innovation_gate_nis)return {Status::outlier,std::move(stats),std::move(baseline),std::move(observation_noise)};
         }
     }
-    status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return {status,std::move(stats),std::move(baseline)};
+    status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return {status,std::move(stats),std::move(baseline),std::move(observation_noise)};
     x(2)=std::remainder(x(2),2.*std::acos(-1.));
-    if(!finite(x,p))return {Status::numerical_failure,std::move(stats),std::move(baseline)};
+    if(!finite(x,p))return {Status::numerical_failure,std::move(stats),std::move(baseline),std::move(observation_noise)};
     x_=x;p_=p;stamp_=m.measurement.stamp;
     if(!model.descriptor.pseudo_observation)last_update_=m.measurement.stamp;
-    return {Status::ok,std::move(stats),std::move(baseline)};
+    return {Status::ok,std::move(stats),std::move(baseline),std::move(observation_noise)};
 }
 Status PlanarEstimator::advance(Stamp t){
     PlanarState x=x_;PlanarCovariance p=p_;auto s=predict(t,x,p);

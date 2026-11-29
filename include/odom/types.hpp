@@ -25,6 +25,8 @@ struct SourceHealthPolicy;
 struct AdaptiveNoisePolicy;
 struct SourceProvenance;
 struct CrossValidationPolicy;
+struct UncertaintyContext;
+class ISourceBeliefProvider;
 struct SourceConfig {
     SourceId id;
     std::string model;
@@ -42,6 +44,9 @@ struct SourceConfig {
     std::shared_ptr<const AdaptiveNoisePolicy> adaptive_noise;
     std::shared_ptr<const SourceProvenance> provenance;
     std::shared_ptr<const CrossValidationPolicy> cross_validation;
+    bool report_uncertainty{false};
+    std::shared_ptr<const ISourceBeliefProvider> belief_provider;
+    Stamp belief_horizon_ns{1000000000};
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct EvidenceId {
@@ -64,6 +69,7 @@ struct ResolvedMeasurement {
     Transform base_from_sensor;
     std::optional<Transform> start_base_from_sensor;
     double adaptive_noise_scale{1.}; // frozen at admission, also used for historical replay
+    std::shared_ptr<const UncertaintyContext> uncertainty_context; // validated evidence frozen at admission
 };
 enum class InnovationKind { linearized_gaussian, unscented_local_chart };
 struct InnovationStatistics {
@@ -77,10 +83,15 @@ struct InnovationQuery {
     Status status{Status::unsupported};
     std::optional<InnovationStatistics> statistics;
 };
+struct ObservationNoise {
+    std::size_t dimension{};
+    std::vector<double> native_covariance,context_covariance,effective_covariance;
+};
 struct UpdateReport {
     Status status{Status::unsupported};
     InnovationQuery innovation;
     InnovationQuery baseline_innovation; // configured R, excluding adaptive multiplier
+    std::optional<ObservationNoise> observation_noise;
 };
 struct Estimate {
     Stamp stamp{};
@@ -138,5 +149,9 @@ struct SourceDiagnostics {
     std::optional<Stamp> last_cross_stamp;
     std::vector<SourceId> cross_peers;
     unsigned cross_bad_streak{},cross_good_streak{};
+    std::optional<ObservationNoise> last_observation_noise;
+    std::optional<Stamp> last_noise_stamp;
+    std::optional<std::uint64_t> last_noise_observation_sequence;
+    Status last_noise_status{Status::unsupported};
 };
 } // namespace odom

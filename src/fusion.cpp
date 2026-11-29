@@ -1,4 +1,5 @@
 #include "odom/fusion.hpp"
+#include "odom/uncertainty_model.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -37,12 +38,12 @@ bool valid_measurement(const Measurement& m, const std::optional<MeasurementDesc
 }
 bool valid_config(const SourceConfig& c) {
     return !c.id.empty()&&!c.model.empty()&&!c.sensor_frame.empty()&&!c.reference_frame.empty()&&
-        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.))&&valid_adaptive_noise(c)&&valid_provenance(c)&&valid_cross_validation(c);
+        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.))&&valid_adaptive_noise(c)&&valid_provenance(c)&&valid_cross_validation(c)&&c.belief_horizon_ns>0&&c.belief_horizon_ns<=60000000000LL;
 }
 bool same_config(const SourceConfig& a,const SourceConfig& b){
     return a.id==b.id&&a.model==b.model&&a.sensor_frame==b.sensor_frame&&a.reference_frame==b.reference_frame&&
         a.target==b.target&&a.enabled==b.enabled&&a.noise_scale==b.noise_scale&&
-        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise&&a.provenance==b.provenance&&a.cross_validation==b.cross_validation;
+        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise&&a.provenance==b.provenance&&a.cross_validation==b.cross_validation&&a.report_uncertainty==b.report_uncertainty&&a.belief_provider==b.belief_provider&&a.belief_horizon_ns==b.belief_horizon_ns;
 }
 bool valid_transform(const Transform& t) {
     double norm=0;
@@ -214,6 +215,7 @@ void Fusion::initialize_health(Entry& e){
     e.last_noise_evidence.reset();e.last_noise_sequence.reset();e.latest_comparable.reset();d.correlation_rejections=0;
     e.cross_sample_sequence.reset();d.trust=1.;d.cross_state=CrossState::insufficient;
     d.last_cross_stamp.reset();d.cross_peers.clear();d.cross_bad_streak=d.cross_good_streak=0;
+    d.last_observation_noise.reset();d.last_noise_stamp.reset();d.last_noise_observation_sequence.reset();d.last_noise_status=Status::unsupported;
 }
 Status Fusion::reject_input(Entry& e,Status s){
     auto& d=e.diag;++d.rejected;d.last_status=s;
@@ -401,9 +403,22 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
     // Conservative single inflation: do not multiply independent-check and
     // intrinsic/fused-NIS penalties for potentially overlapping evidence.
     ResolvedMeasurement resolved{m,e.config,*tf,start,std::max(e.diag.adaptive_noise_scale,1./e.diag.trust)};
+    if(e.config.uncertainty&&e.config.health_policy&&!e.evidence.empty()){
+        auto context=std::make_shared<UncertaintyContext>();
+        for(const auto& schema:e.config.health_policy->schemas){
+            auto q=e.evidence.find(schema.metric);
+            if(q!=e.evidence.end()&&evidence_state(q->second,schema,m.stamp,m.sequence,m.stamp)==EvidenceState::valid)
+                context->evidence.push_back(q->second);
+        }
+        if(!context->evidence.empty())resolved.uncertainty_context=std::move(context);
+    }
     e.diag.last_applied_noise_scale=e.config.noise_scale*resolved.adaptive_noise_scale;
     UpdateReport report;
     auto record_innovation=[&]{
+        if(e.config.report_uncertainty){
+            e.diag.last_observation_noise=report.observation_noise;e.diag.last_noise_stamp=m.stamp;
+            e.diag.last_noise_observation_sequence=m.sequence;e.diag.last_noise_status=report.status;
+        }
         if(e.config.report_innovation||e.config.innovation_gate_nis||(e.config.adaptive_noise&&e.config.adaptive_noise->baseline_nis)){
             e.diag.last_innovation=report.innovation;e.diag.last_innovation_stamp=m.stamp;e.diag.last_innovation_sequence=m.sequence;
         }
@@ -577,6 +592,21 @@ Status Fusion::evaluate_trust(Stamp stamp){
         apply_cross_validation(e.diag,*e.config.cross_validation,result.state);
     }
     cross_closed_=stamp;cross_group_.reset();return Status::ok;
+}
+SourceBeliefQuery Fusion::source_belief_at(const SourceId& id,Stamp stamp,const FrameId& frame,const FrameId& subject)const{
+    auto it=sources_.find(id);
+    if(it==sources_.end())return {Status::unknown_source,{}};
+    const auto& e=it->second;
+    if(!e.config.enabled)return {Status::disabled,{}};
+    if(!e.config.belief_provider)return {};
+    auto q=e.config.belief_provider->belief_at(e.diag.source,stamp);
+    if(q.status!=Status::ok)return {q.status,{}};
+    if(!q.belief||!valid_source_belief(*q.belief))return {Status::invalid_measurement,{}};
+    const auto& b=*q.belief;
+    if(b.source.id!=id||b.source.generation!=e.diag.source.generation)return {Status::stale_generation,{}};
+    if(b.estimate_stamp!=stamp||b.frame!=frame||b.subject_frame!=subject)return {Status::invalid_measurement,{}};
+    if(static_cast<long double>(stamp)-b.acquisition_stamp>e.config.belief_horizon_ns)return {Status::time_gap,{}};
+    return q;
 }
 PairConsistency Fusion::compare_sources(const SourceId& a,const SourceId& b,double threshold)const{
     PairConsistency out;out.relation=relation(a,b);
