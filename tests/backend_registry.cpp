@@ -10,7 +10,12 @@ int main(){
     check(register_mherb_ukf(r)==Status::invalid_configuration);
     check(r.available().size()==2&&!r.create("missing"));
     for(const auto& b:r.available()){
-        check(!b.requires_core_imu);
+        check(!b.requires_core_imu&&b.capabilities&&b.capabilities->required_model_groups.empty());
+        BackendRequirements req;req.state_layout=planar_state_layout;req.measurement_models={"camera_twist_se2","anchor_range"};
+        req.outputs={BackendOutput::forecast,BackendOutput::pose_covariance};req.temporal=TemporalPolicy::rewind_and_replay;
+        req.innovation_statistics=true;req.adaptive_noise=true;
+        check(bool(r.create(b.id,req)));req.joint_intervals=true;check(!r.create(b.id,req));req.joint_intervals=false;
+        req.measurement_models.push_back("relative_pose_se2");check(!r.create(b.id,req));
         auto f=r.create(b.id),other=r.create(b.id);check(f&&other&&f.get()!=other.get());
         SourceConfig cfg{"gyro","gyro_z","base","odom"};
         check(f->supports(cfg));

@@ -70,6 +70,7 @@ public:
     const char* filter_name() const noexcept {return filter_->name();}
     FrameId local_reference_frame()const override{return options_.reference_frame;}
     bool supports(const SourceConfig&) const override;
+    std::optional<BackendCapabilities> capabilities()const override;
     bool supports_adaptive_noise()const noexcept override{return true;}
     std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const override;
     Status update(const ResolvedMeasurement&) override;

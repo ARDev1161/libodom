@@ -3,6 +3,7 @@
 #include "odom/measurement_descriptor.hpp"
 #include "odom/data_source.hpp"
 #include "odom/temporal_coordinator.hpp"
+#include "odom/backend_capabilities.hpp"
 #include "odom/adaptive_noise.hpp"
 #include "odom/provenance.hpp"
 #include "odom/cross_validation.hpp"
@@ -30,6 +31,8 @@ class IEstimatorBackend {
 public:
     virtual ~IEstimatorBackend() = default;
     virtual bool supports(const SourceConfig&) const = 0;
+    // Legacy external backends may omit this; explicit negotiation then fails closed.
+    virtual std::optional<BackendCapabilities> capabilities()const{return std::nullopt;}
     virtual bool supports_adaptive_noise()const noexcept{return false;}
     virtual FrameId local_reference_frame()const{return {};}
     // Legacy backends may omit descriptors: payload and covariance dimensions then coincide.
@@ -61,6 +64,9 @@ public:
     // Replace the entire source configuration atomically. Identical entries retain
     // identity/diagnostics; changed entries get a new generation and fresh sequence.
     Status configure_sources(const std::vector<SourceConfig>&);
+    std::optional<BackendCapabilities> backend_capabilities()const{return backend_->capabilities();}
+    // Validate a proposed profile before using it; no backend replacement/fallback.
+    Status check_backend_requirements(const BackendRequirements&)const;
     Status reset_source(const SourceId&);
     // Explicit new clock epoch. Stops transports, discards pending measurements,
     // rotates all handles, and invalidates checkpoints; no implicit time rewind.

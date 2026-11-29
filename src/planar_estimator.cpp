@@ -22,6 +22,15 @@ PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,Pla
     p_.topLeftCorner<3,3>().diagonal().setConstant(options_.initial_pose_variance);
     p_.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
 }
+std::optional<BackendCapabilities> PlanarEstimator::capabilities()const{
+    BackendCapabilities c;c.state_layout=planar_state_layout;c.temporal=temporal_capabilities();
+    c.adaptive_noise=supports_adaptive_noise();c.innovation_statistics=filter_->supports_innovation();
+    c.outputs={BackendOutput::local_pose,BackendOutput::body_twist,BackendOutput::pose_covariance,
+        BackendOutput::twist_covariance,BackendOutput::planar_observability,BackendOutput::forecast};
+    for(const auto& item:models_)if(valid_planar_model(item.second)&&item.second.descriptor.time==ObservationTime::instantaneous&&
+        filter_->supports_dimension(item.second.descriptor.residual_dimension))c.measurement_models.push_back(item.first);
+    return c;
+}
 bool PlanarEstimator::supports(const SourceConfig& c)const{
     auto i=models_.find(c.model);
     const bool anchored=c.model=="landmark_pose_se2"||c.model=="anchor_range"||c.model=="anchor_bearing";

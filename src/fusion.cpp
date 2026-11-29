@@ -57,8 +57,24 @@ Fusion::Fusion(FrameId base, std::unique_ptr<IEstimatorBackend> backend,
                std::shared_ptr<const ITransformProvider> transforms)
     : base_(std::move(base)), backend_(std::move(backend)), transforms_(std::move(transforms)) {
     if(base_.empty() || !backend_ || !transforms_) throw std::invalid_argument("invalid fusion dependencies");
+    if(auto c=backend_->capabilities()){
+        const auto t=backend_->temporal_capabilities();
+        if(!valid_backend_capabilities(*c)||c->temporal.delayed_replay!=t.delayed_replay||
+           c->temporal.fixed_lag!=t.fixed_lag||c->temporal.joint_intervals!=t.joint_intervals||
+           c->adaptive_noise!=backend_->supports_adaptive_noise())throw std::invalid_argument("inconsistent backend capabilities");
+    }
+}
+Status Fusion::check_backend_requirements(const BackendRequirements& req)const{
+    auto c=backend_->capabilities();
+    if(!c||!supports_backend_requirements(*c,req))return Status::unsupported;
+    // The general coordinator does not implement fixed-lag dispatch yet (M7.15).
+    if(req.temporal==TemporalPolicy::fixed_lag||
+       (req.temporal==TemporalPolicy::rewind_and_replay&&!backend_->checkpoint()))return Status::unsupported;
+    return Status::ok;
 }
 Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
+    const auto caps=backend_->capabilities();
+    if(caps&&!satisfies_backend_sources(*caps,configs))return Status::unsupported;
     std::map<SourceId,Entry> candidate;
     auto generation=next_generation_;
     bool changed=configs.size()!=sources_.size();
@@ -66,6 +82,8 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
         if(!valid_config(c)||candidate.count(c.id))return Status::invalid_configuration;
         if(!backend_->supports(c)||((c.adaptive_noise||c.cross_validation)&&!backend_->supports_adaptive_noise()))return Status::unsupported;
         auto descriptor=backend_->descriptor(c);
+        if(caps&&(!descriptor||descriptor->state_layout!=caps->state_layout||
+            ((c.innovation_gate_nis||c.report_innovation||(c.adaptive_noise&&c.adaptive_noise->baseline_nis))&&!caps->innovation_statistics)))return Status::unsupported;
         if(descriptor&&(!valid_descriptor(*descriptor)||(descriptor->time==ObservationTime::interval&&!backend_->temporal_capabilities().joint_intervals)))return Status::unsupported;
         auto old=sources_.find(c.id);
         if(old!=sources_.end()&&same_config(c,old->second.config)){

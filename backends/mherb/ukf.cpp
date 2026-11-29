@@ -140,7 +140,8 @@ public:
 }
 std::unique_ptr<const IPlanarFilter> make_mherb_ukf(){return std::make_unique<MherbUkf>();}
 Status register_mherb_ukf(BackendRegistry& r,PlanarOptions o,PlanarModelRegistry m){
-    return r.add({"mherb.ukf",BackendFamily::recursive_gaussian,"planar6",false,true,false},
-        [o,m]{return std::make_unique<PlanarEstimator>(make_mherb_ukf(),o,m);});
+    auto factory=[o,m]{return std::make_unique<PlanarEstimator>(make_mherb_ukf(),o,m);};
+    auto capabilities=factory()->capabilities();
+    return r.add({"mherb.ukf",BackendFamily::recursive_gaussian,"planar6",false,true,false,capabilities},factory);
 }
 }

@@ -10,6 +10,7 @@ struct BackendInfo {
     bool requires_core_imu{false};
     bool delayed_measurements{false};
     bool multiple_hypotheses{false};
+    std::optional<BackendCapabilities> capabilities;
 };
 using BackendFactory=std::function<std::unique_ptr<IEstimatorBackend>()>;
 // Application-owned registry, no process-wide static registration or dependencies.
@@ -18,6 +19,7 @@ public:
     Status add(BackendInfo,BackendFactory);
     std::vector<BackendInfo> available()const;
     std::unique_ptr<IEstimatorBackend> create(const std::string& id)const;
+    std::unique_ptr<IEstimatorBackend> create(const std::string& id,const BackendRequirements&)const;
 private:
     struct Entry {BackendInfo info;BackendFactory factory;};
     std::map<std::string,Entry> entries_;
