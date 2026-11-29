@@ -107,7 +107,7 @@ public:
                 std::min(o_.freshness_ns,m.config.freshness_timeout_ns.value_or(o_.freshness_ns)),info};
         }
         next.p=*corrected.posterior;
-        if(observability(next).physical_twist_rank==6){
+        if(m.config.model!="spatial_pose_se3"&&observability(next).physical_twist_rank==6){
             next.last_full=m.measurement.stamp;next.held=false;
         }
         d_=std::move(next);

@@ -8,6 +8,11 @@ permissions:
   contents: read
 jobs:
   aarch64:
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [planar, spatial]
+    name: aarch64 (${{ matrix.profile }})
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -17,9 +22,29 @@ jobs:
           ref: 9f40c2f7bedb08e964297a00a2b9360036590896
           path: external/mherb-kalman
           persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.profile == 'spatial'
+        with:
+          repository: strasdat/Sophus
+          ref: d0b7315a0d90fc6143defa54596a3a95d9fa10ec
+          path: external/sophus
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: matrix.profile == 'spatial'
+        with:
+          repository: joslo2345/kalman-cpp
+          ref: 1dc5c0db5810c6d1a42080155d0dd649b2e31f8d
+          path: external/linear-kalman
+          persist-credentials: false
       - run: sudo apt-get update && sudo apt-get install -y g++-aarch64-linux-gnu qemu-user libeigen3-dev ninja-build
       - name: Configure and build without dependency downloads
         run: |
+          extra=()
+          if [ "${{ matrix.profile }}" = spatial ]; then
+            extra+=(-DLIBODOM_WITH_SPATIAL_MOTION=ON -DLIBODOM_WITH_SPATIAL_GAUSSIAN=ON
+              "-DLIBODOM_SOPHUS_SOURCE_DIR=$PWD/external/sophus"
+              "-DLIBODOM_LINEAR_KF_INCLUDE_DIR=$PWD/external/linear-kalman/include")
+          fi
           cmake -S . -B build-arm64 -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/toolchains/aarch64-linux-gnu.cmake" \
             -DEigen3_DIR=/usr/share/eigen3/cmake \
@@ -27,10 +52,13 @@ jobs:
             -DLIBODOM_KALMAN_INCLUDE_DIR="$PWD/external/mherb-kalman/include" \
             -DLIBODOM_WITH_MHERB=ON -DLIBODOM_WITH_MHERB_UKF=ON \
             -DLIBODOM_WITH_LIDAR_EVIDENCE=ON -DLIBODOM_WITH_ENCODER=ON \
-            -DLIBODOM_WITH_GNSS=ON -DLIBODOM_WITH_IMU_EVIDENCE=ON
+            -DLIBODOM_WITH_GNSS=ON -DLIBODOM_WITH_IMU_EVIDENCE=ON "${extra[@]}"
           cmake --build build-arm64 --parallel 2
           file build-arm64/odom_planar_example
           readelf -h build-arm64/odom_planar_example | grep -E 'Machine:.*AArch64'
       - name: Run target functional tests via QEMU
         run: |
           ctest --test-dir build-arm64 --output-on-failure
+          if [ "${{ matrix.profile }}" = spatial ]; then
+            ctest --test-dir build-arm64 -V -R '^spatial_replay
+          fi
