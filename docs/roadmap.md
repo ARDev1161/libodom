@@ -79,4 +79,4 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M5.03/04 verified, M5.05 adaptive-noise implementation awaiting CI. [bc20b51](https://github.com/ARDev1161/libodom/commit/bc20b515206cb6638ce42920a7a9a81c59b9111d); [CI 46217605729](https://github.com/ARDev1161/libodom/actions/runs/46217605729) success (five jobs).
 
-- M5.05 verified. M5.06/07/08 provenance admission, evidence ledger and ambiguous pair comparison awaiting CI. [214d157](https://github.com/ARDev1161/libodom/commit/214d15711d99ae8538233950beb600f5750396fe); [CI 46217916315](https://github.com/ARDev1161/libodom/actions/runs/46217916315) in progress.
+- M5.05 verified. M5.06/07/08 provenance admission, evidence ledger and ambiguous pair comparison verified. [214d157](https://github.com/ARDev1161/libodom/commit/214d15711d99ae8538233950beb600f5750396fe); [CI 46217916315](https://github.com/ARDev1161/libodom/actions/runs/46217916315) success (all five jobs).
