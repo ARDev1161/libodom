@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M7 — additional estimation backends**
-- Current substep: **M7.01 — TODO**
-- Next permitted action: extend backend capability descriptors and reject incompatible state/model/temporal/output configuration (M7.01).
-- Last verified implementation: [0cffc63](https://github.com/ARDev1161/libodom/commit/0cffc631137259dfe4cb5396fdf235e61221d82b); [CI 46265203668](https://github.com/ARDev1161/libodom/actions/runs/46265203668) success (all nine jobs, GCC and Clang 43/43 tests each).
-- Pending CI for current step: none for code; M6 closure site CI follows this commit.
+- Current substep: **M7.02/03 — WAIT CI**
+- Next permitted action: verify/fix M7.02/03 exact CI; then M7.04 MRPT review.
+- Last verified implementation: [858269a](https://github.com/ARDev1161/libodom/commit/858269afae197dcd6c907fe626b9a9785f983fc2); [CI 46267335196](https://github.com/ARDev1161/libodom/actions/runs/46267335196) success (all nine jobs).
+- Pending CI for current step: [398e3c0](https://github.com/ARDev1161/libodom/commit/398e3c05018c300c15dd5385c989795da9aa84a5); [CI 46267623057](https://github.com/ARDev1161/libodom/actions/runs/46267623057) in progress.
 - Blockers: none known; implementation gaps mapped in baseline audit.
-- Last update: 2026-11-29, M6 PASS; M7.01 next; hourly task paused.
+- Last update: 2026-11-29, M7.01 PASS; M7.02/03 WAIT CI; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -157,9 +157,9 @@ Milestone acceptance: Independent dependencies, capability negotiation, reusable
 
 | ID | Status | Deliverable | Acceptance / evidence |
 |---|---|---|---|
-| M7.01 | TODO | Extend backend descriptors with supported model/state/temporal/output requirements | Configuration rejects incompatible combinations; no silent fallback. |
-| M7.02 | TODO | Review and adapt upstream square-root EKF as separately selectable target | Pinned dependency, covariance conditioning and zero-dt/initialization checks; common replay. |
-| M7.03 | TODO | Review and adapt upstream square-root UKF as separately selectable target | Sigma refresh, angle charts, numerical failures and common replay. |
+| M7.01 | PASS | Extend backend descriptors with supported model/state/temporal/output requirements | Explicit BackendCapabilities/BackendRequirements with semantic layout, actual measurement IDs, output/temporal contracts, required enabled-model groups, innovation/adaptive flags; registry validates factory metadata, Fusion validates configured source groups and descriptor layouts transactionally. Legacy backend compatibility without explicit negotiation; fixed-lag dispatch remains M7.15. Core fixture and both actual backend tests passed. [858269a](https://github.com/ARDev1161/libodom/commit/858269afae197dcd6c907fe626b9a9785f983fc2); [CI 46267335196](https://github.com/ARDev1161/libodom/actions/runs/46267335196) success (all nine jobs). |
+| M7.02 | WAIT CI | Review and adapt upstream square-root EKF as separately selectable target | Optional odom::mherb_sr_ekf, pinned unmodified MIT headers at existing SHA. SPD prior/noise validation, exact identity/zero-noise no-op, checked root and posterior, upstream QR prediction/innovation but subtractive refactorization in correction. Dense stateless posterior interface, no conditioning superiority claim. Common replay and conditioning tests. [398e3c0](https://github.com/ARDev1161/libodom/commit/398e3c05018c300c15dd5385c989795da9aa84a5); [CI 46267623057](https://github.com/ARDev1161/libodom/actions/runs/46267623057) pending. |
+| M7.03 | WAIT CI | Review and adapt upstream square-root UKF as separately selectable target | Optional odom::mherb_sr_ukf using same pinned headers; explicit sigma refresh and local angle chart, checked upstream protected QR and rank-update operations to avoid assert-only public errors, SPD validation and zero-noise identity no-op. Common replay and conditioning tests. [398e3c0](https://github.com/ARDev1161/libodom/commit/398e3c05018c300c15dd5385c989795da9aa84a5); [CI 46267623057](https://github.com/ARDev1161/libodom/actions/runs/46267623057) pending. |
 | M7.04 | TODO | Audit MRPT EKF/IEKF/UKF API, license, footprint and model compatibility | Record go/no-go with source references; split integrations into separate steps if needed. |
 | M7.05 | TODO | Integrate first approved MRPT Gaussian adapter, preferably IEKF | Independent CMake target and actual common replay; blocked if no suitable adapter. |
 | M7.06 | TODO | Integrate additional approved MRPT EKF/UKF variants one at a time | Independent IDs and CI per variant; split into child steps before coding if more than one adapter is needed. |
@@ -370,3 +370,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: M6.11 exact code CI 46264822446 all nine jobs green; M6.11a review site CI 46264980392 build/publish green. Continued coherent M6.11b1–b4 batch [0cffc63](https://github.com/ARDev1161/libodom/commit/0cffc631137259dfe4cb5396fdf235e61221d82b); [CI 46265203668](https://github.com/ARDev1161/libodom/actions/runs/46265203668) in progress. Seven explicitly configured normalized scalar profiles reuse intrinsic-noise adaptation, no new automatic thresholds or independence claims. Synthetic calibration only; no raw processing for external metrics, no real hardware validation. Parent M6.11b remains TODO until children green.
 
 - 2026-11-29: M6.11b1–b4 exact CI 46265203668 all nine jobs green, GCC/Clang 43/43 tests each; site CI 46265287046 build/publish green. Both compiler logs confirm model-quality replay profiles=7, peak_scale=4, recovered_scale=1, peer_trust=1. Heterogeneous ideal synthetic replay worst XY error EKF 1.81742e-7 m, UKF 0.000443037 m in both compilers; not sensor accuracy or calibrated covariance evidence. M6.11b parent and M6 closed. M7.01 next. All code in dev, docs only in documentation, main untouched, hourly task paused. No hardware acceptance.
+
+- 2026-11-29: prior M6 closure site CI 46265481291 build/publish green. M7.01 accepted exact CI 46267335196 (9/9). M7.02/03 prepared as coherent optional-module batch [398e3c0](https://github.com/ARDev1161/libodom/commit/398e3c05018c300c15dd5385c989795da9aa84a5); [CI 46267623057](https://github.com/ARDev1161/libodom/actions/runs/46267623057) in progress, including independent profiles. MIT dependency unchanged, no new external dependency; upstream SR-EKF subtractive refactorization and SR-UKF assert-only public failures noted; wrappers check results and preserve state on failure. M7.04 next after green.
