@@ -86,3 +86,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M5.08d/e optional source-local belief and contextual observation covariance diagnostics implemented and verified. [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) success (all five jobs).
 
 - M5.08f candidate review: [track fusion review](track_fusion_review.md). No new dependency or runtime CI fusion selected; review site CI 46256667578 successful.
+
+- M5.09/10/11 recent observability, bounded outage recovery and single-source scenarios awaiting CI. [4c47987](https://github.com/ARDev1161/libodom/commit/4c4798762226bdde5c04ac6b2547695f54ab908d); [CI 46257216599](https://github.com/ARDev1161/libodom/actions/runs/46257216599) pending.
