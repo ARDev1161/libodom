@@ -9,7 +9,7 @@
 #include <sys/resource.h>
 #endif
 using namespace odom;
-void check(bool v){if(!v)throw std::runtime_error("inertial trajectory replay");}
+#define check(v) do { if(!(v)) throw std::runtime_error("inertial trajectory replay line "+std::to_string(__LINE__)+": " #v); } while(false)
 std::vector<double> cov(double sigma){return {sigma*sigma,0,0,0,sigma*sigma,0,0,0,sigma*sigma};}
 int main(){
     constexpr double dt=.01;
@@ -42,7 +42,7 @@ int main(){
         check(fused.predict(m,1,id)==Status::ok&&raw.predict(m,1,id)==Status::ok);
         // External observations disappear for one second. IMU remains available.
         if(k%10==0&&(k<300||k>400)){
-            const auto p=position(t)+noise(.02),v=velocity(t)+noise(.01);
+            const Eigen::Vector3d p=position(t)+noise(.02),v=velocity(t)+noise(.01);
             const auto r=attitude(t)*Eigen::Quaterniond(Eigen::AngleAxisd(.002*normal(gen),Eigen::Vector3d::UnitX()));
             const auto seq=static_cast<std::uint64_t>(k);
             InertialObservation zp{m.end,InertialObservationKind::reference_position,{p.x(),p.y(),p.z()},cov(.02)};
@@ -65,6 +65,7 @@ int main(){
     const auto& q=x.reference_from_base.rotation_xyzw;
     const double angle=Eigen::Quaterniond(q[3],q[0],q[1],q[2]).angularDistance(attitude(6));
     const double abe=(x.accelerometer_bias-ba).norm(),gbe=(x.gyro_bias-bg).norm();
+    std::cerr<<"replay metrics pe="<<pe<<" ve="<<ve<<" angle="<<angle<<" abe="<<abe<<" gbe="<<gbe<<" worst="<<worst<<" raw="<<raw_pe<<std::endl;
     check(pe<.15&&ve<.1&&angle<.03&&abe<.08&&gbe<.01&&worst<.25&&raw_pe>pe*3);
     const Stamp outage=600*step+200000000;
     check(fused.snapshot(outage).status==Status::time_gap);
