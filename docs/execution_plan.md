@@ -6,7 +6,7 @@
 - Current substep: **M5.08f — WAIT CI (documentation review)**
 - Next permitted action: verify current documentation CI for M5.08f candidate review, then M5.09 observed-subspace validity and M5.10 outage recovery.
 - Last verified implementation: [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) success (all five jobs).
-- Pending CI for current step: documentation site build for this M5.08f review commit; no new dev changes.
+- Pending CI for current step: site CI after adding track_fusion_review to Sphinx toctree; no new dev changes.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
 - Last update: 2026-11-29, M5.08d/e verified PASS; M5.08f documented candidate review WAIT CI.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
@@ -318,3 +318,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: M5.08a/b/c fixed CI 46255893491 all five jobs and docs CI 46255937272 success. Continued interactive run with M5.08d/e. [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) success (all five jobs). Source-local beliefs are diagnostics only, exact requested frame/subject, no automatic transform or track fusion. No target CPU or hardware measurements yet.
 
 - 2026-11-29: M5.08d/e CI 46256223230 five jobs green and site CI 46256293579 green. M5.08f candidate review recorded, no suitable lightweight direct C++ dependency selected among inspected candidates; runtime optional integration remains unimplemented. Next M5.09 after review site CI. Hourly task paused by owner.
+
+- 2026-11-29: site CI 46256563367 failed because the new review page was not included in a toctree. Added it to docs/index.md; code CI remains green. Recheck site before closing M5.08f.
