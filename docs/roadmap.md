@@ -181,3 +181,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Independent draft #15 67748674 [CI 46317797685](https://github.com/ARDev1161/libodom/actions/runs/46317797685) 21/21, spatial 16/16; c20289de adds 12D Joseph Gaussian numeric kernel, pending [CI 46318146579](https://github.com/ARDev1161/libodom/actions/runs/46318146579). No spatial estimator or acceptance, no M9 gate bypass.
 
 - Independent draft #15 c20289de 22/22 verified; registered spatial.gaussian 18926a5 isolated 18/18. Latest fde8c371 adds 6DoF replay and spatial ARM64 CI (pending), no M10 merge or acceptance; M9 gates unchanged.
+
+- fde8c371 noninertial draft native 22/22, ARM64 spatial 58/58, ideal 10s replay verified. Conditional inertial candidate uses existing GTSAM Combined IMU plus kalman-cpp, 15D numerical prediction/correction submitted f63538f; CI pending, no lifecycle or M10 merge/acceptance.
