@@ -34,6 +34,31 @@ int main(){
         check(Eigen::LLT<InertialCovariance>(c.posterior->covariance).info()==Eigen::Success);
         check(correct_inertial_gaussian(p,z,{1e-8,.5}).status==Status::outlier);
     }
+    // Calibrated nonzero lever arm and non-aligned sensor axes.
+    Transform mount;mount.translation={.3,-.2,.1};
+    Eigen::Quaterniond mq(Eigen::AngleAxisd(.4,Eigen::Vector3d::UnitX()));
+    Eigen::Map<Eigen::Vector4d>(mount.rotation_xyzw.data())=mq.coeffs();
+    const Eigen::Vector3d sp=Eigen::Map<const Eigen::Vector3d>(p.mean.reference_from_base.translation.data())+rot*Eigen::Vector3d(.3,-.2,.1);
+    const Eigen::Quaterniond sq=rot*mq;
+    auto position=zs[0];position.base_from_sensor=mount;position.value={sp.x(),sp.y(),sp.z()};
+    auto attitude=zs[2];attitude.base_from_sensor=mount;attitude.value={sq.x(),sq.y(),sq.z(),sq.w()};
+    auto pose=zs[3];pose.base_from_sensor=mount;pose.value={sp.x(),sp.y(),sp.z(),sq.x(),sq.y(),sq.z(),sq.w()};
+    for(auto z:{position,attitude,pose}){
+        auto zero=linearize_inertial_observation(p,z);check(zero.status==Status::ok&&zero.observation->residual.norm()<1e-10);
+        if(z.kind!=InertialObservationKind::body_attitude)z.value[0]+=.08;
+        else{const Eigen::Quaterniond q=sq*Eigen::Quaterniond(Eigen::AngleAxisd(.08,Eigen::Vector3d::UnitY()));z.value={q.x(),q.y(),q.z(),q.w()};}
+        const auto o=linearize_inertial_observation(p,z);check(o.status==Status::ok);
+        for(int i=0;i<15;++i){
+            InertialError d=InertialError::Zero();d[i]=eps;auto a=p,b=p;
+            a.mean=*inertial_boxplus(p.mean,d).state;b.mean=*inertial_boxplus(p.mean,-d).state;
+            const auto x=linearize_inertial_observation(a,z),y=linearize_inertial_observation(b,z);
+            check(x.status==Status::ok&&y.status==Status::ok);
+            check(((y.observation->residual-x.observation->residual)/(2*eps)-o.observation->jacobian.col(i)).norm()<1e-6);
+        }
+        check(correct_inertial_gaussian(p,z).status==Status::ok);
+    }
+    auto velocity=zs[1];velocity.base_from_sensor=mount;check(linearize_inertial_observation(p,velocity).status==Status::unsupported);
+    velocity.base_from_sensor.translation={0,0,0};check(linearize_inertial_observation(p,velocity).status==Status::ok);
     InertialError d;d<<.1,.2,-.1,.2,.1,.3,.2,.1,.2,.1,.2,.1,.2,.1,.1;
     auto mean=inertial_boxplus(p.mean,d);auto G=inertial_reset_jacobian(d);
     check(mean.status==Status::ok&&G.status==Status::ok);

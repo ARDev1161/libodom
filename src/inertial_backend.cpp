@@ -61,12 +61,11 @@ public:
         const auto& z=m.measurement;
         if(!m.config.enabled)return {Status::disabled};
         if(!matches_descriptor(z,*descriptor(m.config))||!std::isfinite(m.config.noise_scale)||m.config.noise_scale<=0)return {Status::invalid_measurement};
-        if(!identity(m.base_from_sensor))return {Status::unsupported};
         if(z.source.id!=m.config.id)return {Status::invalid_configuration};
         auto primary=std::find_if(z.evidence_ids.begin(),z.evidence_ids.end(),[&](const auto& e){return e.stream==m.config.id;});
         if(primary==z.evidence_ids.end()||!valid_evidence_ids(z.evidence_ids))return {Status::invalid_measurement};
         if(m.config.model==imu_model){
-            if(z.evidence_ids.size()!=1||!m.start_base_from_sensor||!identity(*m.start_base_from_sensor))return {Status::unsupported};
+            if(!identity(m.base_from_sensor)||z.evidence_ids.size()!=1||!m.start_base_from_sensor||!identity(*m.start_base_from_sensor))return {Status::unsupported};
             if(m.config.max_interval_ns&&static_cast<long double>(z.stamp)-*z.start_stamp>*m.config.max_interval_ns)return {Status::time_gap};
             Mat6 expected=Mat6::Zero();expected.topLeftCorner<3,3>()=o_.session.noise.accelerometer;expected.bottomRightCorner<3,3>()=o_.session.noise.gyro;
             const Eigen::Map<const Eigen::Matrix<double,6,6,Eigen::RowMajor>> density(z.covariance.data());
@@ -78,7 +77,7 @@ public:
         }
         auto snap=session_.snapshot(now_);
         if(!snap.posterior||snap.trajectory_gap)return {Status::history_unavailable};
-        InertialObservation obs;obs.stamp=z.stamp;obs.value=z.value;obs.covariance=z.covariance;
+        InertialObservation obs;obs.stamp=z.stamp;obs.value=z.value;obs.covariance=z.covariance;obs.base_from_sensor=m.base_from_sensor;
         obs.kind=m.config.model=="inertial_position"?InertialObservationKind::reference_position:
             m.config.model=="inertial_velocity"?InertialObservationKind::reference_velocity:
             m.config.model=="inertial_attitude"?InertialObservationKind::body_attitude:InertialObservationKind::reference_pose;

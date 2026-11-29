@@ -109,7 +109,7 @@ InertialResetQuery inertial_reset_jacobian(const InertialError& d){
 }
 InertialObservationQuery linearize_inertial_observation(const InertialPosterior& p,const InertialObservation& o){
     if(o.stamp!=p.stamp)return {Status::history_unavailable,{}};
-    if(!valid(p.mean)||!spd(p.covariance))return {Status::invalid_measurement,{}};
+    if(!valid(p.mean)||!spd(p.covariance)||!valid(InertialState{o.base_from_sensor}))return {Status::invalid_measurement,{}};
     const bool pos=o.kind==InertialObservationKind::reference_position;
     const bool vel=o.kind==InertialObservationKind::reference_velocity;
     const bool rot=o.kind==InertialObservationKind::body_attitude;
@@ -125,26 +125,32 @@ InertialObservationQuery linearize_inertial_observation(const InertialPosterior&
     try{
         InertialLinearizedObservation out;out.jacobian.resize(dim,15);out.jacobian.setZero();
         const auto x=pose(p.mean);
+        const auto mount=pose(InertialState{o.base_from_sensor});
+        gtsam::Matrix6 Hbase;
+        const auto sensor=x.compose(mount,Hbase);
         if(pos){
-            out.residual=z-x.translation();out.jacobian.block<3,3>(0,3)=x.rotation().matrix();
+            out.residual=z-sensor.translation();out.jacobian.leftCols<6>()=sensor.rotation().matrix()*Hbase.bottomRows<3>();
             out.covariance=R;
         }else if(vel){
+            // An offset sensor velocity also depends on instantaneous angular
+            // rate and its correlation with core IMU noise. Do not fake it.
+            if(mount.translation().norm()>1e-9)return {Status::unsupported,{}};
             out.residual=z-p.mean.reference_velocity;out.jacobian.block<3,3>(0,6).setIdentity();out.covariance=R;
         }else{
             const Eigen::Vector4d q=z.tail<4>();
             if(std::abs(q.squaredNorm()-1)>1e-8)return {Status::invalid_measurement,{}};
             const Eigen::Vector4d normalized=q.normalized();
             const auto y=gtsam::Rot3::Quaternion(normalized[3],normalized[0],normalized[1],normalized[2]);
-            if(std::abs(x.rotation().between(y).toQuaternion().w())<=std::sin(.5e-6))
+            if(std::abs(sensor.rotation().between(y).toQuaternion().w())<=std::sin(.5e-6))
                 return {Status::unsupported,{}};
             if(rot){
                 gtsam::Matrix3 H1,H2;
-                out.residual=x.rotation().localCoordinates(y,H1,H2);
-                out.jacobian.leftCols<3>()=-H1;out.covariance=H2*R*H2.transpose();
+                out.residual=sensor.rotation().localCoordinates(y,H1,H2);
+                out.jacobian.leftCols<6>()=-H1*Hbase.topRows<3>();out.covariance=H2*R*H2.transpose();
             }else{
                 gtsam::Matrix6 H1,H2;
-                out.residual=x.localCoordinates(gtsam::Pose3(y,z.head<3>()),H1,H2);
-                out.jacobian.leftCols<6>()=-H1;out.covariance=H2*R*H2.transpose();
+                out.residual=sensor.localCoordinates(gtsam::Pose3(y,z.head<3>()),H1,H2);
+                out.jacobian.leftCols<6>()=-H1*Hbase;out.covariance=H2*R*H2.transpose();
             }
         }
         out.covariance=(.5*(out.covariance+out.covariance.transpose())).eval();

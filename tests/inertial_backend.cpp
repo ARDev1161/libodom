@@ -11,7 +11,7 @@ SourceConfig source(const char* id,const char* model,const char* physical){
     SourceConfig c{id,model,"base","odom"};auto p=std::make_shared<SourceProvenance>();p->complete=true;p->physical_sources={physical};c.provenance=p;return c;
 }
 int main(){
-    InertialBackendOptions o;o.session.core_imu_stream="imu";o.session.independent_correction_streams={"vel","att"};
+    InertialBackendOptions o;o.session.core_imu_stream="imu";o.session.independent_correction_streams={"vel","att","position"};
     BackendRegistry r;check(register_inertial_backend(r,o)==Status::ok);
     BackendRequirements req;req.process_intervals=true;check(bool(r.create("inertial.gtsam_combined",req)));
     req.joint_intervals=true;check(!r.create("inertial.gtsam_combined",req));
@@ -21,7 +21,8 @@ int main(){
     auto att=source("att","inertial_attitude","imu-physical");
     check(f.configure_sources({vel})==Status::unsupported);
     check(f.configure_sources({imu,vel,att})==Status::correlated_evidence);
-    check(f.configure_sources({imu,vel})==Status::ok);
+    auto pos=source("position","inertial_position","gnss-physical");pos.sensor_frame="offset";
+    check(f.configure_sources({imu,vel,pos})==Status::ok);
     check(f.configure_temporal({TemporalPolicy::reorder})==Status::unsupported);
     check(!f.snapshot().local_valid);
     Measurement m;m.source=*f.source("imu");m.stamp=10000000;m.start_stamp=0;m.sequence=1;
@@ -34,6 +35,8 @@ int main(){
     Measurement z;z.source=*f.source("vel");z.stamp=m.stamp;z.sequence=1;z.value={0,0,0};z.covariance={.01,0,0,0,.01,0,0,0,.01};
     z.evidence_ids={{"vel",1,1},{"imu",1,100}};check(f.submit(z)==Status::correlated_evidence);
     z.evidence_ids.pop_back();check(f.submit(z)==Status::ok);
+    Measurement pz=z;pz.source=*f.source("position");pz.value={1,0,0};pz.evidence_ids={{"position",1,1}};
+    check(f.submit(pz)==Status::ok);check(std::abs(f.snapshot().odom_from_base.translation[0])<1e-8);
     m.start_stamp=m.stamp;m.stamp+=10000000;m.sequence=2;m.evidence_ids={{"imu",1,2}};
     check(f.submit(m)==Status::ok);
     check(f.advance(200000000)==Status::ok&&!f.snapshot().local_valid&&f.snapshot().trajectory_gap&&f.snapshot().stamp==20000000);

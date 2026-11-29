@@ -1,7 +1,9 @@
 #pragma once
 #include "odom/inertial_motion.hpp"
 namespace odom {
-// Already resolved co-located measurements. A direct pose observation uses
+// Resolved rigid sensor mount. Position/pose/attitude refer to the sensor;
+// world velocity requires its origin to coincide with the base origin.
+// A direct pose observation uses
 // GTSAM native right Pose3 covariance (rotation, translation). AHRS is only
 // admissible as independent orientation evidence, not a reused core IMU.
 enum class InertialObservationKind {reference_position, reference_velocity, body_attitude, reference_pose};
@@ -11,6 +13,7 @@ struct InertialObservation {
     // For position/velocity: xyz; attitude: xyzw; pose: xyz,xyzw.
     std::vector<double> value;
     std::vector<double> covariance; // row-major 3x3 or 6x6 native residual noise
+    Transform base_from_sensor; // calibrated acquisition-time rigid transform
 };
 struct InertialLinearizedObservation {
     Eigen::VectorXd residual;
