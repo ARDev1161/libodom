@@ -38,6 +38,7 @@ backends
 measurements
 probabilistic_fusion
 track_fusion_review
+lidar_odometry_review
 sensor_producer_contract
 runtime_configuration
 roadmap
