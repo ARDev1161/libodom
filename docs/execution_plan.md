@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M7 — additional estimation backends**
-- Current substep: **M7.20 — BLOCKED; M8.01 — WAIT CI**
-- Next permitted action: verify M8.01 PR #4 CI and reconcile with latest dev; then M8.02 MRPT particle review. M7.20 blocked until M10 spatial/inertial and transactional contract, not waived. M7.21–23 accepted on PR CI; verify integration push CI.
+- Current substep: **M7.20 — BLOCKED; M8.02 — WAIT CI; M8.03–04 — WAIT CI**
+- Next permitted action: verify MRPT review site CI and PR #5 exact code CI, repair any failures, merge into dev only after green. Prepare independent M8.05 fingerprint contract while waiting. M7.20 remains blocked until M10.
 - Last verified implementation: [b2237cc](https://github.com/ARDev1161/libodom/commit/b2237cc8b26702ab538d01609590e9766931dd78); [CI 46285574084](https://github.com/ARDev1161/libodom/actions/runs/46285574084) all seventeen jobs green.
 - Pending CI for current step: [f245308](https://github.com/ARDev1161/libodom/commit/f245308460722a307d2fb70db133dfb981bff3b7); [CI 46286437671](https://github.com/ARDev1161/libodom/actions/runs/46286437671) queued.
 - Blockers: first pinned Ceres dependency build and QR smoke acceptance pending.
-- Last update: 2026-11-29, M7.18/19/21/22/23 PASS, M7.20 BLOCKED; M8.01 WAIT CI; hourly task paused.
+- Last update: 2026-11-29, M8.01 PASS; M8.02–04 WAIT CI; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -195,10 +195,10 @@ Milestone acceptance: Particle/mixture output, radio fingerprints and explicit g
 
 | ID | Status | Deliverable | Acceptance / evidence |
 |---|---|---|---|
-| M8.01 | WAIT CI | Define global multi-hypothesis posterior and bounded hypothesis output API | Weights, frames and validity; no forced mean/covariance flattening. [Draft PR #4](https://github.com/ARDev1161/libodom/pull/4), 3a03a9fdcb6a1458e180feecd9c2f7a0c65e0507, [CI 46305306460](https://github.com/ARDev1161/libodom/actions/runs/46305306460) in progress. |
-| M8.02 | TODO | Review and pin MRPT particle filter dependency and observation interfaces | License/API/footprint and resampling policy documented. |
-| M8.03 | TODO | Implement particle global estimator adapter with motion propagation | Bounded particle budget, no mandatory IMU, deterministic seeded replay. |
-| M8.04 | TODO | Add landmark/range likelihood adapter for particle estimator | Ambiguous measurements retain multiple hypotheses. |
+| M8.01 | PASS | Define global multi-hypothesis posterior and bounded hypothesis output API | [PR #4](https://github.com/ARDev1161/libodom/pull/4), 3a03a9fdcb6a1458e180feecd9c2f7a0c65e0507, [CI 46305306460](https://github.com/ARDev1161/libodom/actions/runs/46305306460) 18/18; merge 650b06b8561d8cee692f391c4a01af14a8ce650a, [dev CI 46305669041](https://github.com/ARDev1161/libodom/actions/runs/46305669041) 18/18. |
+| M8.02 | WAIT CI | Review and pin MRPT particle filter dependency and observation interfaces | [Review](mrpt_particles_review.md); same pinned 3.6.2 Bayes module, no new dependency. Site CI pending. |
+| M8.03 | WAIT CI | Implement particle global estimator adapter with motion propagation | [PR #5](https://github.com/ARDev1161/libodom/pull/5), a9ce74abf9e8f3bafcd2da2ff9abddc3ea838c5f, [CI 46306117479](https://github.com/ARDev1161/libodom/actions/runs/46306117479) queued. Bounded, seeded upstream SIR. |
+| M8.04 | WAIT CI | Add landmark/range likelihood adapter for particle estimator | Same PR #5 and exact CI; conditional fixed geometry, ambiguous association marginalized, no global transform publication. |
 | M8.05 | TODO | Define radio fingerprint input, location hypotheses and calibrated likelihood contract | Wi-Fi/BLE observations treated as uncertain, not exact pose. |
 | M8.06 | TODO | Implement fingerprint likelihood ingestion and global hypothesis update | Ambiguous rooms retained; provenance and bounded memory. |
 | M8.07 | TODO | Implement confidence-gated map alignment selection and relocalization | No unjustified global jump; local odom independent. |
@@ -419,3 +419,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: M7.19 pinned source audit published; M7.20 BLOCKED on M10 and transactional temporal adapter. M7.21/22 independent implementation submitted in PR #2, head 684d619dba6adf47e9f7ac2c142b5f7bfc52c671; CI pending. No graph/IMM conversion, no source reset or silent fallback.
 
 - 2026-11-29: M7.19 documentation site 46304787034 failed missing Sphinx toctree entry, fixed 835bb901 and site 46305075427 green. M7.21/22 PR #2 CI 46304695763 18/18 green, merged b3f3e027. M7.23 PR #3 CI 46304999046 18/18 green, all 11 backend profiles nominal/dropout valid, metrics in backend_comparison.md, merged d66c7673. M7.20 still BLOCKED, all other M7 rows accepted. Independent M8.01 contract prepared draft PR #4, exact SHA 3a03a9fdcb6a1458e180feecd9c2f7a0c65e0507, CI 46305306460 in progress.
+
+- 2026-11-29: M8.01 PR #4 and merged dev CI both 18/18 green. M7.23 merged dev CI 46305338737 green. M8.02 pinned-source review completed; M8.03–04 implemented in PR #5, exact a9ce74abf9e8f3bafcd2da2ff9abddc3ea838c5f, CI 46306117479 queued. Explicit evidence identities prevent reuse in a bounded ledger but callers must ensure conditional independence; no inference of full global observability from range, no map alignment or local feedback. Await exact CI. Hourly task paused.
