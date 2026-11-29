@@ -33,4 +33,4 @@ jobs:
           readelf -h build-arm64/odom_planar_example | grep -E 'Machine:.*AArch64'
       - name: Run target functional tests via QEMU
         run: |
-          ctest --test-dir build-arm64 --output-on-failure -E '^installed_consumer$'
+          ctest --test-dir build-arm64 --output-on-failure
