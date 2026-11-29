@@ -24,7 +24,7 @@ libodom is a library for building an application from independently selected mod
 | cubature.ckf | Cubature KF | mherb/kalman | Spherical-radial cubature weights | Implemented; CI passed |
 | error_state.ekf | Error-state KF | External library TBD | SE(3), manifold and bias estimation | Candidate |
 | imm.boxplus | Interacting multiple model | Boxplus-IMM | Mode changes with separate motion hypotheses | Implemented; full CI passed |
-| gtsam.fixed_lag | Incremental fixed-lag smoother / iSAM2 | GTSAM 4.3.0 | Sensor-agnostic temporal factors, delayed data | Dependency integration WAIT CI; backend not registered |
+| gtsam.fixed_lag | Incremental fixed-lag smoother / iSAM2 | GTSAM 4.3.0 | Sensor-agnostic temporal factors, delayed data | Dependency accepted; motion window WAIT CI; backend not registered |
 | gtsam.batch | Batch factor graph | GTSAM | Offline reference | Candidate |
 | gaussian_sum | Gaussian Sum Filter | External implementation TBD | Optional bounded mixture, competing fault/pose hypotheses | Planned evaluation/integration in M8 |
 | mrpt.particle | Particle filter | MRPT | Ambiguous global localization / radio hypotheses | Planned |
@@ -87,3 +87,5 @@ IMM smoke standalone green after C++ template-shadow fix [01f110b](https://githu
 M7.11b [CI 46274444343](https://github.com/ARDev1161/libodom/actions/runs/46274444343) all sixteen jobs green. M7.11c extended replay [7dddbcd](https://github.com/ARDev1161/libodom/commit/7dddbcdb52875ce4980d6950db1c9ecf7eead2a7); [CI 46274749984](https://github.com/ARDev1161/libodom/actions/runs/46274749984) pending. No target hardware claims.
 
 M7.11 parent accepted [CI 46274749984](https://github.com/ARDev1161/libodom/actions/runs/46274749984) 16/16. M7.12 dependency only: LIBODOM_WITH_GTSAM=ON, odom::gtsam_dependency, find_package(GTSAM 4.3.0 EXACT CONFIG REQUIRED), isolated pinned prefix, no core linkage. Stable iSAM2 fixed-lag API and real smoke test; no backend registration yet. [8126026](https://github.com/ARDev1161/libodom/commit/812602620688db3a2188e56a1dd4183fa511eeb5); [CI 46275970207](https://github.com/ARDev1161/libodom/actions/runs/46275970207) pending. [Graph review](gtsam_backend_review.md).
+
+M7.12 accepted [CI 46282810638](https://github.com/ARDev1161/libodom/actions/runs/46282810638) 17/17. Isolated GTSAM installed dependency prefix 19M in CI; fix runtime search path [10445cc](https://github.com/ARDev1161/libodom/commit/10445ccdac3d0a04f2b861eca77e5d4a0bc4ad0d). M7.13 numerical window [4b70cc0](https://github.com/ARDev1161/libodom/commit/4b70cc0c3a6cd6d7770c290068d12b3dc62eea72); [CI 46283246324](https://github.com/ARDev1161/libodom/actions/runs/46283246324) pending. No sensor backend registered yet. M7.14 detached draft pending prerequisite.
