@@ -219,7 +219,10 @@ if(LIBODOM_WITH_CERES)
   target_link_libraries(odom_ceres_graph PUBLIC odom::odom PRIVATE odom::ceres_dependency)
   target_include_directories(odom_ceres_graph PRIVATE backends/ceres)
 endif()
-target_include_directories(odom PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+include(GNUInstallDirs)
+target_include_directories(odom PUBLIC
+  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+  $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_compile_features(odom PUBLIC cxx_std_17)
 set_target_properties(odom PROPERTIES CXX_EXTENSIONS OFF)
 if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
@@ -251,8 +254,52 @@ if(LIBODOM_BUILD_BENCHMARKS)
     target_link_libraries(odom_benchmark_ukf PRIVATE odom::mherb_ukf)
   endif()
 endif()
+# Install only built libraries and export the same target names as build-tree aliases.
+include(CMakePackageConfigHelpers)
+set(ODOM_INSTALLED_COMPONENTS "")
+foreach(component IN ITEMS odom mherb mherb_ukf mherb_sr_ekf mherb_sr_ukf cubature_ckf imm linear_kf lidar_evidence gnss encoder imu_evidence mrpt_ekf mrpt_iekf mrpt_particles mrpt_mixture gtsam_dependency gtsam_graph ceres_dependency ceres_graph)
+  if(component STREQUAL "odom")
+    set(t odom)
+  else()
+    set(t odom_${component})
+  endif()
+  if(TARGET ${t})
+    list(APPEND ODOM_INSTALLED_COMPONENTS ${component})
+    set_target_properties(${t} PROPERTIES EXPORT_NAME ${component})
+    install(TARGETS ${t} EXPORT libodomTargets
+      ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
+      LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+      RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+  endif()
+endforeach()
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+install(FILES LICENSE NOTICE THIRD_PARTY.md DESTINATION ${CMAKE_INSTALL_DATADIR}/libodom)
+install(DIRECTORY licenses/ DESTINATION ${CMAKE_INSTALL_DATADIR}/libodom/licenses)
+set(ODOM_EIGEN_MIN 3.3)
+if(LIBODOM_WITH_LINEAR_KF OR LIBODOM_WITH_GTSAM OR LIBODOM_WITH_CERES)
+  set(ODOM_EIGEN_MIN 3.4)
+endif()
+set(ODOM_NEEDS_BAYES OFF)
+if(LIBODOM_WITH_MRPT_EKF OR LIBODOM_WITH_MRPT_IEKF OR LIBODOM_WITH_MRPT_PARTICLES)
+  set(ODOM_NEEDS_BAYES ON)
+endif()
+set(ODOM_CONFIG_DIR "${CMAKE_INSTALL_LIBDIR}/cmake/libodom")
+configure_package_config_file(cmake/libodomConfig.cmake.in
+  "${CMAKE_CURRENT_BINARY_DIR}/libodomConfig.cmake"
+  INSTALL_DESTINATION "${ODOM_CONFIG_DIR}")
+write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/libodomConfigVersion.cmake"
+  VERSION ${PROJECT_VERSION} COMPATIBILITY SameMinorVersion)
+install(EXPORT libodomTargets NAMESPACE odom:: DESTINATION "${ODOM_CONFIG_DIR}")
+install(FILES "${CMAKE_CURRENT_BINARY_DIR}/libodomConfig.cmake"
+  "${CMAKE_CURRENT_BINARY_DIR}/libodomConfigVersion.cmake" DESTINATION "${ODOM_CONFIG_DIR}")
+
 include(CTest)
 if(BUILD_TESTING)
+  configure_file(cmake/installed_consumer_test.cmake.in
+    "${CMAKE_CURRENT_BINARY_DIR}/installed_consumer_test.cmake" @ONLY)
+  add_test(NAME installed_consumer COMMAND "${CMAKE_COMMAND}"
+    -Dconfig=$<CONFIG> -P "${CMAKE_CURRENT_BINARY_DIR}/installed_consumer_test.cmake")
+  set_tests_properties(installed_consumer PROPERTIES RUN_SERIAL TRUE)
   add_executable(radio_fingerprint_contract tests/radio_fingerprint.cpp)
   target_link_libraries(radio_fingerprint_contract PRIVATE odom::odom)
   add_test(NAME radio_fingerprint_contract COMMAND radio_fingerprint_contract)

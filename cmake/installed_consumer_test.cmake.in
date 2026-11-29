@@ -1,0 +1,23 @@
+cmake_minimum_required(VERSION 3.16)
+set(root "@CMAKE_CURRENT_BINARY_DIR@/install-smoke")
+file(REMOVE_RECURSE "${root}")
+function(run)
+  execute_process(COMMAND ${ARGV} RESULT_VARIABLE result)
+  if(NOT result EQUAL 0)
+    message(FATAL_ERROR "Installed consumer command failed: ${ARGV}")
+  endif()
+endfunction()
+run("@CMAKE_COMMAND@" --install "@CMAKE_CURRENT_BINARY_DIR@" --prefix "${root}/original" --config "${config}")
+file(RENAME "${root}/original" "${root}/relocated")
+set(prefix "${root}/relocated;@CMAKE_PREFIX_PATH@")
+# Build from an independent source tree, with the installed package as the only libodom.
+file(COPY "@CMAKE_CURRENT_SOURCE_DIR@/tests/installed_consumer/" DESTINATION "${root}/src")
+execute_process(COMMAND "@CMAKE_COMMAND@" -S "${root}/src" -B "${root}/build"
+  "-DCMAKE_PREFIX_PATH=${prefix}" "-Dlibodom_DIR=${root}/relocated/@ODOM_CONFIG_DIR@"
+  "-DCMAKE_CXX_COMPILER=@CMAKE_CXX_COMPILER@" "-DCMAKE_BUILD_TYPE=${config}"
+  "-DEXPECTED_COMPONENTS=@ODOM_INSTALLED_COMPONENTS@" RESULT_VARIABLE result)
+if(NOT result EQUAL 0)
+  message(FATAL_ERROR "External configure failed")
+endif()
+run("@CMAKE_COMMAND@" --build "${root}/build" --config "${config}" --parallel 2)
+run("@CMAKE_CTEST_COMMAND@" --test-dir "${root}/build" -C "${config}" --output-on-failure)
