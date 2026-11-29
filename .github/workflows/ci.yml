@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
-      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB_UKF=ON -DLIBODOM_BUILD_BENCHMARKS=ON -DLIBODOM_WITH_LIDAR_EVIDENCE=ON
+      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB_UKF=ON -DLIBODOM_BUILD_BENCHMARKS=ON -DLIBODOM_WITH_LIDAR_EVIDENCE=ON -DLIBODOM_WITH_GNSS=ON
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
       - name: Fault replay and CPU baseline
@@ -44,6 +44,11 @@ jobs:
             ekf: 'OFF'
             ukf: 'OFF'
             lidar: 'ON'
+          - profile: gnss-only
+            ekf: 'OFF'
+            ukf: 'OFF'
+            lidar: 'OFF'
+            gnss: 'ON'
           - profile: ekf-only
             ekf: 'ON'
             ukf: 'OFF'
@@ -56,6 +61,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB=${{ matrix.ekf }} -DLIBODOM_WITH_MHERB_UKF=${{ matrix.ukf }} -DLIBODOM_WITH_LIDAR_EVIDENCE=${{ matrix.lidar }}
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB=${{ matrix.ekf }} -DLIBODOM_WITH_MHERB_UKF=${{ matrix.ukf }} -DLIBODOM_WITH_LIDAR_EVIDENCE=${{ matrix.lidar }} -DLIBODOM_WITH_GNSS=${{ matrix.gnss || 'OFF' }}
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
