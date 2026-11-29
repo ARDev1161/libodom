@@ -104,6 +104,7 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
     for(const auto& entry:sources_){
         auto next=candidate.find(entry.first);
         if(next==candidate.end()||next->second.diag.source.generation!=entry.second.diag.source.generation){
+            backend_->forget_source(entry.second.diag.source);
             auto count=temporal_.discard(entry.second.diag.source);
             if(next!=candidate.end())next->second.diag.queued_discarded=entry.second.diag.queued_discarded+count;
         }
@@ -120,6 +121,7 @@ Status Fusion::reset_source(const SourceId& id){
        config_revision_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
     attached_.erase(id);
     auto& e=it->second;
+    backend_->forget_source(e.diag.source);
     e.diag.queued_discarded+=temporal_.discard(e.diag.source);
     e.diag.source.generation=next_generation_++;
     e.last_sequence.reset();e.diag.last_accepted_stamp.reset();e.diag.last_status=Status::ok;

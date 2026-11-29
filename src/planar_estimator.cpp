@@ -1,5 +1,6 @@
 #include "odom/planar_estimator.hpp"
 #include <Eigen/Cholesky>
+#include <Eigen/Eigenvalues>
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -13,7 +14,7 @@ bool finite(const PlanarState& x,const PlanarCovariance& p){return x.allFinite()
 }
 PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,PlanarOptions o,PlanarModelRegistry m,std::unique_ptr<const IMotionModel> motion):filter_(std::move(filter)),options_(std::move(o)),motion_(std::move(motion)),models_(std::move(m)){
     if(!filter_ || options_.reference_frame.empty() || !positive(options_.initial_velocity_variance)||
-       !positive(options_.initial_pose_variance)||!positive(options_.validity_timeout)||!positive(options_.max_time_gap)||options_.max_time_gap>60.||options_.forecast_horizon_ns<=0||options_.forecast_horizon_ns>5000000000LL)
+       !positive(options_.initial_pose_variance)||!positive(options_.validity_timeout)||!positive(options_.max_time_gap)||options_.max_time_gap>60.||options_.forecast_horizon_ns<=0||options_.forecast_horizon_ns>5000000000LL||!positive(options_.coast_timeout)||!positive(options_.observability_relative_threshold)||options_.observability_relative_threshold>=1.)
         throw std::invalid_argument("invalid planar options");
     if(!motion_)motion_=make_constant_body_velocity_model(options_.linear_accel_noise,options_.angular_accel_noise);
     if(!motion_->state_layout()||std::string(motion_->state_layout())!=planar_state_layout)
@@ -32,8 +33,25 @@ std::optional<MeasurementDescriptor> PlanarEstimator::descriptor(const SourceCon
     if(!supports(c))return std::nullopt;
     return models_.at(c.model).descriptor;
 }
-Status PlanarEstimator::predict(Stamp target,PlanarState& x,PlanarCovariance& p)const{
-    return predict_between(stamp_,target,x,p);
+Status PlanarEstimator::propagate(std::optional<Stamp> from,Stamp target,PlanarState& x,PlanarCovariance& p,bool& held,bool& gap)const{
+    if(!from)return Status::ok;
+    if(target<*from)return Status::out_of_order;
+    if(target==*from)return Status::ok;
+    const double limit=std::min(options_.max_time_gap,options_.coast_timeout);
+    // Never integrate an unbounded unknown interval. At the first step beyond
+    // the coast budget retain the last committed pose and restart a conditional
+    // local chart. The accumulated pose uncertainty becomes explicitly unknown,
+    // not a deceptively small covariance or a zero-motion observation.
+    if(held||!last_update_||seconds(target,*last_update_)>limit||seconds(target,*from)>options_.max_time_gap){
+        if(!held&&last_update_){
+            gap=true;
+            p.setZero();p.topLeftCorner<3,3>().diagonal().setConstant(options_.initial_pose_variance);
+            p.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
+            x.tail<3>().setZero();
+        }
+        held=true;return Status::ok;
+    }
+    return predict_between(from,target,x,p);
 }
 Status PlanarEstimator::predict_between(std::optional<Stamp> from,Stamp target,PlanarState& x,PlanarCovariance& p)const{
     if(!from)return Status::ok;
@@ -78,9 +96,13 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     if(!matches_descriptor(m.measurement,model.descriptor)||!positive(m.config.noise_scale)||!std::isfinite(m.adaptive_noise_scale)||m.adaptive_noise_scale<1.||!std::isfinite(max_scale)||m.adaptive_noise_scale>max_scale)return {Status::invalid_measurement,{}};
     if(!filter_->supports_dimension(n))return {Status::unsupported,{}};
     PlanarState x=x_;PlanarCovariance p=p_;
-    auto status=predict(m.measurement.stamp,x,p);if(status!=Status::ok)return {status,{}};
+    bool held=held_,gap=gap_;
+    auto status=propagate(stamp_,m.measurement.stamp,x,p,held,gap);if(status!=Status::ok)return {status,{}};
     auto o=linearize_observation(model,m,x);
     if(!o||o->residual.size()!=Eigen::Index(n)||o->jacobian.rows()!=Eigen::Index(n)||o->jacobian.cols()!=6)return {Status::unsupported,{}};
+    // A local conditional chart after an unresolved gap cannot assimilate an
+    // absolute pose/heading without a separate alignment/reanchor operation.
+    if(gap&&o->jacobian.leftCols(3).norm()>1e-12)return {Status::history_unavailable,{}};
     using RowMatrix=Eigen::Matrix<double,Eigen::Dynamic,Eigen::Dynamic,Eigen::RowMajor>;
     Eigen::MatrixXd native=Eigen::Map<const RowMatrix>(m.measurement.covariance.data(),n,n);
     if(!native.allFinite()||!native.isApprox(native.transpose(),1e-10)||Eigen::LLT<Eigen::MatrixXd>(native).info()!=Eigen::Success)return {Status::invalid_measurement,{}};
@@ -116,32 +138,51 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
             if(stats.statistics->nis>*m.config.innovation_gate_nis)return {Status::outlier,std::move(stats),std::move(baseline),std::move(observation_noise)};
         }
     }
+    Eigen::LLT<Eigen::MatrixXd> effective_noise(r);
+    if(effective_noise.info()!=Eigen::Success)return {Status::invalid_measurement,std::move(stats),std::move(baseline),std::move(observation_noise)};
+    const Eigen::MatrixXd whitened=effective_noise.matrixL().solve(o->jacobian);
+    const PlanarCovariance info=whitened.transpose()*whitened;
+    if(!info.allFinite())return {Status::numerical_failure,std::move(stats),std::move(baseline),std::move(observation_noise)};
+    auto existing=recent_.find(m.config.id);
+    if(!held&&existing==recent_.end()&&recent_.size()>=256){
+        bool expired=false;
+        for(const auto& item:recent_)if(seconds(m.measurement.stamp,item.second.stamp)>item.second.timeout){expired=true;break;}
+        if(!expired)return {Status::queue_overflow,std::move(stats),std::move(baseline),std::move(observation_noise)};
+    }
     status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return {status,std::move(stats),std::move(baseline),std::move(observation_noise)};
     x(2)=std::remainder(x(2),2.*std::acos(-1.));
     if(!finite(x,p))return {Status::numerical_failure,std::move(stats),std::move(baseline),std::move(observation_noise)};
-    x_=x;p_=p;stamp_=m.measurement.stamp;
-    if(!model.descriptor.pseudo_observation)last_update_=m.measurement.stamp;
+    if(held)recent_.clear();
+    for(auto it=recent_.begin();it!=recent_.end();){
+        if(seconds(m.measurement.stamp,it->second.stamp)>it->second.timeout)it=recent_.erase(it);else ++it;
+    }
+    const double timeout=m.config.freshness_timeout_ns?std::min(options_.validity_timeout,static_cast<double>(*m.config.freshness_timeout_ns)*1e-9):options_.validity_timeout;
+    recent_[m.config.id]={m.measurement.source.generation,m.measurement.stamp,info,model.descriptor.pseudo_observation,timeout};
+    x_=x;p_=p;stamp_=m.measurement.stamp;gap_=gap;held_=held;
+    if(!model.descriptor.pseudo_observation&&info.norm()>1e-12){last_update_=m.measurement.stamp;held_=false;}
     return {Status::ok,std::move(stats),std::move(baseline),std::move(observation_noise)};
 }
 Status PlanarEstimator::advance(Stamp t){
-    PlanarState x=x_;PlanarCovariance p=p_;auto s=predict(t,x,p);
-    if(s==Status::ok){x_=x;p_=p;stamp_=t;}return s;
+    PlanarState x=x_;PlanarCovariance p=p_;bool held=held_,gap=gap_;
+    auto s=propagate(stamp_,t,x,p,held,gap);
+    if(s==Status::ok){x_=x;p_=p;stamp_=t;held_=held;gap_=gap;if(held)recent_.clear();}return s;
 }
 struct PlanarEstimator::Checkpoint final:IBackendCheckpoint{
     std::shared_ptr<const int> owner;
     PlanarState x;
     PlanarCovariance p;
     std::optional<Stamp> stamp,last_update;
+    RecentMap recent;bool held,gap;
     Checkpoint(std::shared_ptr<const int> o,const PlanarState& s,const PlanarCovariance& c,
-        std::optional<Stamp> t,std::optional<Stamp> u):owner(std::move(o)),x(s),p(c),stamp(t),last_update(u){}
+        std::optional<Stamp> t,std::optional<Stamp> u,const RecentMap& r,bool h,bool g):owner(std::move(o)),x(s),p(c),stamp(t),last_update(u),recent(r),held(h),gap(g){}
 };
 std::shared_ptr<const IBackendCheckpoint> PlanarEstimator::checkpoint()const{
-    return std::make_shared<Checkpoint>(checkpoint_owner_,x_,p_,stamp_,last_update_);
+    return std::make_shared<Checkpoint>(checkpoint_owner_,x_,p_,stamp_,last_update_,recent_,held_,gap_);
 }
 Status PlanarEstimator::restore(const IBackendCheckpoint& c){
     const auto* saved=dynamic_cast<const Checkpoint*>(&c);
     if(!saved||saved->owner!=checkpoint_owner_)return Status::invalid_configuration;
-    x_=saved->x;p_=saved->p;stamp_=saved->stamp;last_update_=saved->last_update;return Status::ok;
+    recent_=saved->recent;x_=saved->x;p_=saved->p;stamp_=saved->stamp;last_update_=saved->last_update;held_=saved->held;gap_=saved->gap;return Status::ok;
 }
 Status PlanarEstimator::reset(ResetMode mode){
     if((mode!=ResetMode::preserve_local_pose&&mode!=ResetMode::reset_local_origin)||
@@ -155,17 +196,53 @@ Status PlanarEstimator::reset(ResetMode mode){
     // The old velocity is not evidence in a new clock epoch. Zero is merely the
     // initial prior with large configured uncertainty, not a measured standstill.
     p.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
-    x_=x;p_=p;stamp_.reset();last_update_.reset();checkpoint_owner_=std::move(owner);++epoch_;
+    x_=x;p_=p;stamp_.reset();last_update_.reset();recent_.clear();held_=false;
+    if(mode==ResetMode::reset_local_origin)gap_=false;
+    checkpoint_owner_=std::move(owner);++epoch_;
     return Status::ok;
 }
-Estimate PlanarEstimator::snapshot()const{return make_estimate(x_,p_,stamp_);}
+void PlanarEstimator::forget_source(const SourceHandle& handle)noexcept{
+    auto it=recent_.find(handle.id);
+    if(it!=recent_.end()&&it->second.generation==handle.generation)recent_.erase(it);
+}
+PlanarObservability PlanarEstimator::observability(const PlanarCovariance& p,std::optional<Stamp> stamp,bool held,bool gap)const{
+    PlanarObservability out;
+    for(int i=0;i<6;++i)out.standard_deviation[i]=std::sqrt(std::max(0.,p(i,i)));
+    // Conditional pose uncertainty after a gap is not the accumulated uncertainty.
+    if(gap)for(int i=0;i<3;++i)out.standard_deviation[i]=std::numeric_limits<double>::infinity();
+    if(!stamp||held)return out;
+    PlanarCovariance physical=PlanarCovariance::Zero(),combined=PlanarCovariance::Zero();
+    for(const auto& item:recent_){
+        const auto& r=item.second;
+        if(*stamp<r.stamp||seconds(*stamp,r.stamp)>r.timeout)continue;
+        combined+=r.information;if(!r.pseudo)physical+=r.information;
+    }
+    auto rank_axes=[&](const PlanarCovariance& a,std::array<bool,6>& axes){
+        Eigen::SelfAdjointEigenSolver<PlanarCovariance> eig(a);
+        if(eig.info()!=Eigen::Success||!eig.eigenvalues().allFinite())return 0u;
+        const double threshold=std::max(1e-12,eig.eigenvalues().maxCoeff()*options_.observability_relative_threshold);
+        PlanarCovariance projection=PlanarCovariance::Zero();unsigned rank=0;
+        for(int i=0;i<6;++i)if(eig.eigenvalues()(i)>threshold){
+            projection.noalias()+=eig.eigenvectors().col(i)*eig.eigenvectors().col(i).transpose();++rank;
+        }
+        for(int i=0;i<6;++i)axes[i]=projection(i,i)>1.-1e-6;
+        return rank;
+    };
+    out.physical_rank=rank_axes(physical,out.physical_axes);
+    out.supported_rank=rank_axes(combined,out.supported_axes);
+    // A pure pseudo-constraint cannot authorize full motion. This rank is
+    // instantaneous and local, not a nonlinear history observability proof.
+    out.motion_valid=out.physical_rank>0&&out.supported_axes[3]&&out.supported_axes[4]&&out.supported_axes[5];
+    return out;
+}
+Estimate PlanarEstimator::snapshot()const{return make_estimate(x_,p_,stamp_,held_,gap_);}
 EstimateQuery PlanarEstimator::predict_at(Stamp target)const{
     if(!stamp_)return {Status::uninitialized,{}};
     if(target<*stamp_)return {Status::out_of_order,{}};
     if(static_cast<long double>(target)-*stamp_>options_.forecast_horizon_ns)return {Status::time_gap,{}};
-    auto x=x_;auto p=p_;auto s=predict_between(stamp_,target,x,p);
+    auto x=x_;auto p=p_;bool held=held_,gap=gap_;auto s=propagate(stamp_,target,x,p,held,gap);
     if(s!=Status::ok)return {s,{}};
-    return {Status::ok,make_estimate(x,p,target)};
+    return {Status::ok,make_estimate(x,p,target,held,gap)};
 }
 TrajectoryQuery PlanarEstimator::predict_trajectory(Stamp horizon,Stamp step)const{
     if(!stamp_)return {Status::uninitialized,{}};
@@ -175,17 +252,17 @@ TrajectoryQuery PlanarEstimator::predict_trajectory(Stamp horizon,Stamp step)con
     const auto count=1+(horizon-1)/step;
     if(count>256)return {Status::invalid_configuration,{}};
     TrajectoryQuery out{Status::ok,{}};out.estimates.reserve(static_cast<std::size_t>(count));
-    auto x=x_;auto p=p_;Stamp from=*stamp_,offset=0;
+    auto x=x_;auto p=p_;bool held=held_,gap=gap_;Stamp from=*stamp_,offset=0;
     while(offset<horizon){
         offset+=std::min(step,horizon-offset);
         const Stamp target=*stamp_+offset;
-        auto s=predict_between(from,target,x,p);
+        auto s=propagate(from,target,x,p,held,gap);
         if(s!=Status::ok)return {s,{}};
-        out.estimates.push_back(make_estimate(x,p,target));from=target;
+        out.estimates.push_back(make_estimate(x,p,target,held,gap));from=target;
     }
     return out;
 }
-Estimate PlanarEstimator::make_estimate(const PlanarState& x,const PlanarCovariance& p,std::optional<Stamp> stamp)const{
+Estimate PlanarEstimator::make_estimate(const PlanarState& x,const PlanarCovariance& p,std::optional<Stamp> stamp,bool held,bool gap)const{
     Estimate e;e.stamp=stamp.value_or(0);e.timeline_epoch=epoch_;
     e.odom_from_base.translation={x(0),x(1),0.};
     e.odom_from_base.rotation_xyzw={0.,0.,std::sin(x(2)/2.),std::cos(x(2)/2.)};
@@ -196,8 +273,10 @@ Estimate PlanarEstimator::make_estimate(const PlanarState& x,const PlanarCovaria
     for(int i=0;i<3;++i)for(int j=0;j<3;++j){
         pose[axes[i]*6+axes[j]]=p(i,j);twist[axes[i]*6+axes[j]]=p(i+3,j+3);
     }
-    e.pose_covariance=pose;e.twist_covariance=twist;
-    e.local_valid=stamp&&last_update_&&seconds(*stamp,*last_update_)<=options_.validity_timeout;
+    if(!gap)e.pose_covariance=pose;
+    e.twist_covariance=twist;e.prediction_held=held;e.trajectory_gap=gap;
+    e.planar_observability=observability(p,stamp,held,gap);
+    e.local_valid=!gap&&e.planar_observability->motion_valid&&stamp&&last_update_&&seconds(*stamp,*last_update_)<=options_.validity_timeout;
     return e;
 }
 }

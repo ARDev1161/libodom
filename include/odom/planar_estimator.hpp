@@ -36,6 +36,8 @@ struct PlanarOptions {
     double max_time_gap{5.0};
     double initial_pose_variance{1e-9}; // local gauge, strictly positive for sigma-point filters
     Stamp forecast_horizon_ns{1000000000};
+    double coast_timeout{1.0}; // max seconds from last physical correction, additionally bounded by max_time_gap
+    double observability_relative_threshold{1e-8};
 };
 // Nonlinear callbacks are evaluated at arbitrary candidate states, not only at the
 // current mean. Angular innovations use explicit periodic rows.
@@ -77,14 +79,20 @@ public:
     std::shared_ptr<const IBackendCheckpoint> checkpoint()const override;
     Status restore(const IBackendCheckpoint&)override;
     Status reset(ResetMode)override;
+    void forget_source(const SourceHandle&)noexcept override;
     EstimateQuery predict_at(Stamp)const override;
     TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const override;
 private:
     struct Checkpoint;
     std::shared_ptr<const int> checkpoint_owner_{std::make_shared<const int>(0)};
-    Status predict(Stamp,PlanarState&,PlanarCovariance&) const;
+    struct RecentInformation {std::uint64_t generation{};Stamp stamp{};PlanarCovariance information;bool pseudo{};double timeout{};};
+    using RecentMap=std::map<SourceId,RecentInformation>;
+    RecentMap recent_;
+    bool held_{false},gap_{false};
+    Status propagate(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&,bool&,bool&)const;
+    PlanarObservability observability(const PlanarCovariance&,std::optional<Stamp>,bool,bool)const;
     Status predict_between(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&)const;
-    Estimate make_estimate(const PlanarState&,const PlanarCovariance&,std::optional<Stamp>)const;
+    Estimate make_estimate(const PlanarState&,const PlanarCovariance&,std::optional<Stamp>,bool held,bool gap)const;
     std::unique_ptr<const IPlanarFilter> filter_;
     PlanarOptions options_;
     std::unique_ptr<const IMotionModel> motion_;

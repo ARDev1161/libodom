@@ -177,8 +177,9 @@ void conditioning_scenario(){
     PlanarEstimator good(selected_filter());
     check(good.update(m)==Status::ok);
     m.measurement.sequence=1;m.measurement.value={.3};check(good.update(m)==Status::ok);
-    check(good.advance(6000000000LL)==Status::time_gap&&good.snapshot().stamp==0);
     check(good.advance(10000000LL)==Status::ok);
+    check(good.advance(6000000000LL)==Status::ok&&good.snapshot().stamp==6000000000LL);
+    check(good.snapshot().prediction_held&&good.snapshot().trajectory_gap);
 }
 int main(){
     measurement_policy_scenario();
@@ -215,6 +216,6 @@ int main(){
     check(std::abs(e.odom_from_base.translation[1]-.5*(1.-std::cos(1.)))<.005);
     check(e.twist_covariance&&(*e.twist_covariance)[0]>0.);
     check(f.advance(2000000000LL)==Status::ok&&!f.snapshot().local_valid);
-    check(f.advance(9000000000LL)==Status::time_gap);
-    check(f.snapshot().stamp==2000000000LL);
+    check(f.advance(9000000000LL)==Status::ok);
+    check(f.snapshot().stamp==9000000000LL&&f.snapshot().trajectory_gap&&!f.snapshot().local_valid);
 }

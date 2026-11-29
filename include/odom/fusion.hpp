@@ -44,6 +44,8 @@ public:
     virtual Status restore(const IBackendCheckpoint&){return Status::unsupported;}
     // Failure must preserve state and checkpoint ownership.
     virtual Status reset(ResetMode){return Status::unsupported;}
+    // Remove recent observability evidence, not historical posterior contributions.
+    virtual void forget_source(const SourceHandle&)noexcept{}
     virtual EstimateQuery predict_at(Stamp)const{return {};}
     virtual TrajectoryQuery predict_trajectory(Stamp,Stamp)const{return {};}
 };

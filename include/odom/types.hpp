@@ -93,6 +93,14 @@ struct UpdateReport {
     InnovationQuery baseline_innovation; // configured R, excluding adaptive multiplier
     std::optional<ObservationNoise> observation_noise;
 };
+// Local instantaneous rank diagnostic in planar state coordinates:
+// odom x,y,yaw; body vx,vy,wz. No claim of global pose observability.
+struct PlanarObservability {
+    std::array<bool,6> physical_axes{},supported_axes{};
+    std::array<double,6> standard_deviation{};
+    unsigned physical_rank{},supported_rank{};
+    bool motion_valid{false}; // all planar twist axes with physical evidence or explicit constraints
+};
 struct Estimate {
     Stamp stamp{};
     Transform odom_from_base;
@@ -102,6 +110,9 @@ struct Estimate {
     std::optional<std::array<double,36>> twist_covariance;
     bool local_valid{false};
     bool global_valid{false};
+    std::optional<PlanarObservability> planar_observability;
+    bool prediction_held{false}; // no continued extrapolation beyond bounded coast
+    bool trajectory_gap{false}; // unresolved missing interval; full pose covariance unavailable
     std::uint64_t timeline_epoch{}; // changes on explicit clock/odometry reset
 };
 struct EstimateQuery {
