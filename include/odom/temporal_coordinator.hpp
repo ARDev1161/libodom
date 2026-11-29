@@ -9,6 +9,7 @@ struct TemporalOptions {
     TemporalPolicy policy{TemporalPolicy::reject_late};
     std::size_t capacity{256};
     Stamp reorder_window_ns{50000000};
+    Stamp replay_window_ns{1000000000};
 };
 struct TemporalCapabilities {
     bool delayed_replay{false};

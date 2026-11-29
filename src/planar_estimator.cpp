@@ -4,6 +4,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <utility>
+#include <limits>
 namespace odom {
 namespace {
 double seconds(Stamp a,Stamp b){return static_cast<double>((static_cast<long double>(a)-b)*1e-9L);}
@@ -12,7 +13,7 @@ bool finite(const PlanarState& x,const PlanarCovariance& p){return x.allFinite()
 }
 PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,PlanarOptions o,PlanarModelRegistry m,std::unique_ptr<const IMotionModel> motion):filter_(std::move(filter)),options_(std::move(o)),motion_(std::move(motion)),models_(std::move(m)){
     if(!filter_ || options_.reference_frame.empty() || !positive(options_.initial_velocity_variance)||
-       !positive(options_.initial_pose_variance)||!positive(options_.validity_timeout)||!positive(options_.max_time_gap)||options_.max_time_gap>60.)
+       !positive(options_.initial_pose_variance)||!positive(options_.validity_timeout)||!positive(options_.max_time_gap)||options_.max_time_gap>60.||options_.forecast_horizon_ns<=0||options_.forecast_horizon_ns>5000000000LL)
         throw std::invalid_argument("invalid planar options");
     if(!motion_)motion_=make_constant_body_velocity_model(options_.linear_accel_noise,options_.angular_accel_noise);
     if(!motion_->state_layout()||std::string(motion_->state_layout())!=planar_state_layout)
@@ -30,9 +31,12 @@ std::optional<MeasurementDescriptor> PlanarEstimator::descriptor(const SourceCon
     return models_.at(c.model).descriptor;
 }
 Status PlanarEstimator::predict(Stamp target,PlanarState& x,PlanarCovariance& p)const{
-    if(!stamp_)return Status::ok;
-    if(target<*stamp_)return Status::out_of_order;
-    double elapsed=seconds(target,*stamp_);
+    return predict_between(stamp_,target,x,p);
+}
+Status PlanarEstimator::predict_between(std::optional<Stamp> from,Stamp target,PlanarState& x,PlanarCovariance& p)const{
+    if(!from)return Status::ok;
+    if(target<*from)return Status::out_of_order;
+    double elapsed=seconds(target,*from);
     if(elapsed==0.)return Status::ok;
     if(elapsed>options_.max_time_gap)return Status::time_gap;
     int n=std::max(1,int(std::ceil(elapsed/.05)));
@@ -86,19 +90,62 @@ Status PlanarEstimator::advance(Stamp t){
     PlanarState x=x_;PlanarCovariance p=p_;auto s=predict(t,x,p);
     if(s==Status::ok){x_=x;p_=p;stamp_=t;}return s;
 }
-Estimate PlanarEstimator::snapshot()const{
-    Estimate e;e.stamp=stamp_.value_or(0);
-    e.odom_from_base.translation={x_(0),x_(1),0.};
-    e.odom_from_base.rotation_xyzw={0.,0.,std::sin(x_(2)/2.),std::cos(x_(2)/2.)};
-    e.body_twist={x_(3),x_(4),0.,0.,0.,x_(5)};
+struct PlanarEstimator::Checkpoint final:IBackendCheckpoint{
+    std::shared_ptr<const int> owner;
+    PlanarState x;
+    PlanarCovariance p;
+    std::optional<Stamp> stamp,last_update;
+    Checkpoint(std::shared_ptr<const int> o,const PlanarState& s,const PlanarCovariance& c,
+        std::optional<Stamp> t,std::optional<Stamp> u):owner(std::move(o)),x(s),p(c),stamp(t),last_update(u){}
+};
+std::shared_ptr<const IBackendCheckpoint> PlanarEstimator::checkpoint()const{
+    return std::make_shared<Checkpoint>(checkpoint_owner_,x_,p_,stamp_,last_update_);
+}
+Status PlanarEstimator::restore(const IBackendCheckpoint& c){
+    const auto* saved=dynamic_cast<const Checkpoint*>(&c);
+    if(!saved||saved->owner!=checkpoint_owner_)return Status::invalid_configuration;
+    x_=saved->x;p_=saved->p;stamp_=saved->stamp;last_update_=saved->last_update;return Status::ok;
+}
+Estimate PlanarEstimator::snapshot()const{return make_estimate(x_,p_,stamp_);}
+EstimateQuery PlanarEstimator::predict_at(Stamp target)const{
+    if(!stamp_)return {Status::uninitialized,{}};
+    if(target<*stamp_)return {Status::out_of_order,{}};
+    if(static_cast<long double>(target)-*stamp_>options_.forecast_horizon_ns)return {Status::time_gap,{}};
+    auto x=x_;auto p=p_;auto s=predict_between(stamp_,target,x,p);
+    if(s!=Status::ok)return {s,{}};
+    return {Status::ok,make_estimate(x,p,target)};
+}
+TrajectoryQuery PlanarEstimator::predict_trajectory(Stamp horizon,Stamp step)const{
+    if(!stamp_)return {Status::uninitialized,{}};
+    if(horizon<=0||step<=0)return {Status::invalid_configuration,{}};
+    if(horizon>options_.forecast_horizon_ns||horizon>static_cast<long double>(std::numeric_limits<Stamp>::max())-*stamp_)
+        return {Status::time_gap,{}};
+    const auto count=1+(horizon-1)/step;
+    if(count>256)return {Status::invalid_configuration,{}};
+    TrajectoryQuery out{Status::ok,{}};out.estimates.reserve(static_cast<std::size_t>(count));
+    auto x=x_;auto p=p_;Stamp from=*stamp_,offset=0;
+    while(offset<horizon){
+        offset+=std::min(step,horizon-offset);
+        const Stamp target=*stamp_+offset;
+        auto s=predict_between(from,target,x,p);
+        if(s!=Status::ok)return {s,{}};
+        out.estimates.push_back(make_estimate(x,p,target));from=target;
+    }
+    return out;
+}
+Estimate PlanarEstimator::make_estimate(const PlanarState& x,const PlanarCovariance& p,std::optional<Stamp> stamp)const{
+    Estimate e;e.stamp=stamp.value_or(0);
+    e.odom_from_base.translation={x(0),x(1),0.};
+    e.odom_from_base.rotation_xyzw={0.,0.,std::sin(x(2)/2.),std::cos(x(2)/2.)};
+    e.body_twist={x(3),x(4),0.,0.,0.,x(5)};
     std::array<double,36> pose{},twist{};
     for(int i:{2,3,4}){pose[i*6+i]=1e6;twist[i*6+i]=1e6;}
     const int axes[]={0,1,5};
     for(int i=0;i<3;++i)for(int j=0;j<3;++j){
-        pose[axes[i]*6+axes[j]]=p_(i,j);twist[axes[i]*6+axes[j]]=p_(i+3,j+3);
+        pose[axes[i]*6+axes[j]]=p(i,j);twist[axes[i]*6+axes[j]]=p(i+3,j+3);
     }
     e.pose_covariance=pose;e.twist_covariance=twist;
-    e.local_valid=stamp_&&last_update_&&seconds(*stamp_,*last_update_)<=options_.validity_timeout;
+    e.local_valid=stamp&&last_update_&&seconds(*stamp,*last_update_)<=options_.validity_timeout;
     return e;
 }
 }

@@ -1,0 +1,84 @@
+#include "odom/backends/mherb.hpp"
+#include <cmath>
+#include <stdexcept>
+using namespace odom;
+void check(bool b){if(!b)throw std::runtime_error("checkpoint/replay/forecast failure");}
+std::unique_ptr<const IPlanarFilter> filter(){
+#ifdef TEST_UKF
+    return make_mherb_ukf();
+#else
+    return make_mherb_ekf();
+#endif
+}
+struct TF final:ITransformProvider{
+    std::optional<Transform> lookup(const FrameId&,const FrameId&,Stamp)const override{return Transform{};}
+};
+struct RejectNoise final:IUncertaintyModel{
+    std::optional<std::vector<double>> observation_covariance(const ResolvedMeasurement& m)const override{
+        if(m.measurement.value[0]>10.)return std::nullopt;
+        return m.measurement.covariance;
+    }
+};
+void compare(const Estimate& a,const Estimate& b){
+    check(a.stamp==b.stamp&&a.local_valid==b.local_valid);
+    for(int i=0;i<3;++i)check(std::abs(a.odom_from_base.translation[i]-b.odom_from_base.translation[i])<1e-10);
+    for(int i=0;i<6;++i)check(std::abs(a.body_twist[i]-b.body_twist[i])<1e-10);
+    for(int i=0;i<36;++i)check(std::abs((*a.pose_covariance)[i]-(*b.pose_covariance)[i])<1e-10);
+}
+int main(){
+    PlanarEstimator x(filter()),y(filter());
+    check(x.predict_at(0).status==Status::uninitialized);
+    auto cp=x.checkpoint();
+    check(y.restore(*cp)==Status::invalid_configuration);
+    SourceConfig c{"t","wheel_planar_twist","base","odom"};
+    ResolvedMeasurement m{{{"t",1},0,{},0,{.5,0.,0.},{.001,0.,0.,0.,.001,0.,0.,0.,.001}},c,{},{}};
+    check(x.update(m)==Status::ok);
+    auto s=x.snapshot();auto saved=x.checkpoint();
+    check(x.advance(100000000LL)==Status::ok&&x.restore(*saved)==Status::ok);compare(x.snapshot(),s);
+    auto pred=x.predict_at(100000000LL);check(pred.status==Status::ok&&pred.estimate&&pred.estimate->stamp==100000000LL);
+    auto trajectory=x.predict_trajectory(1000000000LL,300000000LL);
+    check(trajectory.status==Status::ok&&trajectory.estimates.size()==4&&trajectory.estimates.back().stamp==1000000000LL);
+    check(!trajectory.estimates.back().local_valid);
+    check(x.predict_at(1000000001LL).status==Status::time_gap);
+    check(x.predict_at(-1).status==Status::out_of_order);
+    check(x.predict_trajectory(1000000000LL,1).status==Status::invalid_configuration);
+    compare(x.snapshot(),s);
+    check(x.advance(100000000LL)==Status::ok);compare(x.snapshot(),*pred.estimate);
+    check(x.restore(*cp)==Status::ok&&!x.snapshot().local_valid);
+    Fusion ordered("base",std::make_unique<PlanarEstimator>(filter()),std::make_shared<TF>());
+    Fusion late("base",std::make_unique<PlanarEstimator>(filter()),std::make_shared<TF>());
+    c.uncertainty=std::make_shared<RejectNoise>();
+    SourceConfig gyro{"g","gyro_z","base","odom"};
+    for(auto* f:{&ordered,&late})check(f->configure_sources({c,gyro})==Status::ok);
+    check(late.configure_temporal({TemporalPolicy::rewind_and_replay,8,0,1000000000LL})==Status::ok);
+    auto twist=[](Fusion& f,Stamp t,unsigned seq,double vx){
+        return f.ingest({*f.source("t"),t,{},seq,{vx,0.,.1},{.001,0.,0.,0.,.001,0.,0.,0.,.001}});
+    };
+    auto angular=[](Fusion& f,Stamp t,unsigned seq){return f.ingest({*f.source("g"),t,{},seq,{.2},{.001}});};
+    check(twist(ordered,0,0,.5)==Status::ok);
+    check(twist(ordered,100000000LL,1,.7)==Status::ok);
+    check(angular(ordered,200000000LL,0)==Status::ok);
+    check(twist(ordered,300000000LL,2,.4)==Status::ok);
+    check(ordered.advance(400000000LL)==Status::ok);
+    check(twist(late,0,0,.5)==Status::ok);
+    check(angular(late,200000000LL,0)==Status::ok);
+    check(twist(late,300000000LL,2,.4)==Status::ok);
+    check(late.advance(400000000LL)==Status::ok);
+    check(twist(late,100000000LL,1,.7)==Status::ok);
+    compare(ordered.snapshot(),late.snapshot());
+    check(late.diagnostics()[1].accepted==3);
+    auto before=late.snapshot();auto size=late.replay_history_size();
+    check(twist(late,100000000LL,1,.7)==Status::duplicate);
+    check(twist(late,350000000LL,3,99.)==Status::invalid_measurement);
+    compare(late.snapshot(),before);check(late.replay_history_size()==size);
+    check(late.reset_source("g")==Status::ok&&late.replay_history_size()==0);
+    check(twist(late,350000000LL,3,.1)==Status::history_unavailable);
+    check(twist(late,500000000LL,3,.1)==Status::ok);
+    compare(late.snapshot(),late.snapshot());
+    check(late.configure_temporal({TemporalPolicy::rewind_and_replay,2,0,1000000000LL})==Status::ok);
+    check(twist(late,600000000LL,4,.1)==Status::ok);
+    check(twist(late,700000000LL,5,.1)==Status::ok);
+    check(twist(late,800000000LL,6,.1)==Status::ok);
+    check(late.replay_history_size()==2);
+    check(angular(late,600000000LL,0)==Status::history_unavailable);
+}

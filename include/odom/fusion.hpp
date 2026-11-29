@@ -13,6 +13,12 @@ public:
     virtual std::optional<Transform> lookup(const FrameId& parent,
         const FrameId& child, Stamp stamp) const = 0;
 };
+// Opaque, immutable checkpoint belonging to the creating backend instance.
+// A backend advertising delayed replay must restore its own checkpoints reliably.
+class IBackendCheckpoint {
+public:
+    virtual ~IBackendCheckpoint()=default;
+};
 class IEstimatorBackend {
 public:
     virtual ~IEstimatorBackend() = default;
@@ -24,6 +30,10 @@ public:
     virtual Status advance(Stamp) = 0;
     virtual Estimate snapshot() const = 0;
     virtual TemporalCapabilities temporal_capabilities()const noexcept{return {};}
+    virtual std::shared_ptr<const IBackendCheckpoint> checkpoint()const{return {};}
+    virtual Status restore(const IBackendCheckpoint&){return Status::unsupported;}
+    virtual EstimateQuery predict_at(Stamp)const{return {};}
+    virtual TrajectoryQuery predict_trajectory(Stamp,Stamp)const{return {};}
 };
 class Fusion {
 public:
@@ -58,6 +68,9 @@ public:
     std::vector<SourceDiagnostics> diagnostics_at(Stamp now)const;
     Status advance(Stamp);
     Estimate snapshot() const;
+    EstimateQuery predict_at(Stamp stamp)const{return backend_->predict_at(stamp);}
+    TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const{return backend_->predict_trajectory(horizon_ns,step_ns);}
+    std::size_t replay_history_size()const noexcept{return history_.size();}
     std::vector<SourceDiagnostics> diagnostics() const;
 private:
     Status submit_impl(const Measurement&,bool record_receipt);
@@ -67,6 +80,18 @@ private:
         std::optional<std::uint64_t> last_sequence;
     };
     static void note_receipt(Entry&,const Measurement&);
+    struct HistoryEvent {
+        Stamp stamp{};
+        std::optional<ResolvedMeasurement> observation;
+        std::shared_ptr<const IBackendCheckpoint> before;
+    };
+    bool replay_enabled()const noexcept{return temporal_.options().policy==TemporalPolicy::rewind_and_replay;}
+    void invalidate_history();
+    void trim_history();
+    Status replay_late(const ResolvedMeasurement&);
+    std::vector<HistoryEvent> history_;
+    std::optional<Stamp> history_floor_;
+    std::map<SourceId,std::optional<std::uint64_t>> history_floor_sequences_;
     FrameId base_;
     std::unique_ptr<IEstimatorBackend> backend_;
     std::shared_ptr<const ITransformProvider> transforms_;

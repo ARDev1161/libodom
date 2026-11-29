@@ -35,6 +35,7 @@ struct PlanarOptions {
     double validity_timeout{0.5};
     double max_time_gap{5.0};
     double initial_pose_variance{1e-9}; // local gauge, strictly positive for sigma-point filters
+    Stamp forecast_horizon_ns{1000000000};
 };
 // Nonlinear callbacks are evaluated at arbitrary candidate states, not only at the
 // current mean. Angular innovations use explicit periodic rows.
@@ -65,8 +66,17 @@ public:
     Status update(const ResolvedMeasurement&) override;
     Status advance(Stamp) override;
     Estimate snapshot() const override;
+    TemporalCapabilities temporal_capabilities()const noexcept override{return {true,false};}
+    std::shared_ptr<const IBackendCheckpoint> checkpoint()const override;
+    Status restore(const IBackendCheckpoint&)override;
+    EstimateQuery predict_at(Stamp)const override;
+    TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const override;
 private:
+    struct Checkpoint;
+    std::shared_ptr<const int> checkpoint_owner_{std::make_shared<const int>(0)};
     Status predict(Stamp,PlanarState&,PlanarCovariance&) const;
+    Status predict_between(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&)const;
+    Estimate make_estimate(const PlanarState&,const PlanarCovariance&,std::optional<Stamp>)const;
     std::unique_ptr<const IPlanarFilter> filter_;
     PlanarOptions options_;
     std::unique_ptr<const IMotionModel> motion_;

@@ -17,7 +17,7 @@ struct Transform {
 enum class Target { local, global, relocalization };
 enum class Status {
     ok, invalid_configuration, unknown_source, disabled, stale_generation,
-    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements
+    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements, history_unavailable, uninitialized
 };
 class IUncertaintyModel;
 struct SourceConfig {
@@ -57,6 +57,14 @@ struct Estimate {
     std::optional<std::array<double,36>> twist_covariance;
     bool local_valid{false};
     bool global_valid{false};
+};
+struct EstimateQuery {
+    Status status{Status::unsupported};
+    std::optional<Estimate> estimate;
+};
+struct TrajectoryQuery {
+    Status status{Status::unsupported};
+    std::vector<Estimate> estimates;
 };
 enum class Freshness { unknown, disabled, fresh, stale, future_stamp };
 struct SourceDiagnostics {

@@ -94,6 +94,7 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
         }
     }
     sources_.swap(candidate);next_generation_=generation;++config_revision_;
+    invalidate_history();
     return Status::ok;
 }
 Status Fusion::reset_source(const SourceId& id){
@@ -108,6 +109,7 @@ Status Fusion::reset_source(const SourceId& id){
     e.last_sequence.reset();e.diag.last_accepted_stamp.reset();e.diag.last_status=Status::ok;
     e.diag.last_received_stamp.reset();e.diag.latest_acquisition_stamp.reset();e.diag.last_arrival_stamp.reset();
     ++config_revision_;
+    invalidate_history();
     return Status::ok;
 }
 Status Fusion::attach_source(const SourceId& id,std::unique_ptr<IDataSource> data,
@@ -173,11 +175,14 @@ void Fusion::note_receipt(Entry& e,const Measurement& m){
     }
 }
 Status Fusion::configure_temporal(const TemporalOptions& o){
-    // Replay/fixed-lag are explicit unsupported until their engine paths exist.
-    return temporal_.configure(o);
+    if(o.policy==TemporalPolicy::rewind_and_replay&&
+       (!backend_->temporal_capabilities().delayed_replay||!backend_->checkpoint()))return Status::unsupported;
+    auto s=temporal_.configure(o);
+    if(s==Status::ok)invalidate_history();
+    return s;
 }
 Status Fusion::ingest(const Measurement& m){
-    if(temporal_.options().policy==TemporalPolicy::reject_late)return submit(m);
+    if(temporal_.options().policy!=TemporalPolicy::reorder)return submit(m);
     auto it=sources_.find(m.source.id);
     if(it==sources_.end())return Status::unknown_source;
     auto& e=it->second;
@@ -218,8 +223,9 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
     if(!e.config.enabled) return reject(Status::disabled);
     if(record_receipt)note_receipt(e,m);
     if(!valid_measurement(m,backend_->descriptor(e.config))) return reject(Status::invalid_measurement);
-    if(e.last_sequence && m.sequence<=*e.last_sequence) return reject(Status::duplicate);
-    if(cursor_ && m.stamp<*cursor_) return reject(Status::out_of_order);
+    const bool late=cursor_&&m.stamp<*cursor_;
+    if((!late||!replay_enabled())&&e.last_sequence&&m.sequence<=*e.last_sequence)return reject(Status::duplicate);
+    if(late&&!replay_enabled())return reject(Status::out_of_order);
     auto tf=transforms_->lookup(base_,e.config.sensor_frame,m.stamp);
     if(!tf || !valid_transform(*tf)) return reject(Status::missing_transform);
     std::optional<Transform> start;
@@ -228,19 +234,88 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         if(!start || !valid_transform(*start)) return reject(Status::missing_transform);
     }
     ResolvedMeasurement resolved{m,e.config,*tf,start};
-    const auto s=backend_->update(resolved);
-    if(s!=Status::ok) return reject(s);
-    cursor_=m.stamp;
-    e.last_sequence=m.sequence;
-    ++e.diag.accepted; e.diag.last_accepted_stamp=m.stamp; e.diag.last_status=Status::ok;
-    return Status::ok;
+    if(late){
+        const auto s=replay_late(resolved);
+        if(s!=Status::ok)return reject(s);
+        if(!e.last_sequence||m.sequence>*e.last_sequence)e.last_sequence=m.sequence;
+        if(!e.diag.last_accepted_stamp||m.stamp>*e.diag.last_accepted_stamp)e.diag.last_accepted_stamp=m.stamp;
+    }else{
+        std::shared_ptr<const IBackendCheckpoint> before;
+        if(replay_enabled()){before=backend_->checkpoint();if(!before)return reject(Status::unsupported);}
+        const auto s=backend_->update(resolved);
+        if(s!=Status::ok)return reject(s);
+        cursor_=m.stamp;e.last_sequence=m.sequence;e.diag.last_accepted_stamp=m.stamp;
+        if(before){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}
+    }
+    ++e.diag.accepted;e.diag.last_status=Status::ok;return Status::ok;
 }
 Status Fusion::advance(Stamp stamp) {
     if(!temporal_.empty())return Status::pending_measurements;
     if(cursor_ && stamp<*cursor_) return Status::out_of_order;
+    if(cursor_&&stamp==*cursor_)return Status::ok;
+    std::shared_ptr<const IBackendCheckpoint> before;
+    if(replay_enabled()){before=backend_->checkpoint();if(!before)return Status::unsupported;}
     auto s=backend_->advance(stamp);
-    if(s==Status::ok) cursor_=stamp;
+    if(s==Status::ok){
+        cursor_=stamp;
+        if(before){history_.push_back({stamp,{},std::move(before)});trim_history();}
+    }
     return s;
+}
+void Fusion::invalidate_history(){
+    history_.clear();history_floor_=cursor_;history_floor_sequences_.clear();
+    if(replay_enabled())for(const auto& entry:sources_)history_floor_sequences_.emplace(entry.first,entry.second.last_sequence);
+}
+void Fusion::trim_history(){
+    const auto& o=temporal_.options();
+    std::size_t count=0;
+    while(count<history_.size()&&(history_.size()-count>o.capacity||
+          (cursor_&&static_cast<long double>(*cursor_)-history_[count].stamp>o.replay_window_ns))){
+        const auto& e=history_[count];
+        history_floor_=e.stamp;
+        if(e.observation)history_floor_sequences_[e.observation->measurement.source.id]=e.observation->measurement.sequence;
+        ++count;
+    }
+    if(count)history_.erase(history_.begin(),history_.begin()+count);
+}
+Status Fusion::replay_late(const ResolvedMeasurement& resolved){
+    const auto& m=resolved.measurement;
+    if(!cursor_||history_.empty()||(history_floor_&&m.stamp<=*history_floor_)||
+       static_cast<long double>(*cursor_)-m.stamp>temporal_.options().replay_window_ns)
+        return Status::history_unavailable;
+    auto floor=history_floor_sequences_.find(m.source.id);
+    if(floor!=history_floor_sequences_.end()&&floor->second&&m.sequence<=*floor->second)return Status::duplicate;
+    // Within equal-stamp groups preserve prior arrival order; late insert follows
+    // already accepted equal-time corrections. Same-source sequence must remain monotonic.
+    std::size_t at=0;
+    while(at<history_.size()&&history_[at].stamp<=m.stamp)++at;
+    if(at==history_.size())return Status::history_unavailable;
+    for(std::size_t i=0;i<history_.size();++i){
+        if(!history_[i].observation)continue;
+        const auto& old=history_[i].observation->measurement;
+        if(old.source.id!=m.source.id||old.source.generation!=m.source.generation)continue;
+        if(old.sequence==m.sequence)return Status::duplicate;
+        if((i<at&&old.sequence>m.sequence)||(i>=at&&old.sequence<m.sequence))return Status::out_of_order;
+    }
+    auto current=backend_->checkpoint();
+    if(!current||!history_[at].before)return Status::unsupported;
+    auto candidate=history_;
+    candidate.insert(candidate.begin()+at,HistoryEvent{m.stamp,resolved,history_[at].before});
+    if(backend_->restore(*history_[at].before)!=Status::ok)return Status::numerical_failure;
+    auto rollback=[&](Status s){
+        // Checkpoint contract: restoration of a self-generated token cannot fail.
+        if(backend_->restore(*current)!=Status::ok)throw std::logic_error("backend violated checkpoint restore contract");
+        return s;
+    };
+    try{
+        for(std::size_t i=at;i<candidate.size();++i){
+            auto& e=candidate[i];e.before=backend_->checkpoint();
+            if(!e.before)return rollback(Status::unsupported);
+            auto s=e.observation?backend_->update(*e.observation):backend_->advance(e.stamp);
+            if(s!=Status::ok)return rollback(s);
+        }
+    }catch(...){rollback(Status::numerical_failure);throw;}
+    history_.swap(candidate);trim_history();return Status::ok;
 }
 Estimate Fusion::snapshot() const {return backend_->snapshot();}
 std::vector<SourceDiagnostics> Fusion::diagnostics() const {
