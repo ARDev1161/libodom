@@ -42,8 +42,8 @@ template<class S> struct ModeFilter {
         const Eigen::Index n=r.rows();
         require(stats.dimension==std::size_t(n)&&stats.covariance.size()==std::size_t(n*n));
         using Row=Eigen::Matrix<double,Eigen::Dynamic,Eigen::Dynamic,Eigen::RowMajor>;
-        Eigen::MatrixXd S=Eigen::Map<const Row>(stats.covariance.data(),n,n);
-        Eigen::LLT<Eigen::MatrixXd> root(S);require(root.info()==Eigen::Success);
+        Eigen::MatrixXd innovation_cov=Eigen::Map<const Row>(stats.covariance.data(),n,n);
+        Eigen::LLT<Eigen::MatrixXd> root(innovation_cov);require(root.info()==Eigen::Success);
         const Eigen::VectorXd diag=root.matrixL().toDenseMatrix().diagonal();
         const double logdet=2.*diag.array().log().sum();
         log_likelihood=-.5*(stats.nis+logdet+double(n)*std::log(2.*pi));
