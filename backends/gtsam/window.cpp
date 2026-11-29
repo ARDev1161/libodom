@@ -41,13 +41,12 @@ public:
         Base(gtsam::noiseModel::Gaussian::Covariance(q),a,b),motion_(std::move(motion)),dt_(dt){}
     gtsam::Vector evaluateError(const gtsam::Vector6& a,const gtsam::Vector6& b,
                                 gtsam::OptionalMatrixType H1=nullptr,gtsam::OptionalMatrixType H2=nullptr)const override{
-        const auto m=motion_->transition(a,dt_);
-        if(!valid_x(a)||!valid_x(b)||!valid_x(m.state)||!m.jacobian.allFinite()||
-           std::abs(m.state(2)-a(2))>=pi||std::abs(b(2)-m.state(2))>=pi)
+        PlanarState error;PlanarCovariance jacobian;
+        if(!graph_math::motion_error(*motion_,dt_,a,b,error,jacobian))
             throw std::domain_error("motion factor left local angular chart");
-        if(H1)*H1=-m.jacobian;
+        if(H1)*H1=jacobian;
         if(H2)*H2=PlanarCovariance::Identity();
-        return b-m.state; // unwrapped local heading, no artificial 2*pi motion
+        return error;
     }
     gtsam::NonlinearFactor::shared_ptr clone()const override{return std::make_shared<MotionFactor>(*this);}
 private:
@@ -55,17 +54,7 @@ private:
     double dt_;
 };
 }
-RelativePrediction relative_prediction(const PlanarState& a,const PlanarState& b){
-    RelativePrediction out;
-    const Eigen::Matrix2d R=Eigen::Rotation2Dd(-a(2)).toRotationMatrix();
-    const Eigen::Vector2d delta=R*(b.head<2>()-a.head<2>());
-    out.value<<delta,b(2)-a(2);
-    out.first.setZero();out.second.setZero();
-    out.first.block<2,2>(0,0)=-R;out.second.block<2,2>(0,0)=R;
-    out.first(0,2)=delta.y();out.first(1,2)=-delta.x();
-    out.first(2,2)=-1.;out.second(2,2)=1.;
-    return out;
-}
+
 namespace {
 class RelativeFactor final:public gtsam::NoiseModelFactorN<gtsam::Vector6,gtsam::Vector6>{
     using Base=gtsam::NoiseModelFactorN<gtsam::Vector6,gtsam::Vector6>;

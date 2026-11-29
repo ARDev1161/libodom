@@ -1,6 +1,7 @@
 #pragma once
 #include "odom/backends/gtsam.hpp"
 #include "odom/metric_motion.hpp"
+#include "../graph_math.hpp"
 namespace odom::graph {
 struct State {
     Stamp stamp{};
@@ -16,11 +17,8 @@ struct Query {
 // the actual upstream Bayes tree. All access is serialized by the caller.
 // Additive start-base relative pose chart. Derivatives of predicted
 // displacement, not of measurement-minus-prediction.
-struct RelativePrediction {
-    Eigen::Vector3d value;
-    Eigen::Matrix<double,3,6> first,second;
-};
-RelativePrediction relative_prediction(const PlanarState&,const PlanarState&);
+using graph_math::RelativePrediction;
+using graph_math::relative_prediction;
 class Window {
 public:
     explicit Window(GtsamWindowOptions={},std::shared_ptr<const IMotionModel> = {});
