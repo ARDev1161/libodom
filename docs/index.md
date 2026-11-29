@@ -4,6 +4,8 @@ Extensible multi-sensor odometry and localization fusion library in C++.
 
 Middleware-independent core for continuous local odometry and global pose correction. Multiple sensor instances, timestamped extrinsics and runtime configuration are first-class design requirements.
 
+Project-authored code and documentation: [Apache-2.0](https://github.com/ARDev1161/libodom/blob/dev/LICENSE). Third-party licenses remain separate; [dependency notices](https://github.com/ARDev1161/libodom/blob/dev/THIRD_PARTY.md).
+
 ## Project goals
 
 **Lightweight, fault-tolerant, sensor-agnostic odometry fusion.**

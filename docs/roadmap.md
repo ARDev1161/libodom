@@ -46,3 +46,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - RK3588 lightweight profile: [validation and CPU budget](validation.md). RF2O upstream GPLv3, external ROS 2 process candidate only pending licensing review; preserve permissive in-process options. No measured target-platform performance yet.
 
 - Owner accepted RK3588 50% of one A55 budget, with 10% optimization goal and 5% stretch. M9.05b adds optional external RF2O CMake profile, default OFF. Apache-2.0 is recommended for core pending owner confirmation; no source license or integration changed yet.
+
+- Owner approved Apache-2.0: [dev commit c2583df](https://github.com/ARDev1161/libodom/commit/c2583df894a59d1468da90fe18572c785fbf8de1), upstream licenses retained, RF2O separate GPLv3 process. No main merge; M2.06 next.

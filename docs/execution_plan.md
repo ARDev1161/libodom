@@ -8,7 +8,7 @@
 - Last verified implementation: [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) success.
 - Pending CI for current step: none; documentation design update has its own site CI.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, owner accepted 50% A55 CPU budget and optional RF2O build profile; current pointer unchanged.
+- Last update: 2026-11-29, owner approved Apache-2.0; license files committed separately, M2.06 remains next.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
 
 ## Execution protocol
@@ -247,3 +247,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: prior LiDAR scope site CI 46208245582 passed. RF2O GPLv3 verified; no direct linkage pending licensing decision. Record provisional A55 resource profile in validation, benchmark under external SLAM load. No implementation changes; M2.06 next.
 
 - 2026-11-29: owner accepts <=50% of one Cortex-A55 average for lightweight enabled odometry, optimization goal <=10% and stretch <=5%. RF2O separate process selectable by CMake in future odom_ros2; M9.05b added. Apache-2.0 recommended, license decision awaits confirmation; no LICENSE or code changed. Previous site CI 46208393737 passed. M2.06 next.
+
+- 2026-11-29: owner approved Apache-2.0. [dev license commit c2583df](https://github.com/ARDev1161/libodom/commit/c2583df894a59d1468da90fe18572c785fbf8de1) adds full LICENSE, NOTICE, pinned upstream MIT notice and third-party distribution policy. Documentation licensed under same terms for project-authored content. No algorithm changes; M2.06 remains next after checking current dev CI as usual. Main untouched; RF2O remains separate GPLv3 process planned M9.05b. Previous site CI 46208591900 passed.
