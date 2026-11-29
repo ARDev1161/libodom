@@ -23,7 +23,7 @@ jobs:
         run: |
           lscpu
           ${{ matrix.compiler }} --version
-          ctest --test-dir build -V -R fault_replay
+          ctest --test-dir build -V -R 'fault_replay|heterogeneous_replay|model_quality_profiles'
           for filter in ekf ukf; do
             for profile in healthy degraded; do
               ./build/odom_benchmark_${filter} "$profile" 3000
