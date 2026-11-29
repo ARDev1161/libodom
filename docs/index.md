@@ -35,6 +35,7 @@ architecture
 backends
 measurements
 probabilistic_fusion
+sensor_producer_contract
 runtime_configuration
 roadmap
 execution_plan

@@ -6,3 +6,5 @@ Health states disabled, initializing, healthy, degraded, rejected, recovering; t
 Current implementation supports individual add/remove/enable operations with generation changes and fixed noise_scale. Transactions, per-source timeout/health, reorder and replay are target features, not yet implemented. See [baseline audit](baseline_audit.md).
 
 Target per-source configuration adds optional data-source lifecycle, uncertainty model, independent-reference trust policy, evidence groups, configurable hysteresis and recovery, and typed timestamped context. No fixed universal fault thresholds; see [probabilistic fusion](probabilistic_fusion.md).
+
+A configured policy declares optional/required quality metric schemas, producer bindings and age limits. Unknown or missing quality is explicit; legacy sources remain supported. See [sensor producer contract](sensor_producer_contract.md).

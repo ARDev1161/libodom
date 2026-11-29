@@ -52,7 +52,7 @@ Milestone acceptance: EKF/UKF from upstream, independent optional build targets,
 | M2.06 | TODO | Introduce motion-model factory/metadata and state-layout compatibility | Custom compatible motion model can be selected; incompatible layout rejected; no fixed sensor requirement. |
 | M2.07 | TODO | Define measurement model descriptor with payload and residual/covariance dimensions, periodic rows, frames, temporal requirements and observed components | Built-in descriptors and custom registration; dimension/capability mismatch rejected before fusion. |
 | M2.08 | TODO | Separate pure observation prediction/residual/Jacobian contract and adapt existing models without regressions | EKF/UKF share same model; retain circular residual semantics; finite-difference check of representative nonlinear model. |
-| M2.08a | TODO | Define IUncertaintyModel and per-instance uncertainty configuration | Distinguish measurement covariance, source-belief process uncertainty, contextual quality and trust. Default fixed noise preserves lightweight behavior; optional dynamic geometry/quality hook; no mandatory local filter. |
+| M2.08a | TODO | Define IUncertaintyModel and per-instance uncertainty configuration | Distinguish measurement covariance, source-belief process uncertainty, contextual quality and trust. Default fixed noise preserves lightweight behavior; optional dynamic geometry/quality hook; no mandatory local filter. Do not duplicate upstream covariance penalties. |
 | M2.09 | TODO | Add differential-drive constraint as optional uncertain pseudo-observation; retain unconstrained planar default | Configurable lateral noise, no mandatory zero lateral velocity; test slip and disabled constraint. |
 | M2.10 | TODO | Add deterministic nominal replay fixtures for straight, rotation, arc, stationary and rotated/offset sensors | Both filters replay same observations; compare truth and finite covariance; include AHRS angle wrap. |
 | M2.11 | TODO | Check numerical conditioning, covariance PSD and bounded prediction across gaps | Fix demonstrable numerical regressions without reimplementing filter mathematics; document limitations. |
@@ -65,7 +65,7 @@ Milestone acceptance: Atomic source changes, bounded queues, explicit late/overf
 |---|---|---|---|
 | M3.01 | TODO | Add validated batch configuration transaction for sources | All-or-nothing add/remove/enable/noise changes; failed transaction leaves state unchanged. |
 | M3.02 | TODO | Define and implement source reset epoch and sequence restart | Reject stale handles/queued observations; replacement does not reset odom. |
-| M3.02a | TODO | Define IDataSource lifecycle and normalized callback contract inside SensorInstance | Transport-independent source ownership, start/stop/drain, source generation, timestamps; preserve direct submit path. |
+| M3.02a | TODO | Define IDataSource lifecycle and normalized callback contract inside SensorInstance | Transport-independent source ownership, start/stop/drain, source generation, timestamps and optional separate evidence input; preserve direct submit path. |
 | M3.02b | TODO | Implement SensorInstance data-source ownership and bounded callback handoff | In-memory/test source with lifecycle and stale callback rejection; ROS subscriptions remain in odom_ros2. |
 | M3.03 | TODO | Introduce bounded reorder queue with deterministic equal-stamp ordering | Configurable capacity/watermark; reject or report overflow; serialized writer. |
 | M3.04 | TODO | Add per-source freshness and timestamp/clock diagnostics | Last arrival vs measurement timestamps; no mixed clock domains; clear stale status. |
@@ -97,6 +97,7 @@ Milestone acceptance: No mandatory sensor, safe partial validity, source recover
 | ID | Status | Deliverable | Acceptance / evidence |
 |---|---|---|---|
 | M5.01 | TODO | Define health state machine, reason codes and per-source configurable timeout/quality policy | Distinct configured covariance, health, trust and freshness; no mandatory sensor. |
+| M5.01a | TODO | Define and validate bounded typed quality/context evidence envelope | Follow [sensor producer contract](sensor_producer_contract.md); schema/type/unit/time/epoch/provenance and sample association, missing/unknown/stale semantics; legacy observations without quality remain supported. |
 | M5.02 | TODO | Implement freshness/timeout health transitions and source diagnostics | A silent source becomes stale; unaffected sources continue. |
 | M5.03 | TODO | Expose per-observation innovation statistics from compatible backends | NIS uses predicted uncertainty and actual measurement dimension; unsupported statistics explicit. |
 | M5.04 | TODO | Implement robust innovation gate with configurable thresholds and reason counters | Extreme outlier rejected atomically; no change to estimator on rejection. |
@@ -135,8 +136,8 @@ Milestone acceptance: Camera/relative odometry, pose/range/bearing models and in
 | M6.09 | TODO | Add dynamic mount model requirements and one supported velocity case | Endpoint transforms and relative mount twist where needed; reject unavailable motion information. |
 | M6.10 | TODO | Add additional planar motion models: omnidirectional and Ackermann, with configurable uncertainty | Model selection independent of sensor type; tests with slip and compatible state layout. |
 | M6.11 | TODO | Run heterogeneous replay with multiple same-type sensors and landmark/range updates | Check geometry, epochs and supported capabilities; final M6 acceptance after M6.11a–b. |
-| M6.11a | TODO | Review model-specific trust evidence after extended sensors are implemented | Document wheel slip, LiDAR dynamic clutter/static geometry, optical height/texture, inertial saturation/vibration, VIO track quality, UWB NLOS; external context typed, no perception algorithms in core. |
-| M6.11b | TODO | Implement selected model-specific quality policies in bounded child steps | Split by source/model before implementation; each policy has explicit validity, calibration assumptions, missing-context behavior and synthetic replay; no unverified universal thresholds; close M6 after model-specific acceptance. |
+| M6.11a | TODO | Review model-specific trust evidence after extended sensors are implemented | Document producer profiles and required/optional metric definitions for wheel slip, LiDAR static geometry, optical height/texture, IMU saturation/vibration, VIO tracking, UWB NLOS; upstream nodes calculate metrics; core never performs raw signal processing. |
+| M6.11b | TODO | Implement selected configurable quality-to-trust mappings in bounded child steps | Split by source/model before implementation; each policy consumes upstream metrics only, with explicit validity, calibration assumptions, missing-context behavior and synthetic replay; no raw CV/signal analysis or unverified universal thresholds; close M6 after model-specific acceptance. |
 
 ### M7 — Optional advanced Gaussian and graph backend modules
 Milestone acceptance: Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy.
@@ -196,6 +197,7 @@ Milestone acceptance: Separate odom_ros2 integration, TF ownership, hardware rep
 | M9.03 | TODO | Create odom_ros2 repository/package only with owner approval or use existing authorized repo | If repo creation/permissions require user, mark BLOCKED; do not create unauthorized resources. |
 | M9.04 | TODO | Implement TF2 provider and normalized timestamp handling | Correct frames and timestamps; missing TF explicit. |
 | M9.05 | TODO | Implement configurable subscriptions for multiple odometry/twist/IMU sources | Dynamic instances, no fixed mandatory topic. |
+| M9.05a | TODO | Map optional upstream quality/context messages into generic evidence input | Prefer existing standard message mappings; versioned custom evidence message only if needed; timestamp/epoch matching, no metadata required for legacy sensors; no raw processing in ROS adapter. |
 | M9.06 | TODO | Publish odometry, covariance, validity and source diagnostics | One owner per TF edge; no duplicate map/odom broadcaster. |
 | M9.07 | TODO | Connect runtime lifecycle/configuration and backend choices to ROS 2 | Atomic updates or explicit rejection, no silent switching. |
 | M9.08 | TODO | Add ROS 2 bag replay fixture and launch smoke | Recorded inputs, correct time semantics; no live robot commands. |
@@ -228,3 +230,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: M2.05 WAIT CI, [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088), [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) in_progress. No new motion algorithms; existing default math unchanged, custom injection tested by shared scenario. Next check this CI.
 
 - 2026-11-29: M2.05 PASS, CI 46205179835 success and site CI 46205223453 success. Owner approved source-owned data acquisition, source-specific uncertainty, independent peer-based adaptive trust and multimodal probability diagnostics. New bounded substeps inserted without renumbering prior IDs. No implementation change; current next M2.06.
+
+- 2026-11-29: owner confirmed upstream sensor producers own raw processing and intrinsic quality extraction. Added sensor producer contract and two bounded integration steps M5.01a/M9.05a; clarified M6.11 policy scope. Prior design site CI 46207128271 green. No dev changes; next M2.06 unchanged.

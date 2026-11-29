@@ -29,7 +29,7 @@ Use peer reliability from a previous evaluation snapshot rather than simultaneou
 | VIO/SLAM | Track loss, loop closure/reset, scale/geometry degeneracy | Quality statistics, independent odometry and provenance; distinguish global correction from local motion. |
 | UWB/radio | NLOS, multipath, poor geometry | Quality/anchor consistency; preserve competing hypotheses rather than false precision. |
 
-Use typed optional context with time, validity and provenance; missing context must not masquerade as good quality. Do not build object detection, raw image processing or scan matching into libodom.
+Use typed optional context with time, validity and provenance; missing context must not masquerade as good quality. All sensor-specific raw processing and quality metric extraction belong upstream; core consumes normalized evidence via the [sensor producer contract](sensor_producer_contract.md). No raw image processing, scan matching, vibration analysis or object detection in libodom.
 
 ## Probability densities and peaks
 

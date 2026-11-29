@@ -33,3 +33,6 @@ Prefer existing third-party implementations; no in-house Kalman recursion. Plana
 
 ## Source ownership, uncertainty and independent trust
 Target SensorInstance owns an IDataSource lifecycle, configuration/state, measurement model, optional uncertainty model and trust policy. TemporalCoordinator supports bounded asynchronous processing; forecast is read-only. Independent peer-based validation excludes tested and dependent evidence, including history. Optional per-source beliefs and multimodal backends retain uncertainty and distinct peaks without imposing full per-source filters on the default. See [probabilistic source fusion](probabilistic_fusion.md).
+
+## Sensor producer boundary
+Upstream nodes extract raw-device quality and produce physical observations/covariance and optional typed evidence. Core performs generic consistency, timing, uncertainty and trust, not device-specific signal processing. See [sensor producer contract](sensor_producer_contract.md).
