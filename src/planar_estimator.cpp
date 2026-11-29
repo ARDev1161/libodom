@@ -92,7 +92,16 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     if(!r.allFinite()||!r.isApprox(r.transpose(),1e-10)||!o->residual.allFinite()||!o->jacobian.allFinite())return {Status::invalid_measurement,{}};
     Eigen::LLT<Eigen::MatrixXd> noise(r);if(noise.info()!=Eigen::Success)return {Status::invalid_measurement,{}};
     ObservationFunction observe=[&](const PlanarState& candidate){return linearize_observation(model,m,candidate);};
-    status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return status;
+    InnovationQuery stats;
+    if(m.config.report_innovation||m.config.innovation_gate_nis){
+        stats=filter_->innovation(x,p,observe,r);
+        if(stats.status!=Status::ok&&stats.status!=Status::unsupported)return {stats.status,std::move(stats)};
+        if(m.config.innovation_gate_nis){
+            if(!stats.statistics)return {Status::unsupported,std::move(stats)};
+            if(stats.statistics->nis>*m.config.innovation_gate_nis)return {Status::outlier,std::move(stats)};
+        }
+    }
+    status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return {status,std::move(stats)};
     x(2)=std::remainder(x(2),2.*std::acos(-1.));
     if(!finite(x,p))return {Status::numerical_failure,std::move(stats)};
     x_=x;p_=p;stamp_=m.measurement.stamp;
