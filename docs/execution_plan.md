@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M2 — lightweight recursive estimator and composable model foundation**
-- Current substep: **M2.06 — TODO**
-- Next permitted action: introduce motion-model factory/metadata and state-layout compatibility.
+- Current substep: **M2.06 — WAIT CI**
+- Next permitted action: verify exact M2.06 commit CI; repair only M2.06 if failed, otherwise record PASS and M2.07 as next without starting it.
 - Last verified implementation: [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) success.
-- Pending CI for current step: none; documentation design update has its own site CI.
+- Pending CI for current step: [497de7c](https://github.com/ARDev1161/libodom/commit/497de7c26560f59ed60e5be07973394809b82d88); [CI 46209091483](https://github.com/ARDev1161/libodom/actions/runs/46209091483) in_progress/pending. Registry checks declared and actual semantic layout, custom model replay on EKF/UKF; construction-time only. Unknown selection returns null; caller must check before passing to constructor (null intentionally defaults).
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, owner approved Apache-2.0; license files committed separately, M2.06 remains next.
+- Last update: 2026-11-29, M2.06 implementation committed; WAIT CI.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
 
 ## Execution protocol
@@ -49,7 +49,7 @@ Milestone acceptance: EKF/UKF from upstream, independent optional build targets,
 | M2.03 | PASS | Implement backend factory registry and upstream UKF adapter | 5d22ed4; CI 46203581420. |
 | M2.04 | PASS | Make EKF default, UKF opt-in; validate independent builds | e5be85b; CI 46203726870. |
 | M2.05 | PASS | Extract current constant-body-velocity transition and process noise behind IMotionModel; preserve numerical behavior | Default transition/Jacobian and process covariance extracted; optional constructor injection, custom model functional scenario on EKF/UKF. [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) success. Motion registry remains M2.06. |
-| M2.06 | TODO | Introduce motion-model factory/metadata and state-layout compatibility | Custom compatible motion model can be selected; incompatible layout rejected; no fixed sensor requirement. |
+| M2.06 | WAIT CI | Introduce motion-model factory/metadata and state-layout compatibility | [497de7c](https://github.com/ARDev1161/libodom/commit/497de7c26560f59ed60e5be07973394809b82d88); [CI 46209091483](https://github.com/ARDev1161/libodom/actions/runs/46209091483) in_progress/pending. Registry checks declared and actual semantic layout, custom model replay on EKF/UKF; construction-time only. Unknown selection returns null; caller must check before passing to constructor (null intentionally defaults). |
 | M2.07 | TODO | Define measurement model descriptor with payload and residual/covariance dimensions, periodic rows, frames, temporal requirements and observed components | Built-in descriptors and custom registration; dimension/capability mismatch rejected before fusion. |
 | M2.08 | TODO | Separate pure observation prediction/residual/Jacobian contract and adapt existing models without regressions | EKF/UKF share same model; retain circular residual semantics; finite-difference check of representative nonlinear model. |
 | M2.08a | TODO | Define IUncertaintyModel and per-instance uncertainty configuration | Distinguish measurement covariance, source-belief process uncertainty, contextual quality and trust. Default fixed noise preserves lightweight behavior; optional dynamic geometry/quality hook; no mandatory local filter. Do not duplicate upstream covariance penalties. |
@@ -249,3 +249,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: owner accepts <=50% of one Cortex-A55 average for lightweight enabled odometry, optimization goal <=10% and stretch <=5%. RF2O separate process selectable by CMake in future odom_ros2; M9.05b added. Apache-2.0 recommended, license decision awaits confirmation; no LICENSE or code changed. Previous site CI 46208393737 passed. M2.06 next.
 
 - 2026-11-29: owner approved Apache-2.0. [dev license commit c2583df](https://github.com/ARDev1161/libodom/commit/c2583df894a59d1468da90fe18572c785fbf8de1) adds full LICENSE, NOTICE, pinned upstream MIT notice and third-party distribution policy. Documentation licensed under same terms for project-authored content. No algorithm changes; M2.06 remains next after checking current dev CI as usual. Main untouched; RF2O remains separate GPLv3 process planned M9.05b. Previous site CI 46208591900 passed.
+
+- 2026-11-29: M2.06 WAIT CI. [497de7c](https://github.com/ARDev1161/libodom/commit/497de7c26560f59ed60e5be07973394809b82d88); [CI 46209091483](https://github.com/ARDev1161/libodom/actions/runs/46209091483) in_progress/pending. Registry checks declared and actual semantic layout, custom model replay on EKF/UKF; construction-time only. Unknown selection returns null; caller must check before passing to constructor (null intentionally defaults). Previous license CI 46208798296 success. No other implementation step started.
