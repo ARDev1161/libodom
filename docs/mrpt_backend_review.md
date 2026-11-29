@@ -20,3 +20,7 @@ Use CKalmanFilterCapable with fixed vehicle dimension six, observation dimension
 ## Acceptance
 
 M7.05: independent optional IEKF target and registry ID; nonlinear replay demonstrating actual iteration rather than one-step EKF, angular wrap, same-time sequential observations, full covariance, failure preserves x/P, ordinary fault/heterogeneous replay. M7.06: independent EKF target sharing implementation glue with separate method, IDs, tests, standalone selection, and documented no-go for nonexistent MRPT UKF. No core dependency or runtime fallback. Candidate approval is not implementation or a performance claim.
+
+## Integration status
+
+Audit site [site CI 46268139273](https://github.com/ARDev1161/libodom/actions/runs/46268139273) green. Adapter code [b930be2](https://github.com/ARDev1161/libodom/commit/b930be2f9def2e5138c9b2ec2c31c7d69a3635a7) and CI environment fix [08ea5ff](https://github.com/ARDev1161/libodom/commit/08ea5ffed790018465470099865bd86309d3994f) submitted, [CI 46268577180](https://github.com/ARDev1161/libodom/actions/runs/46268577180) pending. First run failed during apt installation, before compiling MRPT. No runtime or resource acceptance until exact CI passes.
