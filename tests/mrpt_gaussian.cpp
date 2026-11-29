@@ -38,7 +38,8 @@ int main(){
     x.setZero();p.setIdentity();
     Eigen::Matrix<double,2,6> H=Eigen::Matrix<double,2,6>::Zero();H(0,3)=1.;H(1,4)=1.;H(1,3)=.2;
     Eigen::Vector2d z(1.,.5);Eigen::Matrix2d R;R<<.3,.1,.1,.4;
-    const Eigen::Matrix<double,6,2> K=p*H.transpose()*(H*p*H.transpose()+R).inverse();
+    const Eigen::Matrix2d S=H*p*H.transpose()+R;
+    const Eigen::Matrix<double,6,2> K=Eigen::LLT<Eigen::Matrix2d>(S).solve((H*p).eval()).transpose();
     const PlanarState expected=K*z;const PlanarCovariance A=PlanarCovariance::Identity()-K*H;
     const PlanarCovariance P=A*p*A.transpose()+K*R*K.transpose();
     ObservationFunction linear=[&](const PlanarState& s){return std::optional<LinearizedObservation>({z-H*s,H,{}});};

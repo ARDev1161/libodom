@@ -101,7 +101,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/colcon-venv"
           "$RUNNER_TEMP/colcon-venv/bin/pip" install colcon-common-extensions==0.3.0
           echo "$RUNNER_TEMP/colcon-venv/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         id: mrpt-cache
         with:
           path: ${{ runner.temp }}/mrpt-install
@@ -120,6 +120,12 @@ jobs:
           git -C external/mrpt submodule update --init modules/mrpt_config/3rdparty/simpleini modules/mrpt_math/3rdparty/nanoflann modules/mrpt_containers/3rdparty/libfyaml
           cd "$RUNNER_TEMP"
           colcon --log-base mrpt-log build --base-paths "$GITHUB_WORKSPACE/external/mrpt/modules" --packages-up-to mrpt_bayes --merge-install --install-base "$RUNNER_TEMP/mrpt-install" --build-base mrpt-build --parallel-workers 2 --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_DISABLE_FIND_PACKAGE_pybind11=ON
+      - name: Cache successfully built dependency closure
+        if: steps.mrpt-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/mrpt-install
+          key: mrpt-bayes-3.6.2-2fddfe438-ubuntu24-gcc-v1
       - name: Configure and build selected MRPT adapter
         shell: bash
         run: |
