@@ -10,3 +10,5 @@ The Apache-2.0 project license does not replace dependency licenses. The pinned 
 - Optional linear KF uses joslo2345/kalman-cpp [1dc5c0db5810c6d1a42080155d0dd649b2e31f8d](https://github.com/joslo2345/kalman-cpp/tree/1dc5c0db5810c6d1a42080155d0dd649b2e31f8d), MIT (Copyright 2026 Jose Lopez). Unmodified upstream LinearFilter and Joseph update headers; private optional C++20/Eigen 3.4 target only. Preserve upstream LICENSE when redistributing.
 
 - CKF uses the same pinned MIT mherb/kalman headers with cubature-equivalent weights (alpha=1 beta=0 kappa=0); no new external code or dependency.
+
+- Optional Boxplus-IMM [4f610967b8b9d3ed5b7110db7019d2acbc8ca57b](https://github.com/TomLKoller/Boxplus-IMM/tree/4f610967b8b9d3ed5b7110db7019d2acbc8ca57b) MIT (Tom Koller 2020), ADEKF [d7beb513ad7b3bfd559aff861b1d34aeaca218ad](https://github.com/TomLKoller/ADEKF/tree/d7beb513ad7b3bfd559aff861b1d34aeaca218ad) MIT (Tom Lucas Koller, Lukas Post 2020), included Ceres Jet/rotation headers BSD-3-Clause (Google 2015). Unmodified headers, no visualization submodules or upstream native architecture flags. Preserve both licenses and BSD header notices in distributions.
