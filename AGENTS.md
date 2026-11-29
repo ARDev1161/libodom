@@ -10,3 +10,5 @@ LiDAR processing scope: evaluate lightweight planar scan-to-scan odometry only, 
 Resource policy: prefer the default lightweight RK3588 A55 profile and bounded workloads; measure before performance claims. RF2O GPLv3 code must not be vendored or linked into libodom; external process evaluation and permissive alternatives only for now.
 
 Owner-approved CPU budget <=50% of one A55 average for enabled lightweight pipeline; optimize toward <=10%, stretch <=5%. RF2O integration is optional separate executable via future odom_ros2 build profile, default OFF, never link GPL code into libodom. Do not add a no-op option. Project-authored code and documentation are Apache-2.0 (owner approved); preserve upstream licenses.
+
+Manual handoff: hourly automation must stop after automated M0–M10, excluding M9.10/M9.12 which are explicitly deferred to M12. Do not mark them passed without evidence. M11 (Gazebo/Isaac Sim) and M12 (BeerBot) are interactive owner-led milestones only. Report and pause at handoff; never start manual tests or release automatically.

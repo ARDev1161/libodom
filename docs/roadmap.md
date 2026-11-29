@@ -2,7 +2,7 @@
 
 **Goal:** lightweight, fault-tolerant, sensor-agnostic, composable odometry and localization library. The default local estimator must not require any particular sensor. Advanced optional modules advertise their requirements. Prioritize health/trust, observability, and runtime lifecycle before heavyweight backends.
 
-**Execution:** [Detailed execution plan](execution_plan.md) owns substep statuses and next permitted action. Execute in order M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10 (M1 already complete); M5 moves ahead of M4 because fault tolerance is core value. M2 establishes nominal lightweight filters; slip/failure acceptance is deliberately moved to M5. Every milestone requires real evidence, not just scaffolding. No automatic main merge.
+**Execution:** [Detailed execution plan](execution_plan.md) owns substep statuses and next permitted action. Execute in order M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation) → M10 (M1 already complete), then stop for interactive M11/M12; M5 moves ahead of M4 because fault tolerance is core value. M2 establishes nominal lightweight filters; slip/failure acceptance is deliberately moved to M5. Every milestone requires real evidence, not just scaffolding. No automatic main merge.
 
 | ID | Scope | Acceptance | Status |
 |---|---|---|---|
@@ -17,6 +17,8 @@
 | M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PLANNED |
 | M9 | ROS 2 and deployment integration | Separate odom_ros2 integration, TF ownership, hardware replay and Yocto deployment readiness | PLANNED |
 | M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | PLANNED |
+| M11 | Simulation acceptance | Gazebo or Isaac Sim; two robot models, sensors, ground truth, nominal/fault replay and owner review | MANUAL ONLY |
+| M12 | BeerBot acceptance | Owner-operated real robot, recorded evidence, CPU under SLAM load, fixes and release readiness review | MANUAL ONLY |
 
 Release readiness requires actual hardware evidence, install/export consumer test, performance and diagnostics. Optional algorithm candidates require license/API/footprint review and a verified integration; do not claim all possible combinations work. See [backend catalog](backends.md) and [validation](validation.md).
 
@@ -50,3 +52,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Owner approved Apache-2.0: [dev commit c2583df](https://github.com/ARDev1161/libodom/commit/c2583df894a59d1468da90fe18572c785fbf8de1), upstream licenses retained, RF2O separate GPLv3 process. No main merge; M2.06 next.
 
 - M2.06 WAIT CI: [497de7c](https://github.com/ARDev1161/libodom/commit/497de7c26560f59ed60e5be07973394809b82d88); [CI 46209091483](https://github.com/ARDev1161/libodom/actions/runs/46209091483) in_progress/pending. Registry checks declared and actual semantic layout, custom model replay on EKF/UKF; construction-time only. Unknown selection returns null; caller must check before passing to constructor (null intentionally defaults).
+
+**Manual handoff:** hourly implementation ends after M10 (M9.10/M9.12 physical validation and release readiness are deferred to M12, not waived). M11 and M12 begin only in an interactive owner-led session. No automatic release.

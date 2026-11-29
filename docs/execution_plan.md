@@ -9,7 +9,7 @@
 - Pending CI for current step: [497de7c](https://github.com/ARDev1161/libodom/commit/497de7c26560f59ed60e5be07973394809b82d88); [CI 46209091483](https://github.com/ARDev1161/libodom/actions/runs/46209091483) in_progress/pending. Registry checks declared and actual semantic layout, custom model replay on EKF/UKF; construction-time only. Unknown selection returns null; caller must check before passing to constructor (null intentionally defaults).
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
 - Last update: 2026-11-29, M2.06 implementation committed; WAIT CI.
-- Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
+- Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
 
@@ -18,6 +18,9 @@ This file is the single source of truth for the next permitted substep. Read it,
 Status: TODO / IN PROGRESS / WAIT CI / PASS / BLOCKED / NOT APPLICABLE. PASS requires actual implementation or documentation artifact as appropriate, evidence, commit and all relevant green CI. NOT APPLICABLE requires explicit documented reason and owner approval for removing a committed capability. Do not advance on failed or pending CI; next run checks the exact head and fixes or waits for the same step. If blocked on owner input or hardware, report precisely and stop rather than invent data or skip. Candidate integrations may produce a documented no-go; do not present a rejected candidate as supported. Ask owner before dropping a planned capability or changing scope.
 
 Code and tests in dev; plans/docs/site in documentation; main release-only. Never force-push or overwrite concurrent work. Use latest branch heads, compare-and-set updates where possible. At start verify previous progress/CI and branch heads; if another run has an active change, do not duplicate it. At finish update this header, row status, evidence (commit SHA, workflow links and conclusions, limitations), and roadmap milestone status as appropriate. Record WAIT CI if the run has not finished. If CI fails, fix the same substep on the next iteration; no unrelated changes. Each run reports what changed, which CI jobs passed/failed/pending, blockers, and next permitted ID. Do not equate green synthetic tests with production safety. Functionality first, focused tests. No custom filter/optimizer recursion where a suitable upstream implementation exists. No live robot movement, deployment, release or main merge without explicit owner approval. No automatic action in other repositories without permission. Core must remain sensor-agnostic; optional backends may declare stricter requirements. No absolute promise of safe continued movement from insufficient observations.
+
+## Manual acceptance boundary
+The hourly task executes only implementation/preparation substeps M0–M10. Existing M9.10 (physical hardware benchmark) and M9.12 (hardware acceptance/release review) remain TODO until owner-led M12; retain their IDs and do not mark PASS or NOT APPLICABLE merely to progress. M9.11 prepares the protocol automatically, not a real-robot test. M9 automatic implementation acceptance is separate from its deferred hardware closure, and M10 may proceed once the automated M9 substeps are complete. After the last permitted automatic step passes, set Current position to MANUAL HANDOFF, enumerate deferred checks and report to owner; pause the hourly task using the available authorized mechanism if possible, otherwise stop making changes and report the pause limitation. Never automatically start M11 or M12, even if they are TODO. Only the owner in an interactive session may initiate them. No automatic simulator setup, new repo, deployment, live movement, or release. Other existing owner/access/architecture blockers remain in force.
 
 ## Substeps
 
@@ -194,7 +197,7 @@ Milestone acceptance: Particle/mixture output, radio fingerprints and explicit g
 | M8.09 | TODO | Validate ambiguous/global recovery replay and resource limits | Compare particle and available Gaussian/global modes; close M8. |
 
 ### M9 — ROS 2 and deployment integration
-Milestone acceptance: Separate odom_ros2 integration, TF ownership, hardware replay and Yocto deployment readiness.
+Milestone acceptance: Separate odom_ros2 integration, TF ownership, replay and Yocto deployment preparation. Physical benchmarks and release acceptance deferred to M12; M9 automatic implementation completion does not require physical tests.
 
 | ID | Status | Deliverable | Acceptance / evidence |
 |---|---|---|---|
@@ -209,9 +212,9 @@ Milestone acceptance: Separate odom_ros2 integration, TF ownership, hardware rep
 | M9.07 | TODO | Connect runtime lifecycle/configuration and backend choices to ROS 2 | Atomic updates or explicit rejection, no silent switching. |
 | M9.08 | TODO | Add ROS 2 bag replay fixture and launch smoke | Recorded inputs, correct time semantics; no live robot commands. |
 | M9.09 | TODO | Prepare offline Yocto recipe/toolchain build on arm64 | Pinned sources, optional dependencies, reproducible build evidence. |
-| M9.10 | TODO | Benchmark QCM6490/RB3 hardware using owner-provided logs or approved access | If unavailable mark BLOCKED; no invented device results. |
+| M9.10 | TODO | Benchmark QCM6490/RB3 hardware using owner-provided logs or approved access | MANUAL ONLY, deferred to M12.05; no invented device results. |
 | M9.11 | TODO | Prepare operator-supervised real robot validation protocol | Safety and stop criteria; no remote motion or deployment without explicit approval. |
-| M9.12 | TODO | Record owner-approved hardware results and release readiness review | Hardware evidence required; main merge and release need explicit approval. |
+| M9.12 | TODO | Record owner-approved hardware results and release readiness review | MANUAL ONLY, deferred to M12.06; hardware evidence required; main merge and release need explicit approval. |
 
 ### M10 — SE(3) and additional advanced motion models
 Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles.
@@ -226,6 +229,32 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 | M10.06 | TODO | Integrate approved ESKF backend with optional inertial profile | Bias and gravity semantics; declare IMU requirement for inertial profile only. |
 | M10.07 | TODO | Add 3D acceleration/AHRS models with bias and correlation policy | Specific force and gravity sign documented; shared IMU evidence controlled. |
 | M10.08 | TODO | Add 6DoF trajectory and outage replay, 2D regression and resource comparison | No regressions to lightweight core; close M10 with evidence. |
+
+
+### M11 — Interactive simulation acceptance (MANUAL ONLY)
+Owner and assistant work together after automated implementation through M10. Choose Gazebo or Isaac Sim at the interactive session; no simulator or robot-model selection frozen yet. Use two available robot models (prefer different drive geometries where practical), existing assets and compatible sensor models. This is an acceptance/integration environment, not an automated task or new SLAM implementation.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M11.01 | TODO | Select Gazebo or Isaac Sim and two existing robot models | Owner confirms installed environment, ROS 2 compatibility, models and available simulation resources. |
+| M11.02 | TODO | Configure robot models, test world and sensor streams | LiDAR, encoders, IMU and optional optical flow/other supported sensors; TF, timestamps, rates and ground truth correct. |
+| M11.03 | TODO | Integrate odom_ros2 and optional RF2O with simulation | One TF owner, separate ground truth only for evaluation, comparable single-source and fused profiles. |
+| M11.04 | TODO | Run nominal and fault-injection trajectories | Straight, turns, loops, wheel slip, moving objects, sensor dropout, delayed/conflicting data and recovery; use supported simulation mechanisms. |
+| M11.05 | TODO | Evaluate accuracy, uncertainty, trust and resource use | ATE/RPE, yaw and velocity errors, consistency, trust attribution and recovery; compare identical trajectories and report limitations. |
+| M11.06 | TODO | Review defects, repair and repeat relevant scenarios interactively | Owner agrees simulation acceptance before supervised real-robot trials; no automatic release. |
+
+### M12 — Interactive BeerBot acceptance (MANUAL ONLY)
+Owner operates the real robot, approves each test and controls emergency stop. Assistant helps configure, interpret logs and implement fixes interactively. No scheduled automation runs this milestone or commands hardware. Simulation acceptance precedes motion tests.
+
+| ID | Status | Deliverable | Acceptance / evidence |
+|---|---|---|---|
+| M12.01 | TODO | Inventory actual BeerBot sensors, compute, firmware and integration | Verify topic/frame/time contracts, mount geometry, actual hardware and safety controls; agree deployment and stop protocol. |
+| M12.02 | TODO | Record stationary and operator-supervised nominal trajectories | Start stationary; then controlled low-speed motion in cleared area after owner approval. Record bags, reference/ground truth where available. |
+| M12.03 | TODO | Evaluate single-source and fused profiles | Compare odometry drift, validity and trust under normal conditions; no fabricated truth when reference unavailable. |
+| M12.04 | TODO | Validate controlled sensor degradation and recovery | Prefer offline bag fault injection first; any live fault scenario requires separate owner approval and safe conditions; verify stop/rollback behavior. |
+| M12.05 | TODO | Measure CPU/RAM/latency with concurrent SLAM | On actual BeerBot compute; RK3588 A55 budget measured on RK3588 if available. Close deferred M9.10 only with the required target hardware evidence or an explicitly owner-approved revised hardware scope. |
+| M12.06 | TODO | Review and fix issues, retest, record acceptance and release readiness | Close deferred M9.12 with owner-approved evidence; no automatic main merge or release. |
+
 
 ## Run log
 - 2026-11-29: plan initialized; prior M1 and M2.01–04 evidence retained. First task M0.03. Project goals and backend split approved by owner; detailed implementation choices remain subject to review. No code changed by this planning commit.
@@ -251,3 +280,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: owner approved Apache-2.0. [dev license commit c2583df](https://github.com/ARDev1161/libodom/commit/c2583df894a59d1468da90fe18572c785fbf8de1) adds full LICENSE, NOTICE, pinned upstream MIT notice and third-party distribution policy. Documentation licensed under same terms for project-authored content. No algorithm changes; M2.06 remains next after checking current dev CI as usual. Main untouched; RF2O remains separate GPLv3 process planned M9.05b. Previous site CI 46208591900 passed.
 
 - 2026-11-29: M2.06 WAIT CI. [497de7c](https://github.com/ARDev1161/libodom/commit/497de7c26560f59ed60e5be07973394809b82d88); [CI 46209091483](https://github.com/ARDev1161/libodom/actions/runs/46209091483) in_progress/pending. Registry checks declared and actual semantic layout, custom model replay on EKF/UKF; construction-time only. Unknown selection returns null; caller must check before passing to constructor (null intentionally defaults). Previous license CI 46208798296 success. No other implementation step started.
+
+- 2026-11-29: owner requests manual M11 simulation and M12 BeerBot acceptance. Twelve manual substeps added; M9.10/M9.12 deferred to M12, existing IDs/statuses retained. Automated implementation ends after M10; pause at manual handoff. Current M2.06 WAIT CI unchanged.
