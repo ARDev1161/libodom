@@ -27,6 +27,11 @@ public:
     virtual std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const {return std::nullopt;}
     // A failed update must leave the estimator unchanged.
     virtual Status update(const ResolvedMeasurement&) = 0;
+    // Optional statistics. Never silently bypass an explicitly requested gate.
+    virtual UpdateReport update_report(const ResolvedMeasurement& m){
+        if(m.config.innovation_gate_nis)return {Status::unsupported,{}};
+        return {update(m),{}};
+    }
     virtual Status advance(Stamp) = 0;
     virtual Estimate snapshot() const = 0;
     virtual TemporalCapabilities temporal_capabilities()const noexcept{return {};}
@@ -101,7 +106,7 @@ private:
     bool replay_enabled()const noexcept{return temporal_.options().policy==TemporalPolicy::rewind_and_replay;}
     void invalidate_history();
     void trim_history();
-    Status replay_late(const ResolvedMeasurement&);
+    Status replay_late(const ResolvedMeasurement&,UpdateReport&);
     std::vector<HistoryEvent> history_;
     std::optional<Stamp> history_floor_;
     std::map<SourceId,std::optional<std::uint64_t>> history_floor_sequences_;

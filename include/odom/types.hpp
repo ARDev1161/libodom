@@ -18,7 +18,7 @@ enum class Target { local, global, relocalization };
 enum class ResetMode { preserve_local_pose, reset_local_origin };
 enum class Status {
     ok, invalid_configuration, unknown_source, disabled, stale_generation,
-    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements, history_unavailable, uninitialized
+    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements, history_unavailable, uninitialized, outlier
 };
 class IUncertaintyModel;
 struct SourceHealthPolicy;
@@ -34,6 +34,8 @@ struct SourceConfig {
     std::shared_ptr<const IUncertaintyModel> uncertainty; // optional immutable configuration, native covariance if absent
     std::optional<Stamp> freshness_timeout_ns; // caller clock; no implicit threshold
     std::shared_ptr<const SourceHealthPolicy> health_policy;
+    bool report_innovation{false};
+    std::optional<double> innovation_gate_nis; // explicit threshold in residual dimension, no automatic universal gate
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct Measurement {
@@ -50,6 +52,22 @@ struct ResolvedMeasurement {
     SourceConfig config;
     Transform base_from_sensor;
     std::optional<Transform> start_base_from_sensor;
+};
+enum class InnovationKind { linearized_gaussian, unscented_local_chart };
+struct InnovationStatistics {
+    InnovationKind kind{InnovationKind::linearized_gaussian};
+    std::size_t dimension{};
+    std::vector<double> residual;
+    std::vector<double> covariance; // row-major innovation covariance S
+    double nis{};
+};
+struct InnovationQuery {
+    Status status{Status::unsupported};
+    std::optional<InnovationStatistics> statistics;
+};
+struct UpdateReport {
+    Status status{Status::unsupported};
+    InnovationQuery innovation;
 };
 struct Estimate {
     Stamp stamp{};
@@ -72,7 +90,7 @@ struct TrajectoryQuery {
 };
 enum class Freshness { unknown, disabled, fresh, stale, future_stamp };
 enum class SourceHealth { disabled, initializing, healthy, degraded, rejected, recovering };
-enum class HealthReason { none, disabled, awaiting_observation, rejected_input, recovering, timeout, clock_anomaly, required_evidence };
+enum class HealthReason { none, disabled, awaiting_observation, rejected_input, recovering, timeout, clock_anomaly, required_evidence, innovation_gate };
 struct SourceDiagnostics {
     SourceHandle source;
     bool enabled{};
@@ -90,5 +108,9 @@ struct SourceDiagnostics {
     std::uint64_t evidence_accepted{}, evidence_rejected{};
     Status last_evidence_status{Status::ok};
     double configured_noise_scale{1.};
+    InnovationQuery last_innovation;
+    std::optional<Stamp> last_innovation_stamp;
+    std::optional<std::uint64_t> last_innovation_sequence;
+    std::uint64_t innovation_rejections{};
 };
 } // namespace odom

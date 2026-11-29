@@ -37,12 +37,12 @@ bool valid_measurement(const Measurement& m, const std::optional<MeasurementDesc
 }
 bool valid_config(const SourceConfig& c) {
     return !c.id.empty()&&!c.model.empty()&&!c.sensor_frame.empty()&&!c.reference_frame.empty()&&
-        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy));
+        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.));
 }
 bool same_config(const SourceConfig& a,const SourceConfig& b){
     return a.id==b.id&&a.model==b.model&&a.sensor_frame==b.sensor_frame&&a.reference_frame==b.reference_frame&&
         a.target==b.target&&a.enabled==b.enabled&&a.noise_scale==b.noise_scale&&
-        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy;
+        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis;
 }
 bool valid_transform(const Transform& t) {
     double norm=0;
@@ -194,17 +194,19 @@ void Fusion::initialize_health(Entry& e){
     d.consecutive_rejections=d.recovery_accepts=0;
     d.evidence_accepted=d.evidence_rejected=0;d.last_evidence_status=Status::ok;
     d.configured_noise_scale=e.config.noise_scale;
+    d.last_innovation={};d.last_innovation_stamp.reset();d.last_innovation_sequence.reset();d.innovation_rejections=0;
 }
 Status Fusion::reject_input(Entry& e,Status s){
     auto& d=e.diag;++d.rejected;d.last_status=s;
     // Transport ordering, stale handles, and disabled inputs do not demonstrate
     // a fault in the current source generation. No trust update here.
-    if(s==Status::invalid_measurement||s==Status::missing_transform||s==Status::numerical_failure||s==Status::unsupported){
+    if(s==Status::invalid_measurement||s==Status::missing_transform||s==Status::numerical_failure||s==Status::unsupported||s==Status::outlier){
         const unsigned limit=e.config.health_policy?e.config.health_policy->reject_after:3;
         if(d.consecutive_rejections<limit)++d.consecutive_rejections;
         d.recovery_accepts=0;
         d.health=d.consecutive_rejections>=limit?SourceHealth::rejected:SourceHealth::degraded;
-        d.health_reason=HealthReason::rejected_input;
+        d.health_reason=s==Status::outlier?HealthReason::innovation_gate:HealthReason::rejected_input;
+        if(s==Status::outlier)++d.innovation_rejections;
     }
     return s;
 }
@@ -332,16 +334,23 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         if(!start || !valid_transform(*start)) return reject(Status::missing_transform);
     }
     ResolvedMeasurement resolved{m,e.config,*tf,start};
+    UpdateReport report;
+    auto record_innovation=[&]{
+        if(e.config.report_innovation||e.config.innovation_gate_nis){
+            e.diag.last_innovation=report.innovation;e.diag.last_innovation_stamp=m.stamp;e.diag.last_innovation_sequence=m.sequence;
+        }
+    };
     if(late){
-        const auto s=replay_late(resolved);
+        const auto s=replay_late(resolved,report);
+        record_innovation();
         if(s!=Status::ok)return reject(s);
         if(!e.last_sequence||m.sequence>*e.last_sequence)e.last_sequence=m.sequence;
         if(!e.diag.last_accepted_stamp||m.stamp>*e.diag.last_accepted_stamp)e.diag.last_accepted_stamp=m.stamp;
     }else{
         std::shared_ptr<const IBackendCheckpoint> before;
         if(replay_enabled()){before=backend_->checkpoint();if(!before)return reject(Status::unsupported);}
-        const auto s=backend_->update(resolved);
-        if(s!=Status::ok)return reject(s);
+        report=backend_->update_report(resolved);record_innovation();
+        if(report.status!=Status::ok)return reject(report.status);
         cursor_=m.stamp;e.last_sequence=m.sequence;e.diag.last_accepted_stamp=m.stamp;
         if(before){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}
     }
@@ -376,7 +385,7 @@ void Fusion::trim_history(){
     }
     if(count)history_.erase(history_.begin(),history_.begin()+count);
 }
-Status Fusion::replay_late(const ResolvedMeasurement& resolved){
+Status Fusion::replay_late(const ResolvedMeasurement& resolved,UpdateReport& report){
     const auto& m=resolved.measurement;
     if(!cursor_||history_.empty()||(history_floor_&&m.stamp<=*history_floor_)||
        static_cast<long double>(*cursor_)-m.stamp>temporal_.options().replay_window_ns)
@@ -409,7 +418,9 @@ Status Fusion::replay_late(const ResolvedMeasurement& resolved){
         for(std::size_t i=at;i<candidate.size();++i){
             auto& e=candidate[i];e.before=backend_->checkpoint();
             if(!e.before)return rollback(Status::unsupported);
-            auto s=e.observation?backend_->update(*e.observation):backend_->advance(e.stamp);
+            Status s;
+            if(i==at){report=backend_->update_report(*e.observation);s=report.status;}
+            else s=e.observation?backend_->update(*e.observation):backend_->advance(e.stamp);
             if(s!=Status::ok)return rollback(s);
         }
     }catch(...){rollback(Status::numerical_failure);throw;}

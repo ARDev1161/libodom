@@ -60,6 +60,13 @@ public:
         System system(fn,q);ekf.predict(system);
         return extract(ekf,x,p);
     }
+    bool supports_innovation()const noexcept override{return true;}
+    InnovationQuery innovation(const PlanarState& x,const PlanarCovariance& p,const ObservationFunction& fn,const Eigen::MatrixXd& r)const override{
+        if(!supports_dimension(static_cast<std::size_t>(r.rows()))||r.rows()!=r.cols())return {};
+        auto o=fn(x);
+        if(!o||o->residual.size()!=r.rows()||o->jacobian.rows()!=r.rows()||o->jacobian.cols()!=6)return {Status::invalid_measurement,{}};
+        return make_innovation_statistics(o->residual,o->jacobian*p*o->jacobian.transpose()+r,InnovationKind::linearized_gaussian);
+    }
     Status correct(PlanarState& x,PlanarCovariance& p,const ObservationFunction& fn,const Eigen::MatrixXd& r)const override{
         if(!supports_dimension(static_cast<std::size_t>(r.rows()))||r.rows()!=r.cols())return Status::unsupported;
         auto o=fn(x);

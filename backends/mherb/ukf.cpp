@@ -12,6 +12,13 @@ public:
     // Upstream update consumes cached sigma points. Regenerate from the current
     // posterior for every independent correction, including same-time updates.
     bool refresh(){return computeSigmaPoints();}
+    template<class Z> InnovationQuery moments(const Kalman::MeasurementModel<State,Z>& model){
+        SigmaPoints<Z> points;
+        const Z predicted=this->template computeMeasurementPrediction<Z,Kalman::StandardBase>(model,points);
+        Kalman::Covariance<Z> covariance;
+        if(!this->template computeCovarianceFromSigmaPoints<Z>(predicted,points,model.getCovariance(),covariance))return {Status::numerical_failure,{}};
+        return make_innovation_statistics(-predicted,covariance,InnovationKind::unscented_local_chart);
+    }
 };
 bool positive_covariance(const PlanarCovariance& p){
     if(!p.allFinite()||!p.isApprox(p.transpose(),1e-10))return false;
@@ -59,6 +66,14 @@ private:
     const LinearizedObservation& reference_;
 };
 template<int N>
+InnovationQuery innovation_impl(Ukf& f,const ObservationFunction& fn,const LinearizedObservation& o,const Eigen::MatrixXd& r){
+    using Z=Kalman::Vector<double,N>;
+    Observation<N> model(fn,o,r);
+    auto result=f.moments<Z>(model);
+    if(!model.valid)return {Status::invalid_measurement,{}};
+    return result;
+}
+template<int N>
 Status correct_impl(Ukf& f,PlanarState& x,PlanarCovariance& p,const ObservationFunction& fn,
                     const LinearizedObservation& o,const Eigen::MatrixXd& r){
     Observation<N> model(fn,o,r);
@@ -79,6 +94,26 @@ public:
         System system(fn,q);f.predict(system);
         if(!system.valid)return Status::numerical_failure;
         return extract(f,x,p);
+    }
+    bool supports_innovation()const noexcept override{return true;}
+    InnovationQuery innovation(const PlanarState& x,const PlanarCovariance& p,const ObservationFunction& fn,const Eigen::MatrixXd& r)const override{
+        if(!supports_dimension(static_cast<std::size_t>(r.rows()))||r.rows()!=r.cols())return {};
+        auto o=fn(x);
+        if(!o||o->residual.size()!=r.rows()||o->jacobian.rows()!=r.rows()||o->jacobian.cols()!=6||!o->residual.allFinite()||!o->jacobian.allFinite())return {Status::invalid_measurement,{}};
+        if(!x.allFinite()||!positive_covariance(p))return {Status::numerical_failure,{}};
+        for(auto row:o->periodic_rows){
+            if(row>=static_cast<std::size_t>(r.rows()))return {Status::invalid_measurement,{}};
+            const double variance=(o->jacobian.row(row)*p*o->jacobian.row(row).transpose())(0,0);
+            if(!std::isfinite(variance)||variance<0.||std::sqrt(6.*variance)>=pi)return {Status::numerical_failure,{}};
+        }
+        Ukf f;f.init(State(x));f.setCovariance(p);
+        if(!f.refresh())return {Status::numerical_failure,{}};
+        switch(r.rows()){
+            case 1:return innovation_impl<1>(f,fn,*o,r);
+            case 2:return innovation_impl<2>(f,fn,*o,r);
+            case 3:return innovation_impl<3>(f,fn,*o,r);
+            default:return {};
+        }
     }
     Status correct(PlanarState& x,PlanarCovariance& p,const ObservationFunction& fn,const Eigen::MatrixXd& r)const override{
         if(!supports_dimension(static_cast<std::size_t>(r.rows()))||r.rows()!=r.cols())return Status::unsupported;

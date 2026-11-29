@@ -41,11 +41,16 @@ struct PlanarOptions {
 // current mean. Angular innovations use explicit periodic rows.
 using MotionFunction=std::function<MotionPrediction(const PlanarState&)>;
 using ObservationFunction=std::function<std::optional<LinearizedObservation>(const PlanarState&)>;
+// Uses a positive-definite solve, not an explicit inverse.
+InnovationQuery make_innovation_statistics(const Eigen::VectorXd&,const Eigen::MatrixXd&,InnovationKind);
 class IPlanarFilter {
 public:
     virtual ~IPlanarFilter()=default;
     virtual const char* name() const noexcept=0;
     virtual bool supports_dimension(std::size_t n) const noexcept=0;
+    virtual bool supports_innovation()const noexcept{return false;}
+    virtual InnovationQuery innovation(const PlanarState&,const PlanarCovariance&,
+        const ObservationFunction&,const Eigen::MatrixXd&)const{return {};}
     // On failure leave x and p unchanged. No hidden posterior or mutable filter state.
     virtual Status predict(PlanarState& x,PlanarCovariance& p,
         const MotionFunction&,const PlanarCovariance& process_noise) const=0;
@@ -64,6 +69,7 @@ public:
     bool supports(const SourceConfig&) const override;
     std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const override;
     Status update(const ResolvedMeasurement&) override;
+    UpdateReport update_report(const ResolvedMeasurement&)override;
     Status advance(Stamp) override;
     Estimate snapshot() const override;
     TemporalCapabilities temporal_capabilities()const noexcept override{return {true,false};}
