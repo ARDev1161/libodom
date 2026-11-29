@@ -56,3 +56,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 **Manual handoff:** hourly implementation ends after M10 (M9.10/M9.12 physical validation and release readiness are deferred to M12, not waived). M11 and M12 begin only in an interactive owner-led session. No automatic release.
 
 **Accelerated prototype delivery:** owner targets implementation through M10 within 72 hours (2026-12-02). Each hourly run verifies/fixes preceding CI and continues compatible implementation immediately; coherent multi-row batches and independent parallel work are permitted. Acceptance evidence remains mandatory, no automatic M11/M12. See execution protocol.
+
+- M2.07/08/08a implementation batch: measurement metadata, common prediction/residual linearizer and optional per-source observation covariance hook. [5a4a740](https://github.com/ARDev1161/libodom/commit/5a4a740486db1f1ef296312df3ad760c1ce185d3); [CI 46210100844](https://github.com/ARDev1161/libodom/actions/runs/46210100844) queued at recording. M2 remains in progress.

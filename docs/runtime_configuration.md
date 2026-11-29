@@ -10,3 +10,5 @@ Target per-source configuration adds optional data-source lifecycle, uncertainty
 A configured policy declares optional/required quality metric schemas, producer bindings and age limits. Unknown or missing quality is explicit; legacy sources remain supported. See [sensor producer contract](sensor_producer_contract.md).
 
 Target per-source configuration may select a stock numeric processor and declarative standard-message/metric mapping; no user-written plugin required for supported profiles. Metric semantics, calibration and validity remain explicit.
+
+M2.08a pending CI: optional SourceConfig::uncertainty is a shared immutable policy object; per-instance configuration is injected explicitly. No mutable policy state or quality stream yet; invalid output rejects correction. [5a4a740](https://github.com/ARDev1161/libodom/commit/5a4a740486db1f1ef296312df3ad760c1ce185d3); [CI 46210100844](https://github.com/ARDev1161/libodom/actions/runs/46210100844) queued at recording.
