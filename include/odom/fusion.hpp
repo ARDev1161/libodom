@@ -7,6 +7,7 @@
 #include "odom/provenance.hpp"
 #include "odom/cross_validation.hpp"
 #include "odom/source_belief.hpp"
+#include "odom/local_global.hpp"
 #include <map>
 #include <memory>
 
@@ -28,6 +29,7 @@ public:
     virtual ~IEstimatorBackend() = default;
     virtual bool supports(const SourceConfig&) const = 0;
     virtual bool supports_adaptive_noise()const noexcept{return false;}
+    virtual FrameId local_reference_frame()const{return {};}
     // Legacy backends may omit descriptors: payload and covariance dimensions then coincide.
     virtual std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const {return std::nullopt;}
     // A failed update must leave the estimator unchanged.
@@ -89,6 +91,9 @@ public:
     std::vector<SourceDiagnostics> diagnostics_at(Stamp now)const;
     Status advance(Stamp);
     Estimate snapshot() const;
+    Status configure_pose_history(PoseHistoryOptions);
+    LocalPoseQuery local_pose_at(Stamp stamp)const{return local_pose_history_.at(stamp);}
+    std::size_t local_pose_history_size()const noexcept{return local_pose_history_.size();}
     EstimateQuery predict_at(Stamp stamp)const;
     TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const;
     std::size_t replay_history_size()const noexcept{return history_.size();}
@@ -140,6 +145,8 @@ private:
     std::map<SourceId, Entry> sources_;
     std::map<SourceId,std::unique_ptr<SensorInstance>> attached_;
     TemporalCoordinator temporal_;
+    LocalPoseHistory local_pose_history_;
+    void record_local_pose();
     EvidenceLedger evidence_ledger_;
     std::uint64_t next_generation_{1};
     std::uint64_t config_revision_{0};

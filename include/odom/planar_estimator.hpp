@@ -68,6 +68,7 @@ public:
     explicit PlanarEstimator(std::unique_ptr<const IPlanarFilter>,PlanarOptions={},
         PlanarModelRegistry=default_planar_models(),std::unique_ptr<const IMotionModel> motion=nullptr);
     const char* filter_name() const noexcept {return filter_->name();}
+    FrameId local_reference_frame()const override{return options_.reference_frame;}
     bool supports(const SourceConfig&) const override;
     bool supports_adaptive_noise()const noexcept override{return true;}
     std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const override;

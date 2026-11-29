@@ -112,6 +112,7 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
     sources_.swap(candidate);next_generation_=generation;++config_revision_;
     cross_group_.reset();cross_closed_=cursor_;
     invalidate_history();
+    record_local_pose();
     return Status::ok;
 }
 Status Fusion::reset_source(const SourceId& id){
@@ -130,6 +131,7 @@ Status Fusion::reset_source(const SourceId& id){
     cross_group_.reset();cross_closed_=cursor_;
     ++config_revision_;
     invalidate_history();
+    record_local_pose();
     return Status::ok;
 }
 Status Fusion::reset_timeline(ResetMode mode){
@@ -148,7 +150,7 @@ Status Fusion::reset_timeline(ResetMode mode){
     if(s!=Status::ok)return s;
     attached_.clear();temporal_.reset_epoch();
     sources_.swap(candidate);next_generation_=generation;
-    cursor_.reset();cross_group_.reset();cross_closed_.reset();++timeline_epoch_;++config_revision_;
+    cursor_.reset();local_pose_history_.clear();cross_group_.reset();cross_closed_.reset();++timeline_epoch_;++config_revision_;
     invalidate_history();return Status::ok;
 }
 Status Fusion::attach_source(const SourceId& id,std::unique_ptr<IDataSource> data,
@@ -443,7 +445,9 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         if(before){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}
     }
     evidence_ledger_.commit(m);
-    ++e.diag.accepted;e.diag.last_status=Status::ok;accept_health(e,m.stamp,previous);return Status::ok;
+    ++e.diag.accepted;e.diag.last_status=Status::ok;accept_health(e,m.stamp,previous);
+    if(late)local_pose_history_.clear(); // historical snapshots superseded by successful replay
+    record_local_pose();return Status::ok;
 }
 Status Fusion::advance(Stamp stamp) {
     if(!temporal_.empty())return Status::pending_measurements;
@@ -456,6 +460,7 @@ Status Fusion::advance(Stamp stamp) {
     if(s==Status::ok){
         cursor_=stamp;
         if(before){history_.push_back({stamp,{},std::move(before)});trim_history();}
+        record_local_pose();
     }
     return s;
 }
@@ -619,6 +624,20 @@ PairConsistency Fusion::compare_sources(const SourceId& a,const SourceId& b,doub
     auto ad=backend_->descriptor(x->second.config),bd=backend_->descriptor(y->second.config);
     if(!ad||!bd){out.state=PairState::incompatible;return out;}
     return compare_pair(*x->second.latest_comparable,*ad,*y->second.latest_comparable,*bd,out.relation,threshold);
+}
+Status Fusion::configure_pose_history(PoseHistoryOptions o){
+    if(o.capacity&&backend_->local_reference_frame().empty())return Status::unsupported;
+    const auto s=local_pose_history_.configure(o);
+    if(s==Status::ok)record_local_pose();
+    return s;
+}
+void Fusion::record_local_pose(){
+    if(!local_pose_history_.enabled()||!cursor_)return;
+    auto e=backend_->snapshot();
+    if(e.stamp!=*cursor_){local_pose_history_.clear();return;}
+    LocalPoseSample s{e.stamp,timeline_epoch_,backend_->local_reference_frame(),base_,e.odom_from_base,
+        e.pose_covariance,e.local_valid,e.trajectory_gap,false};
+    if(local_pose_history_.append(std::move(s))!=Status::ok)local_pose_history_.clear();
 }
 Estimate Fusion::snapshot() const {auto e=backend_->snapshot();e.timeline_epoch=timeline_epoch_;return e;}
 EstimateQuery Fusion::predict_at(Stamp stamp)const{auto q=backend_->predict_at(stamp);if(q.estimate)q.estimate->timeline_epoch=timeline_epoch_;return q;}
