@@ -32,3 +32,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Independent build profiles and lightweight default: [e5be85b](https://github.com/ARDev1161/libodom/commit/e5be85bc29405ecb606b7e2a11cfc8450f58d28f), EKF default, UKF opt-in, compiler CI tests both and extra jobs test core-only, EKF-only and UKF-only. [CI](https://github.com/ARDev1161/libodom/actions/runs/46203726870) completed successfully (GCC/Clang and core-only, EKF-only, UKF-only profiles).
 
 - M0.03: [Architecture baseline audit](baseline_audit.md) reviewed current dev against goals and mapped concrete gaps to substeps; [Documentation site CI passed](https://github.com/ARDev1161/libodom/actions/runs/46204417442). M0 PASS.
+
+- M2.05: [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088) extracts the existing planar transition/Jacobian and process covariance into IMotionModel, with default constant-body-velocity implementation and optional constructor injection. Common EKF/UKF scenario checks custom motion injection; [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) in_progress. M2 remains IN PROGRESS.

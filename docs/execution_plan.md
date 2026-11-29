@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M2 — lightweight recursive estimator and composable model foundation**
-- Current substep: **M2.05 — TODO**
-- Next permitted action: extract the default planar motion transition and process noise behind IMotionModel.
+- Current substep: **M2.05 — WAIT CI**
+- Next permitted action: verify CI 46205179835 for e9f9c89; if green mark M2.05 PASS and set M2.06 next.
 - Last verified implementation: [e5be85b](https://github.com/ARDev1161/libodom/commit/e5be85bc29405ecb606b7e2a11cfc8450f58d28f); [CI 46203726870](https://github.com/ARDev1161/libodom/actions/runs/46203726870) success.
-- Pending CI for current step: none.
+- Pending CI for current step: [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) (in_progress).
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, M0.03 verified; M2.05 next.
+- Last update: 2026-11-29, M2.05 implemented; awaiting verification.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
 
 ## Execution protocol
@@ -48,7 +48,7 @@ Milestone acceptance: EKF/UKF from upstream, independent optional build targets,
 | M2.02 | PASS | Replace in-house EKF with pinned external mherb/kalman adapter | c11b1a3; CI 46201855582. |
 | M2.03 | PASS | Implement backend factory registry and upstream UKF adapter | 5d22ed4; CI 46203581420. |
 | M2.04 | PASS | Make EKF default, UKF opt-in; validate independent builds | e5be85b; CI 46203726870. |
-| M2.05 | TODO | Extract current constant-body-velocity transition and process noise behind IMotionModel; preserve numerical behavior | Inject existing model through constructor; same EKF/UKF scenario remains green. |
+| M2.05 | WAIT CI | Extract current constant-body-velocity transition and process noise behind IMotionModel; preserve numerical behavior | Default transition/Jacobian and process covariance extracted; optional constructor injection, custom model functional scenario on EKF/UKF. [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) in_progress. Motion registry remains M2.06. |
 | M2.06 | TODO | Introduce motion-model factory/metadata and state-layout compatibility | Custom compatible motion model can be selected; incompatible layout rejected; no fixed sensor requirement. |
 | M2.07 | TODO | Define measurement model descriptor with payload and residual/covariance dimensions, periodic rows, frames, temporal requirements and observed components | Built-in descriptors and custom registration; dimension/capability mismatch rejected before fusion. |
 | M2.08 | TODO | Separate pure observation prediction/residual/Jacobian contract and adapt existing models without regressions | EKF/UKF share same model; retain circular residual semantics; finite-difference check of representative nonlinear model. |
@@ -205,3 +205,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: M0.03 static audit against e5be85b completed; site CI required before marking PASS. No dev changes. Next implementation substep M2.05 after audit acceptance.
 
 - 2026-11-29: M0.03 PASS; documentation site CI 46204417442 green. M0 closed; M2.05 next.
+
+- 2026-11-29: M2.05 WAIT CI, [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088), [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) in_progress. No new motion algorithms; existing default math unchanged, custom injection tested by shared scenario. Next check this CI.

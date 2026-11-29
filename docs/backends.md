@@ -7,7 +7,7 @@ libodom is a library for building an application from independently selected mod
 - IEstimatorBackend: general estimator API. Recursive filters, graph smoothers, particle estimators and complete external fusion engines plug in here. History, posterior representation and state layout belong to the selected backend.
 - IPlanarFilter: current six-state Gaussian numerical strategy (state and covariance, one nonlinear transition, one observation callback). EKF/UKF and compatible variants reuse PlanarEstimator and the same measurement models. This interface is not a universal graph or particle abstraction.
 - BackendRegistry: application-owned explicit factory catalog. Only linked and explicitly registered implementations appear. Unknown IDs return null. No global registry, runtime dlopen ABI, or silent fallback. Current metadata describes family, state layout, core IMU requirement, delayed measurement support and multiple-hypothesis capability. Detailed model/axis/time requirements, observable subspace and runtime switching remain future work.
-- Motion and measurement models, source lifecycle, health/trust, correlation, transforms, time and diagnostics remain independent components. The current motion model is still embedded in PlanarEstimator. Extract a separate motion interface before claiming arbitrary model composition.
+- Motion and measurement models, source lifecycle, health/trust, correlation, transforms, time and diagnostics remain independent components. M2.05 extracts IMotionModel for six-state planar transition/Jacobian and process covariance, with a constructor-injected default model. Model factory metadata and compatibility enforcement remain M2.06; arbitrary cross-layout composition is not supported.
 
 ## Candidate module catalog
 
