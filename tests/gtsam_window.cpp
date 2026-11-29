@@ -10,7 +10,18 @@ void checked(bool b,int line){if(!b)throw std::runtime_error("GTSAM window line 
 void compare(const State& a,const State& b){
     check(a.stamp==b.stamp&&(a.x-b.x).norm()<1e-9&&(a.p-b.p).norm()<1e-8);
 }
+void jacobians(){
+    PlanarState a,b;a<<.2,-.3,3.13,.4,.1,.8;b<<.7,.3,3.18,.5,.2,.9;
+    const auto o=relative_prediction(a,b);
+    constexpr double step=1e-6;
+    for(int i=0;i<6;++i){
+        auto ap=a,am=a,bp=b,bm=b;ap(i)+=step;am(i)-=step;bp(i)+=step;bm(i)-=step;
+        check(((relative_prediction(ap,b).value-relative_prediction(am,b).value)/(2.*step)-o.first.col(i)).norm()<1e-8);
+        check(((relative_prediction(a,bp).value-relative_prediction(a,bm).value)/(2.*step)-o.second.col(i)).norm()<1e-8);
+    }
+}
 int main(){
+    jacobians();
     GtsamWindowOptions o;o.lag_ns=200000000;o.max_nodes=16;o.max_factor_slots=64;
     std::shared_ptr<const IMotionModel> motion=make_omnidirectional_model();
     Window window(o,motion);

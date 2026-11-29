@@ -488,8 +488,8 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
     }
     evidence_ledger_.commit(m);
     ++e.diag.accepted;e.diag.last_status=Status::ok;if(!late||!fixed_lag_enabled())accept_health(e,m.stamp,previous);
-    if(late){
-        local_pose_history_.clear(); // historical snapshots superseded by successful replay
+    if(late||(backend_->temporal_capabilities().fixed_lag&&m.start_stamp)){
+        local_pose_history_.clear(); // historical published samples superseded by native interval/late update or replay
         if(global_alignment_)global_alignment_->reset(*cursor_,timeline_epoch_,true);
     }
     record_local_pose();return Status::ok;

@@ -14,6 +14,6 @@ struct GtsamWindowOptions {
 };
 // Explicit incremental graph backend: instantaneous metric twist/gyro/flow,
 // local absolute position/heading and native updates at retained exact stamps.
-// Joint interval factors follow separately.
+// Joint relative SE(2) factors use exact retained start/end keys.
 Status register_gtsam_fixed_lag(BackendRegistry&,GtsamWindowOptions={},PlanarOptions={});
 }

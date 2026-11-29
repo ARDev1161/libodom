@@ -3,6 +3,7 @@
 #include <gtsam/nonlinear/NoiseModelFactorN.h>
 #include <gtsam/slam/PriorFactor.h>
 #include <Eigen/Cholesky>
+#include <Eigen/Geometry>
 #include <cmath>
 #include <limits>
 #include <map>
@@ -49,7 +50,37 @@ private:
     double dt_;
 };
 }
+RelativePrediction relative_prediction(const PlanarState& a,const PlanarState& b){
+    RelativePrediction out;
+    const Eigen::Matrix2d R=Eigen::Rotation2Dd(-a(2)).toRotationMatrix();
+    const Eigen::Vector2d delta=R*(b.head<2>()-a.head<2>());
+    out.value<<delta,b(2)-a(2);
+    out.first.setZero();out.second.setZero();
+    out.first.block<2,2>(0,0)=-R;out.second.block<2,2>(0,0)=R;
+    out.first(0,2)=delta.y();out.first(1,2)=-delta.x();
+    out.first(2,2)=-1.;out.second(2,2)=1.;
+    return out;
+}
 namespace {
+class RelativeFactor final:public gtsam::NoiseModelFactorN<gtsam::Vector6,gtsam::Vector6>{
+    using Base=gtsam::NoiseModelFactorN<gtsam::Vector6,gtsam::Vector6>;
+public:
+    RelativeFactor(gtsam::Key a,gtsam::Key b,const Eigen::Vector3d& z,const Eigen::Matrix3d& r):
+        Base(gtsam::noiseModel::Gaussian::Covariance(r),a,b),z_(z){}
+    gtsam::Vector evaluateError(const gtsam::Vector6& a,const gtsam::Vector6& b,
+        gtsam::OptionalMatrixType H1=nullptr,gtsam::OptionalMatrixType H2=nullptr)const override{
+        if(!valid_x(a)||!valid_x(b))throw std::domain_error("invalid relative state");
+        const auto p=relative_prediction(a,b);
+        Eigen::Vector3d error=p.value-z_;
+        error(2)=std::remainder(error(2),2.*pi);
+        if(!error.allFinite()||std::abs(error(2))>=pi-1e-6)
+            throw std::domain_error("ambiguous relative angular residual");
+        if(H1)*H1=p.first;if(H2)*H2=p.second;
+        return error;
+    }
+    gtsam::NonlinearFactor::shared_ptr clone()const override{return std::make_shared<RelativeFactor>(*this);}
+private:Eigen::Vector3d z_;
+};
 class ObservationFactor final:public gtsam::NoiseModelFactorN<gtsam::Vector6>{
     using Base=gtsam::NoiseModelFactorN<gtsam::Vector6>;
 public:
@@ -187,6 +218,36 @@ Status Window::observe(Stamp stamp,ObservationFunction fn,const Eigen::MatrixXd&
     }catch(const std::exception& e){
 #ifdef LIBODOM_GRAPH_TEST_DIAGNOSTICS
         std::cerr<<"GTSAM transaction exception: "<<e.what()<<'\n';
+#endif
+        return Status::numerical_failure;
+    }
+}
+Status Window::observe_relative(const RelativeBasePose& z){
+    if(!data_)return Status::uninitialized;
+    if(z.start>=z.end)return Status::invalid_measurement;
+    if(!data_->keys.count(z.start)||!data_->keys.count(z.end))return Status::history_unavailable;
+    const auto& t=z.start_base_from_end_base;
+    const double theta=std::atan2(2.*t.rotation_xyzw[3]*t.rotation_xyzw[2],1.-2.*t.rotation_xyzw[2]*t.rotation_xyzw[2]);
+    const Eigen::Vector3d value(t.translation[0],t.translation[1],theta);
+    const Eigen::Matrix3d r=Eigen::Map<const Eigen::Matrix<double,3,3,Eigen::RowMajor>>(z.covariance.data());
+    if(!value.allFinite()||!r.allFinite()||!r.isApprox(r.transpose(),1e-10)||
+       Eigen::LLT<Eigen::Matrix3d>(r).info()!=Eigen::Success)return Status::invalid_measurement;
+    try{
+        auto a=at(z.start),b=at(z.end);
+        if(a.status!=Status::ok||!a.state)return a.status;
+        if(b.status!=Status::ok||!b.state)return b.status;
+        auto pred=relative_prediction(a.state->x,b.state->x);
+        if(!pred.value.allFinite()||std::abs(std::remainder(pred.value(2)-theta,2.*pi))>=pi-1e-6)
+            return Status::invalid_measurement;
+        auto next=std::make_shared<Data>(*data_);
+        gtsam::NonlinearFactorGraph factors;
+        factors.emplace_shared<RelativeFactor>(next->keys.at(z.start),next->keys.at(z.end),value,r);
+        next->smoother.update(factors);
+        auto status=next->refresh(data_->latest.stamp,options_);if(status!=Status::ok)return status;
+        data_=std::move(next);return Status::ok;
+    }catch(const std::exception& ex){
+#ifdef LIBODOM_GRAPH_TEST_DIAGNOSTICS
+        std::cerr<<"GTSAM relative transaction exception: "<<ex.what()<<'\n';
 #endif
         return Status::numerical_failure;
     }

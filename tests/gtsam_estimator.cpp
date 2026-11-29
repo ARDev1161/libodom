@@ -1,4 +1,5 @@
 #include "odom/backends/gtsam.hpp"
+#include "odom/metric_motion.hpp"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -44,8 +45,48 @@ void delayed(){
     check(position(live.stamp+500000000,3,.2)==Status::history_unavailable);
     check(f.reset_timeline(ResetMode::reset_local_origin)==Status::ok);
 }
+void relative(){
+    BackendRegistry registry;GtsamWindowOptions w;w.lag_ns=200000000;
+    PlanarOptions p;p.coast_timeout=.3;p.initial_pose_variance=.001;
+    check(register_gtsam_fixed_lag(registry,w,p)==Status::ok);
+    BackendRequirements req;req.temporal=TemporalPolicy::fixed_lag;req.joint_intervals=true;req.measurement_models={relative_pose_model};
+    auto b=registry.create("gtsam.fixed_lag",req);check(bool(b));
+    Fusion f("base",std::move(b),std::make_shared<TF>());
+    SourceConfig rel{"r",relative_pose_model,"flow","odom"};rel.report_uncertainty=true;rel.noise_scale=2.;
+    check(f.configure_sources({rel})==Status::ok&&f.configure_temporal({TemporalPolicy::fixed_lag,64,0,200000000})==Status::ok);
+    // Only interval observations, no compulsory wheel or IMU. Sensor mount
+    // (0.2,-0.1) rotates about the base: use actual sensor displacement.
+    const double a=.04,dx=.06,dy=.002;
+    const double sx=dx+.2*(std::cos(a)-1.)+.1*std::sin(a);
+    const double sy=dy+.2*std::sin(a)-.1*(std::cos(a)-1.);
+    auto delta=[&](Stamp start,Stamp end,unsigned seq){
+        return f.submit({*f.source("r"),end,start,seq,{sx,sy,a},{.00001,0.,0.,0.,.00001,0.,0.,0.,.00001}});
+    };
+    check(delta(0,100000000,0)==Status::ok);
+    auto first=f.snapshot();
+    check(first.stamp==100000000&&first.pose_covariance&&!first.local_valid);
+    check(std::hypot(first.odom_from_base.translation[0]-dx,first.odom_from_base.translation[1]-dy)<.004);
+    check(std::abs(2.*std::atan2(first.odom_from_base.rotation_xyzw[2],first.odom_from_base.rotation_xyzw[3])-a)<.004);
+    check(first.planar_observability&&first.planar_observability->physical_rank==0);
+    check(f.advance(150000000)==Status::ok);
+    auto live=f.snapshot();
+    // Missing endpoint is not an interpolated state or independent prior.
+    check(delta(10000000,100000000,1)==Status::history_unavailable);
+    check(f.snapshot().odom_from_base.translation==live.odom_from_base.translation);
+    check(delta(50000000,100000000,1)==Status::ok);
+    check(f.snapshot().stamp==150000000);
+    check(delta(50000000,100000000,1)==Status::duplicate);
+    check(f.advance(250000000)==Status::ok);
+    check(delta(0,100000000,2)==Status::history_unavailable);
+    check(f.advance(600000000)==Status::ok&&f.snapshot().trajectory_gap);
+    check(delta(250000000,600000000,2)==Status::time_gap);
+    check(delta(550000000,600000000,2)==Status::history_unavailable);
+    check(f.reset_timeline(ResetMode::reset_local_origin)==Status::ok);
+    check(delta(0,100000000,0)==Status::ok);
+    std::cout<<"GTSAM_RELATIVE joint endpoint, offset, delayed, expiry and relative-only passed\n";
+}
 int main(){
-    delayed();
+    delayed();relative();
     Fusion f("base",create(),std::make_shared<TF>());
     SourceConfig w{"w","wheel_twist","base","odom"},g{"g","gyro_z","base","odom"},fl{"f","flow_xy","flow","odom"};
     fl.noise_scale=2.;fl.report_uncertainty=true;

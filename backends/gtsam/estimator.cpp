@@ -58,8 +58,11 @@ public:
     }
     FrameId local_reference_frame()const override{return options_.reference_frame;}
     bool supports_adaptive_noise()const noexcept override{return true;}
-    TemporalCapabilities temporal_capabilities()const noexcept override{return {false,true,false};}
+    TemporalCapabilities temporal_capabilities()const noexcept override{return {false,true,true};}
     bool supports(const SourceConfig& c)const override{
+        if(c.model==relative_pose_model)return c.target==Target::local&&c.reference_frame==options_.reference_frame&&
+            !c.fixed_anchor&&!c.report_innovation&&!c.innovation_gate_nis&&valid_adaptive_noise(c)&&
+            (!c.adaptive_noise||!c.adaptive_noise->baseline_nis);
         const auto it=models_.find(c.model);
         return c.target==Target::local&&c.reference_frame==options_.reference_frame&&it!=models_.end()&&
             valid_planar_model(it->second)&&c.rigid_mount!=it->second.descriptor.requires_mount_twist&&
@@ -67,21 +70,24 @@ public:
             (!c.adaptive_noise||!c.adaptive_noise->baseline_nis);
     }
     std::optional<MeasurementDescriptor> descriptor(const SourceConfig& c)const override{
-        if(!supports(c))return {};return models_.at(c.model).descriptor;
+        if(!supports(c))return {};if(c.model==relative_pose_model)return relative_pose_descriptor();return models_.at(c.model).descriptor;
     }
     std::optional<BackendCapabilities> capabilities()const override{
         BackendCapabilities c;c.state_layout=planar_state_layout;c.adaptive_noise=true;c.temporal=temporal_capabilities();
         c.outputs={BackendOutput::local_pose,BackendOutput::body_twist,BackendOutput::pose_covariance,
             BackendOutput::twist_covariance,BackendOutput::planar_observability};
         for(const auto& item:models_)c.measurement_models.push_back(item.first);
-        // Exact retained-key native historical updates, no rewind or interval support yet.
+        c.measurement_models.push_back(relative_pose_model);
+        // Exact retained-key native historical and joint endpoint updates, no rewind.
         return c;
     }
     Status update(const ResolvedMeasurement& m)override{return update_report(m).status;}
     UpdateReport update_report(const ResolvedMeasurement& m)override{return apply(m,false);}
     UpdateReport update_late_report(const ResolvedMeasurement& m)override{return apply(m,true);}
     UpdateReport apply(const ResolvedMeasurement& m,bool late){
-        if(!supports(m.config)||m.measurement.start_stamp)return {Status::unsupported,{}};
+        if(!supports(m.config))return {Status::unsupported,{}};
+        if(m.config.model==relative_pose_model)return relative(m,late);
+        if(m.measurement.start_stamp)return {Status::unsupported,{}};
         if(late&&(!data_.stamp||m.measurement.stamp>=*data_.stamp||data_.held||
                   !data_.window.node_count()))return {Status::history_unavailable,{}};
         const auto& model=models_.at(m.config.model);
@@ -195,6 +201,66 @@ public:
         auto i=data_.recent.find(h.id);if(i!=data_.recent.end()&&i->second.generation==h.generation)data_.recent.erase(i);
     }
 private:
+    UpdateReport relative(const ResolvedMeasurement& m,bool late){
+        const auto& z=m.measurement;
+        if(!matches_descriptor(z,relative_pose_descriptor()))return {Status::invalid_measurement,{}};
+        // Both native and context covariance are in producer start-sensor
+        // additive coordinates. Scale there, then transform exactly once.
+        const auto native=normalize_relative_pose(m);
+        if(native.status!=Status::ok)return {native.status,{}};
+        const double scale=std::max(m.config.adaptive_noise?m.config.adaptive_noise->max_scale:1.,
+            m.config.cross_validation?1./m.config.cross_validation->minimum_trust:1.);
+        if(!positive(m.config.noise_scale)||!std::isfinite(m.adaptive_noise_scale)||
+           m.adaptive_noise_scale<1.||!std::isfinite(scale)||m.adaptive_noise_scale>scale)return {Status::invalid_measurement,{}};
+        auto effective=m;
+        std::optional<std::vector<double>> context;
+        if(m.config.uncertainty){
+            context=m.config.uncertainty->observation_covariance(m);
+            if(!context||context->size()!=9)return {Status::invalid_measurement,{}};
+            effective.measurement.covariance=*context;
+        }
+        for(auto& v:effective.measurement.covariance)v*=m.config.noise_scale*m.adaptive_noise_scale;
+        auto normalized=normalize_relative_pose(effective);
+        if(normalized.status!=Status::ok||!normalized.pose)return {normalized.status,{}};
+        std::optional<ObservationNoise> report;
+        if(m.config.report_uncertainty)report=ObservationNoise{3,z.covariance,context?*context:z.covariance,effective.measurement.covariance};
+        auto result=[&](Status s){return UpdateReport{s,{},{},report};};
+        const Stamp start=*z.start_stamp,end=z.stamp;
+        const double interval=seconds(end,start);
+        if(interval>double(window_options_.lag_ns)*1e-9||
+           interval>std::min(options_.max_time_gap,options_.coast_timeout)||
+           (m.config.max_interval_ns&&static_cast<long double>(end)-start>*m.config.max_interval_ns))
+            return result(Status::time_gap);
+        auto next=data_;
+        if(next.gap)return result(Status::history_unavailable);
+        if(late&&(!next.stamp||end>=*next.stamp||next.held))return result(Status::history_unavailable);
+        if(!late&&next.stamp&&end<*next.stamp)return result(Status::out_of_order);
+        if(!next.window.node_count()){
+            // First relative observation may establish a start key, never an
+            // arbitrary historical key after the timeline has advanced.
+            if(late||(next.stamp&&*next.stamp!=start))return result(Status::history_unavailable);
+            auto s=next.window.initialize(start,next.x,next.p);if(s!=Status::ok)return result(s);
+            next.stamp=start;next.held=false;
+        }
+        if(next.window.at(start).status!=Status::ok)return result(Status::history_unavailable);
+        const Stamp live=late?*next.stamp:end;
+        if(!late&&end>*next.stamp){
+            if(seconds(end,*next.stamp)>std::min(options_.max_time_gap,options_.coast_timeout)||
+               (next.last_update&&seconds(end,*next.last_update)>std::min(options_.max_time_gap,options_.coast_timeout)))
+                return result(Status::time_gap);
+            auto s=next.window.append(end);if(s!=Status::ok)return result(s);
+        }
+        auto s=next.window.observe_relative(*normalized.pose);if(s!=Status::ok)return result(s);
+        auto q=next.window.latest();if(q.status!=Status::ok||!q.state)return result(Status::numerical_failure);
+        next.x=q.state->x;next.p=q.state->p;next.stamp=live;
+        // An interval displacement constrains a joint trajectory; it is not an
+        // independent instantaneous velocity sample. No rank contribution.
+        if(!next.last_update||end>*next.last_update)next.last_update=end;
+        if(!late)next.held=false;
+        for(auto it=next.recent.begin();it!=next.recent.end();)
+            if(seconds(live,it->second.stamp)>it->second.timeout)it=next.recent.erase(it);else ++it;
+        data_=std::move(next);return result(Status::ok);
+    }
     Status propagate(Data& d,Stamp t)const{
         if(!d.stamp)return Status::ok;
         if(t<*d.stamp)return Status::out_of_order;
