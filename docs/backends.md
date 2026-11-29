@@ -23,7 +23,7 @@ libodom is a library for building an application from independently selected mod
 | linear.kf | Linear KF | joslo2345/kalman-cpp | Strict affine reference-frame profile | Implemented; CI passed |
 | cubature.ckf | Cubature KF | mherb/kalman | Spherical-radial cubature weights | Implemented; CI passed |
 | error_state.ekf | Error-state KF | External library TBD | SE(3), manifold and bias estimation | Candidate |
-| imm.boxplus | Interacting multiple model | Boxplus-IMM | Mode changes with separate motion hypotheses | Adapter implemented; WAIT CI |
+| imm.boxplus | Interacting multiple model | Boxplus-IMM | Mode changes with separate motion hypotheses | Implemented; smoke CI passed, extended replay pending |
 | gtsam.fixed_lag | Incremental fixed-lag smoother / iSAM2 | GTSAM | Sensor-agnostic temporal factors, delayed data | Planned |
 | gtsam.batch | Batch factor graph | GTSAM | Offline reference | Candidate |
 | gaussian_sum | Gaussian Sum Filter | External implementation TBD | Optional bounded mixture, competing fault/pose hypotheses | Planned evaluation/integration in M8 |
@@ -83,3 +83,5 @@ M7.09 accepted [CI 46273171951](https://github.com/ARDev1161/libodom/actions/run
 M7.10 audit [site CI 46273579893](https://github.com/ARDev1161/libodom/actions/runs/46273579893) green. M7.11a [CI 46273826928](https://github.com/ARDev1161/libodom/actions/runs/46273826928) 15/15 green: immutable optional numerical bank carried by all state transactions/checkpoints/forecasts, clear on gap/reset; separate motion_modes output (not multiple location hypotheses). M7.11b pending: optional `odom::imm` with pinned Boxplus-IMM/ADEKF headers and existing mherb EKF strategy, two explicitly configured stock motion modes and continuous-time transition rates, local unwrapped angular chart and mode-specific likelihoods, upstream mixture covariance, same-stamp correction without transition. No single-Gaussian NIS gate; mode probabilities in Estimate::motion_modes. Defaults not calibrated. [4d9f2c4](https://github.com/ARDev1161/libodom/commit/4d9f2c447701090865ffb1ba819b2b3b70c0856c); [CI 46274213409](https://github.com/ARDev1161/libodom/actions/runs/46274213409) pending.
 
 IMM smoke standalone green after C++ template-shadow fix [01f110b](https://github.com/ARDev1161/libodom/commit/01f110b30ad56a1b42e068dd73e0769e4abb4ef7); full [CI 46274444343](https://github.com/ARDev1161/libodom/actions/runs/46274444343) pending (15/16 green). M7.11c extended functional replay not yet accepted.
+
+M7.11b [CI 46274444343](https://github.com/ARDev1161/libodom/actions/runs/46274444343) all sixteen jobs green. M7.11c extended replay [7dddbcd](https://github.com/ARDev1161/libodom/commit/7dddbcdb52875ce4980d6950db1c9ecf7eead2a7); [CI 46274749984](https://github.com/ARDev1161/libodom/actions/runs/46274749984) pending. No target hardware claims.
