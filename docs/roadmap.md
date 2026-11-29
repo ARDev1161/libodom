@@ -68,3 +68,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M3.02a/b/c verified CI 46212048212 all five jobs. M3.03/04/05/05a reorder coordinator, timestamp diagnostics and policy selection awaiting CI. [28421a2](https://github.com/ARDev1161/libodom/commit/28421a2f27a07832a326459291a220e8ea56fcd3); [CI 46212312930](https://github.com/ARDev1161/libodom/actions/runs/46212312930) success (all five jobs).
 
 - M3.03/04/05/05a verified all five CI jobs (46212312930); next M3.06. Replay and fixed lag not implemented yet. M3 remains in progress.
+
+- M3.06/07/07a/07b checkpoint, bounded rewind and read-only forecast batch awaiting CI. [77415b2](https://github.com/ARDev1161/libodom/commit/77415b2582f8e7c74a4cf6236174aac55b225252); [CI 46216652909](https://github.com/ARDev1161/libodom/actions/runs/46216652909) in progress.
