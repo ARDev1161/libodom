@@ -46,6 +46,11 @@ using MotionFunction=std::function<MotionPrediction(const PlanarState&)>;
 using ObservationFunction=std::function<std::optional<LinearizedObservation>(const PlanarState&)>;
 // Uses a positive-definite solve, not an explicit inverse.
 InnovationQuery make_innovation_statistics(const Eigen::VectorXd&,const Eigen::MatrixXd&,InnovationKind);
+// Numerical state is immutable after publication. Implementations may copy
+// the snapshot into a new bank but must never mutate through a const pointer.
+// Null means no initialized bank (initialization/reset/gap).
+class IPlanarFilterState {public: virtual ~IPlanarFilterState()=default;};
+using PlanarFilterState=std::shared_ptr<const IPlanarFilterState>;
 class IPlanarFilter {
 public:
     virtual ~IPlanarFilter()=default;
@@ -60,6 +65,25 @@ public:
         const MotionFunction&,const PlanarCovariance& process_noise) const=0;
     virtual Status correct(PlanarState& x,PlanarCovariance& p,
         const ObservationFunction&,const Eigen::MatrixXd& noise) const=0;
+    // Optional stateful mode bank. The estimator owns all published snapshots.
+    // Stateful strategies own their motion hypotheses; injected motion is
+    // disallowed, dt is elapsed seconds, common fn/Q are available as context.
+    // On failure leave x, p and bank unchanged. Existing stateless methods
+    // remain the default and need no extra storage/allocation.
+    virtual bool supports_mode_bank()const noexcept{return false;}
+    virtual Status predict_with_state(PlanarState& x,PlanarCovariance& p,const MotionFunction& fn,
+        const PlanarCovariance& q,double,PlanarFilterState& bank)const{
+        return bank?Status::invalid_configuration:predict(x,p,fn,q);
+    }
+    virtual InnovationQuery innovation_with_state(const PlanarState& x,const PlanarCovariance& p,
+        const ObservationFunction& fn,const Eigen::MatrixXd& r,const PlanarFilterState& bank)const{
+        return bank?InnovationQuery{Status::invalid_configuration,{}}:innovation(x,p,fn,r);
+    }
+    virtual Status correct_with_state(PlanarState& x,PlanarCovariance& p,const ObservationFunction& fn,
+        const Eigen::MatrixXd& r,PlanarFilterState& bank)const{
+        return bank?Status::invalid_configuration:correct(x,p,fn,r);
+    }
+    virtual std::optional<MotionModeDistribution> motion_modes(const PlanarFilterState&)const{return {};}
 };
 // Provided by the optional mherb EKF backend target.
 std::unique_ptr<const IPlanarFilter> make_mherb_ekf();
@@ -94,10 +118,11 @@ private:
     using RecentMap=std::map<SourceId,RecentInformation>;
     RecentMap recent_;
     bool held_{false},gap_{false};
-    Status propagate(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&,bool&,bool&)const;
+    Status propagate(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&,PlanarFilterState&,bool&,bool&)const;
     PlanarObservability observability(const PlanarState&,const PlanarCovariance&,std::optional<Stamp>,bool,bool)const;
-    Status predict_between(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&)const;
-    Estimate make_estimate(const PlanarState&,const PlanarCovariance&,std::optional<Stamp>,bool held,bool gap)const;
+    Status predict_between(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&,PlanarFilterState&)const;
+    Estimate make_estimate(const PlanarState&,const PlanarCovariance&,std::optional<Stamp>,const PlanarFilterState&,bool held,bool gap)const;
+    bool valid_bank(const PlanarFilterState&,const PlanarFilterState&,bool measurement_updated)const;
     std::unique_ptr<const IPlanarFilter> filter_;
     PlanarOptions options_;
     std::unique_ptr<const IMotionModel> motion_;
@@ -106,6 +131,7 @@ private:
     std::string layout_;
     PlanarState x_{PlanarState::Zero()};
     PlanarCovariance p_{PlanarCovariance::Zero()};
+    PlanarFilterState bank_;
     std::optional<Stamp> stamp_,last_update_;
     std::uint64_t epoch_{};
 };

@@ -123,6 +123,15 @@ struct PlanarObservability {
     unsigned physical_rank{},supported_rank{};
     bool motion_valid{false}; // all planar twist axes with physical evidence or explicit constraints
 };
+// Conditional probabilities of mutually exclusive motion models, not separate
+// position hypotheses or independent sensor votes. Estimate::stamp is the
+// acquisition/prediction time. measurement_updated distinguishes correction
+// at that time from prediction-only propagation.
+struct MotionModeProbability { std::string id; double probability{}; };
+struct MotionModeDistribution {
+    std::vector<MotionModeProbability> modes;
+    bool measurement_updated{false};
+};
 struct Estimate {
     Stamp stamp{};
     Transform odom_from_base;
@@ -136,6 +145,7 @@ struct Estimate {
     bool prediction_held{false}; // no continued extrapolation beyond bounded coast
     bool trajectory_gap{false}; // unresolved missing interval; full pose covariance unavailable
     std::uint64_t timeline_epoch{}; // changes on explicit clock/odometry reset
+    std::optional<MotionModeDistribution> motion_modes; // absent before initialization or during held prediction
 };
 struct EstimateQuery {
     Status status{Status::unsupported};

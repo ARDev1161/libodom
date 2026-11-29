@@ -68,6 +68,8 @@ PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,Pla
         throw std::invalid_argument("invalid planar options");
     if(!filter_->state_layout())throw std::invalid_argument("missing filter layout");
     layout_=filter_->state_layout();
+    if(filter_->supports_mode_bank()&&(motion_||reference_linear_base_||layout_!=planar_state_layout))
+        throw std::invalid_argument("mode bank requires body layout and owns motion models");
     if(reference_linear_base_){
         if(reference_linear_base_->empty()||layout_!=reference_linear_state_layout||motion_||!models_.empty())
             throw std::invalid_argument("reference linear profile requires fixed stock motion and observations");
@@ -87,6 +89,7 @@ std::optional<BackendCapabilities> PlanarEstimator::capabilities()const{
     c.adaptive_noise=supports_adaptive_noise();c.innovation_statistics=filter_->supports_innovation();
     c.outputs={BackendOutput::local_pose,BackendOutput::body_twist,BackendOutput::pose_covariance,
         BackendOutput::twist_covariance,BackendOutput::planar_observability,BackendOutput::forecast};
+    if(filter_->supports_mode_bank())c.outputs.push_back(BackendOutput::motion_modes);
     for(const auto& item:models_)if(valid_planar_model(item.second,layout_)&&item.second.descriptor.time==ObservationTime::instantaneous&&
         filter_->supports_dimension(item.second.descriptor.residual_dimension))c.measurement_models.push_back(item.first);
     return c;
@@ -107,7 +110,27 @@ std::optional<MeasurementDescriptor> PlanarEstimator::descriptor(const SourceCon
     if(!supports(c))return std::nullopt;
     return models_.at(c.model).descriptor;
 }
-Status PlanarEstimator::propagate(std::optional<Stamp> from,Stamp target,PlanarState& x,PlanarCovariance& p,bool& held,bool& gap)const{
+bool PlanarEstimator::valid_bank(const PlanarFilterState& previous,const PlanarFilterState& next,bool measurement_updated)const{
+    if(!filter_->supports_mode_bank())return !next;
+    if(!next)return false;
+    auto distribution=filter_->motion_modes(next);
+    if(!distribution||distribution->measurement_updated!=measurement_updated||distribution->modes.size()<2||distribution->modes.size()>8)return false;
+    double sum=0.;
+    for(std::size_t i=0;i<distribution->modes.size();++i){
+        const auto& m=distribution->modes[i];
+        if(m.id.empty()||m.id.size()>128||!std::isfinite(m.probability)||m.probability<0.||m.probability>1.)return false;
+        for(std::size_t j=0;j<i;++j)if(distribution->modes[j].id==m.id)return false;
+        sum+=m.probability;
+    }
+    if(std::abs(sum-1.)>1e-9)return false;
+    if(previous){
+        auto old=filter_->motion_modes(previous);
+        if(!old||old->modes.size()!=distribution->modes.size())return false;
+        for(std::size_t i=0;i<old->modes.size();++i)if(old->modes[i].id!=distribution->modes[i].id)return false;
+    }
+    return true;
+}
+Status PlanarEstimator::propagate(std::optional<Stamp> from,Stamp target,PlanarState& x,PlanarCovariance& p,PlanarFilterState& bank,bool& held,bool& gap)const{
     if(!from)return Status::ok;
     if(target<*from)return Status::out_of_order;
     if(target==*from)return Status::ok;
@@ -123,11 +146,11 @@ Status PlanarEstimator::propagate(std::optional<Stamp> from,Stamp target,PlanarS
             p.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
             x.tail<3>().setZero();
         }
-        held=true;return Status::ok;
+        bank.reset();held=true;return Status::ok;
     }
-    return predict_between(from,target,x,p);
+    return predict_between(from,target,x,p,bank);
 }
-Status PlanarEstimator::predict_between(std::optional<Stamp> from,Stamp target,PlanarState& x,PlanarCovariance& p)const{
+Status PlanarEstimator::predict_between(std::optional<Stamp> from,Stamp target,PlanarState& x,PlanarCovariance& p,PlanarFilterState& bank)const{
     if(!from)return Status::ok;
     if(target<*from)return Status::out_of_order;
     double elapsed=seconds(target,*from);
@@ -143,9 +166,11 @@ Status PlanarEstimator::predict_between(std::optional<Stamp> from,Stamp target,P
         if(!q.allFinite()||!q.isApprox(q.transpose(),1e-10))return Status::numerical_failure;
         Eigen::LDLT<PlanarCovariance> decomposition(q);
         if(decomposition.info()!=Eigen::Success||!decomposition.isPositive())return Status::numerical_failure;
-        auto result=filter_->predict(x,p,motion,q);
+        auto previous=bank;
+        auto result=filter_->predict_with_state(x,p,motion,q,dt,bank);
         if(result!=Status::ok)return result;
-        if(!reference_linear_base_)x(2)=std::remainder(x(2),2.*std::acos(-1.));
+        if(!valid_bank(previous,bank,false))return Status::numerical_failure;
+        if(!reference_linear_base_&&!filter_->supports_mode_bank())x(2)=std::remainder(x(2),2.*std::acos(-1.));
         if(!finite(x,p))return Status::numerical_failure;
     }
     return Status::ok;
@@ -169,9 +194,9 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     const double max_scale=std::max(m.config.adaptive_noise?m.config.adaptive_noise->max_scale:1.,m.config.cross_validation?1./m.config.cross_validation->minimum_trust:1.);
     if(!matches_descriptor(m.measurement,model.descriptor)||!positive(m.config.noise_scale)||!std::isfinite(m.adaptive_noise_scale)||m.adaptive_noise_scale<1.||!std::isfinite(max_scale)||m.adaptive_noise_scale>max_scale)return {Status::invalid_measurement,{}};
     if(!filter_->supports_dimension(n))return {Status::unsupported,{}};
-    PlanarState x=x_;PlanarCovariance p=p_;
+    PlanarState x=x_;PlanarCovariance p=p_;auto bank=bank_;
     bool held=held_,gap=gap_;
-    auto status=propagate(stamp_,m.measurement.stamp,x,p,held,gap);if(status!=Status::ok)return {status,{}};
+    auto status=propagate(stamp_,m.measurement.stamp,x,p,bank,held,gap);if(status!=Status::ok)return {status,{}};
     auto o=linearize_observation(model,m,x,layout_);
     if(!o||o->residual.size()!=Eigen::Index(n)||o->jacobian.rows()!=Eigen::Index(n)||o->jacobian.cols()!=6)return {Status::unsupported,{}};
     // A local conditional chart after an unresolved gap cannot assimilate an
@@ -195,7 +220,7 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     InnovationQuery stats,baseline;
     const bool needs_baseline=m.config.adaptive_noise&&m.config.adaptive_noise->baseline_nis;
     if(needs_baseline){
-        baseline=filter_->innovation(x,p,observe,r);
+        baseline=filter_->innovation_with_state(x,p,observe,r,bank);
         if(baseline.status!=Status::ok)return {baseline.status,{},std::move(baseline)};
     }
     r*=m.adaptive_noise_scale;
@@ -205,7 +230,7 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
         for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)observation_noise->effective_covariance[i*n+j]=r(i,j);
     }
     if(m.config.report_innovation||m.config.innovation_gate_nis||needs_baseline){
-        stats=needs_baseline&&m.adaptive_noise_scale==1.?baseline:filter_->innovation(x,p,observe,r);
+        stats=needs_baseline&&m.adaptive_noise_scale==1.?baseline:filter_->innovation_with_state(x,p,observe,r,bank);
         if(stats.status!=Status::ok&&stats.status!=Status::unsupported)return {stats.status,std::move(stats),std::move(baseline),std::move(observation_noise)};
         if(m.config.innovation_gate_nis){
             if(!stats.statistics)return {Status::unsupported,std::move(stats),std::move(baseline),std::move(observation_noise)};
@@ -223,8 +248,10 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
         for(const auto& item:recent_)if(seconds(m.measurement.stamp,item.second.stamp)>item.second.timeout){expired=true;break;}
         if(!expired)return {Status::queue_overflow,std::move(stats),std::move(baseline),std::move(observation_noise)};
     }
-    status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return {status,std::move(stats),std::move(baseline),std::move(observation_noise)};
-    if(!reference_linear_base_)x(2)=std::remainder(x(2),2.*std::acos(-1.));
+    auto previous_bank=bank;
+    status=filter_->correct_with_state(x,p,observe,r,bank);if(status!=Status::ok)return {status,std::move(stats),std::move(baseline),std::move(observation_noise)};
+    if(!valid_bank(previous_bank,bank,true))return {Status::numerical_failure,std::move(stats),std::move(baseline),std::move(observation_noise)};
+    if(!reference_linear_base_&&!filter_->supports_mode_bank())x(2)=std::remainder(x(2),2.*std::acos(-1.));
     if(!finite(x,p))return {Status::numerical_failure,std::move(stats),std::move(baseline),std::move(observation_noise)};
     if(held)recent_.clear();
     for(auto it=recent_.begin();it!=recent_.end();){
@@ -232,31 +259,31 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     }
     const double timeout=m.config.freshness_timeout_ns?std::min(options_.validity_timeout,static_cast<double>(*m.config.freshness_timeout_ns)*1e-9):options_.validity_timeout;
     recent_[m.config.id]={m.measurement.source.generation,m.measurement.stamp,info,model.descriptor.pseudo_observation,timeout};
-    x_=x;p_=p;stamp_=m.measurement.stamp;gap_=gap;held_=held;
+    x_=x;p_=p;bank_=std::move(bank);stamp_=m.measurement.stamp;gap_=gap;held_=held;
     if(!model.descriptor.pseudo_observation&&info.norm()>1e-12){last_update_=m.measurement.stamp;held_=false;}
     return {Status::ok,std::move(stats),std::move(baseline),std::move(observation_noise)};
 }
 Status PlanarEstimator::advance(Stamp t){
-    PlanarState x=x_;PlanarCovariance p=p_;bool held=held_,gap=gap_;
-    auto s=propagate(stamp_,t,x,p,held,gap);
-    if(s==Status::ok){x_=x;p_=p;stamp_=t;held_=held;gap_=gap;if(held)recent_.clear();}return s;
+    PlanarState x=x_;PlanarCovariance p=p_;auto bank=bank_;bool held=held_,gap=gap_;
+    auto s=propagate(stamp_,t,x,p,bank,held,gap);
+    if(s==Status::ok){x_=x;p_=p;bank_=std::move(bank);stamp_=t;held_=held;gap_=gap;if(held)recent_.clear();}return s;
 }
 struct PlanarEstimator::Checkpoint final:IBackendCheckpoint{
     std::shared_ptr<const int> owner;
     PlanarState x;
     PlanarCovariance p;
     std::optional<Stamp> stamp,last_update;
-    RecentMap recent;bool held,gap;
+    RecentMap recent;PlanarFilterState bank;bool held,gap;
     Checkpoint(std::shared_ptr<const int> o,const PlanarState& s,const PlanarCovariance& c,
-        std::optional<Stamp> t,std::optional<Stamp> u,const RecentMap& r,bool h,bool g):owner(std::move(o)),x(s),p(c),stamp(t),last_update(u),recent(r),held(h),gap(g){}
+        std::optional<Stamp> t,std::optional<Stamp> u,const RecentMap& r,PlanarFilterState b,bool h,bool g):owner(std::move(o)),x(s),p(c),stamp(t),last_update(u),recent(r),bank(std::move(b)),held(h),gap(g){}
 };
 std::shared_ptr<const IBackendCheckpoint> PlanarEstimator::checkpoint()const{
-    return std::make_shared<Checkpoint>(checkpoint_owner_,x_,p_,stamp_,last_update_,recent_,held_,gap_);
+    return std::make_shared<Checkpoint>(checkpoint_owner_,x_,p_,stamp_,last_update_,recent_,bank_,held_,gap_);
 }
 Status PlanarEstimator::restore(const IBackendCheckpoint& c){
     const auto* saved=dynamic_cast<const Checkpoint*>(&c);
     if(!saved||saved->owner!=checkpoint_owner_)return Status::invalid_configuration;
-    recent_=saved->recent;x_=saved->x;p_=saved->p;stamp_=saved->stamp;last_update_=saved->last_update;held_=saved->held;gap_=saved->gap;return Status::ok;
+    recent_=saved->recent;x_=saved->x;p_=saved->p;bank_=saved->bank;stamp_=saved->stamp;last_update_=saved->last_update;held_=saved->held;gap_=saved->gap;return Status::ok;
 }
 Status PlanarEstimator::reset(ResetMode mode){
     if((mode!=ResetMode::preserve_local_pose&&mode!=ResetMode::reset_local_origin)||
@@ -270,7 +297,7 @@ Status PlanarEstimator::reset(ResetMode mode){
     // The old velocity is not evidence in a new clock epoch. Zero is merely the
     // initial prior with large configured uncertainty, not a measured standstill.
     p.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
-    x_=x;p_=p;stamp_.reset();last_update_.reset();recent_.clear();held_=false;
+    x_=x;p_=p;bank_.reset();stamp_.reset();last_update_.reset();recent_.clear();held_=false;
     if(mode==ResetMode::reset_local_origin)gap_=false;
     checkpoint_owner_=std::move(owner);++epoch_;
     return Status::ok;
@@ -318,14 +345,14 @@ PlanarObservability PlanarEstimator::observability(const PlanarState& x,const Pl
     out.motion_valid=out.physical_rank>0&&out.supported_axes[3]&&out.supported_axes[4]&&out.supported_axes[5]&&(!reference_linear_base_||out.supported_axes[2]);
     return out;
 }
-Estimate PlanarEstimator::snapshot()const{return make_estimate(x_,p_,stamp_,held_,gap_);}
+Estimate PlanarEstimator::snapshot()const{return make_estimate(x_,p_,stamp_,bank_,held_,gap_);}
 EstimateQuery PlanarEstimator::predict_at(Stamp target)const{
     if(!stamp_)return {Status::uninitialized,{}};
     if(target<*stamp_)return {Status::out_of_order,{}};
     if(static_cast<long double>(target)-*stamp_>options_.forecast_horizon_ns)return {Status::time_gap,{}};
-    auto x=x_;auto p=p_;bool held=held_,gap=gap_;auto s=propagate(stamp_,target,x,p,held,gap);
+    auto x=x_;auto p=p_;auto bank=bank_;bool held=held_,gap=gap_;auto s=propagate(stamp_,target,x,p,bank,held,gap);
     if(s!=Status::ok)return {s,{}};
-    return {Status::ok,make_estimate(x,p,target,held,gap)};
+    return {Status::ok,make_estimate(x,p,target,bank,held,gap)};
 }
 TrajectoryQuery PlanarEstimator::predict_trajectory(Stamp horizon,Stamp step)const{
     if(!stamp_)return {Status::uninitialized,{}};
@@ -335,17 +362,17 @@ TrajectoryQuery PlanarEstimator::predict_trajectory(Stamp horizon,Stamp step)con
     const auto count=1+(horizon-1)/step;
     if(count>256)return {Status::invalid_configuration,{}};
     TrajectoryQuery out{Status::ok,{}};out.estimates.reserve(static_cast<std::size_t>(count));
-    auto x=x_;auto p=p_;bool held=held_,gap=gap_;Stamp from=*stamp_,offset=0;
+    auto x=x_;auto p=p_;auto bank=bank_;bool held=held_,gap=gap_;Stamp from=*stamp_,offset=0;
     while(offset<horizon){
         offset+=std::min(step,horizon-offset);
         const Stamp target=*stamp_+offset;
-        auto s=propagate(from,target,x,p,held,gap);
+        auto s=propagate(from,target,x,p,bank,held,gap);
         if(s!=Status::ok)return {s,{}};
-        out.estimates.push_back(make_estimate(x,p,target,held,gap));from=target;
+        out.estimates.push_back(make_estimate(x,p,target,bank,held,gap));from=target;
     }
     return out;
 }
-Estimate PlanarEstimator::make_estimate(const PlanarState& x,const PlanarCovariance& p,std::optional<Stamp> stamp,bool held,bool gap)const{
+Estimate PlanarEstimator::make_estimate(const PlanarState& x,const PlanarCovariance& p,std::optional<Stamp> stamp,const PlanarFilterState& bank,bool held,bool gap)const{
     Estimate e;e.stamp=stamp.value_or(0);e.timeline_epoch=epoch_;
     e.odom_from_base.translation={x(0),x(1),0.};
     e.odom_from_base.rotation_xyzw={0.,0.,std::sin(x(2)/2.),std::cos(x(2)/2.)};
@@ -363,6 +390,7 @@ Estimate PlanarEstimator::make_estimate(const PlanarState& x,const PlanarCovaria
     e.twist_covariance=twist;e.prediction_held=held;e.trajectory_gap=gap;
     e.planar_observability=observability(x,p,stamp,held,gap);
     e.local_valid=!gap&&e.planar_observability->motion_valid&&stamp&&last_update_&&seconds(*stamp,*last_update_)<=options_.validity_timeout;
+    if(bank&&!held)e.motion_modes=filter_->motion_modes(bank);
     return e;
 }
 }
