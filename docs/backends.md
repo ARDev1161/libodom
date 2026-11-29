@@ -17,11 +17,11 @@ libodom is a library for building an application from independently selected mod
 | mherb.ukf | Unscented KF | mherb/kalman | Nonlinear planar | Implemented; GCC/Clang CI passed |
 | mherb.sr_ekf | Square-root EKF | mherb/kalman | Covariance conditioning | Implemented; CI passed |
 | mherb.sr_ukf | Square-root UKF | mherb/kalman | Nonlinear conditioning | Implemented; CI passed |
-| mrpt.iekf | Iterated EKF | MRPT 3.6.2 | Relinearized observation update | Adapter implemented; WAIT CI M7.05 |
-| mrpt.ekf | EKF | MRPT 3.6.2 | Alternative independent implementation / A/B | Adapter implemented; WAIT CI M7.06 |
+| mrpt.iekf | Iterated EKF | MRPT 3.6.2 | Relinearized observation update | Implemented; CI passed |
+| mrpt.ekf | EKF | MRPT 3.6.2 | Alternative independent implementation / A/B | Implemented; CI passed |
 | mrpt.ukf | UKF | MRPT | Alternative independent implementation | No implementation in inspected Bayes API; not registered |
-| linear.kf | Linear KF | External library TBD | Linear compatible models only | Candidate |
-| cubature.ckf | Cubature KF | External library TBD | Nonlinear Gaussian alternative | Candidate |
+| linear.kf | Linear KF | joslo2345/kalman-cpp | Strict affine reference-frame profile | Selected candidate |
+| cubature.ckf | Cubature KF | mherb/kalman | Spherical-radial cubature weights | Selected candidate |
 | error_state.ekf | Error-state KF | External library TBD | SE(3), manifold and bias estimation | Candidate |
 | imm.boxplus | Interacting multiple model | Boxplus-IMM | Mode changes with separate motion hypotheses | Candidate; license/API review |
 | gtsam.fixed_lag | Incremental fixed-lag smoother / iSAM2 | GTSAM | Sensor-agnostic temporal factors, delayed data | Planned |
@@ -71,3 +71,5 @@ M7.04 [MRPT review](mrpt_backend_review.md) (WAIT CI): conditional approval of 3
 M7.05/06 pending: separate opt-in MRPT targets require exact installed mrpt_bayes 3.6.2. Both use CKalmanFilterCapable upstream iteration, not custom filter recursion; IEKF bounded 2–10 iterations (default 5), batch EKF single step, prior innovation, full R, angle residual chart and rollback. Common replay and independent build profiles authored, [b930be2](https://github.com/ARDev1161/libodom/commit/b930be2f9def2e5138c9b2ec2c31c7d69a3635a7); [08ea5ff](https://github.com/ARDev1161/libodom/commit/08ea5ffed790018465470099865bd86309d3994f); [CI 46268577180](https://github.com/ARDev1161/libodom/actions/runs/46268577180) pending. No verified size or performance claim.
 
 M7.07 independent [draft candidate comparison](linear_ckf_review.md): no new dependency selected for implementation yet; strict reference-frame affine motion versus nonlinear body-frame planar6, and exact spherical-radial parameterization of existing upstream UKF reviewed. M7.05/06 acceptance remains prerequisite.
+
+MRPT acceptance [CI 46270318624](https://github.com/ARDev1161/libodom/actions/runs/46270318624) 13/13 jobs green. M7.07 selected linear/CKF candidates in [review](linear_ckf_review.md), site CI pending. Neither new filter registered yet.
