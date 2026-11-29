@@ -60,5 +60,5 @@ jobs:
         run: |
           ctest --test-dir build-arm64 --output-on-failure
           if [ "${{ matrix.profile }}" = spatial ]; then
-            ctest --test-dir build-arm64 -V -R '^spatial_replay
+            ctest --test-dir build-arm64 -V -R '^spatial_replay$'
           fi
