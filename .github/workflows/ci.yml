@@ -16,9 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
-      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB_UKF=ON
+      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB_UKF=ON -DLIBODOM_BUILD_BENCHMARKS=ON
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
+      - name: Fault replay and CPU baseline
+        run: |
+          lscpu
+          ${{ matrix.compiler }} --version
+          ctest --test-dir build -V -R fault_replay
+          for filter in ekf ukf; do
+            for profile in healthy degraded; do
+              ./build/odom_benchmark_${filter} "$profile" 3000
+            done
+          done
 
   module_selection:
     runs-on: ubuntu-24.04
