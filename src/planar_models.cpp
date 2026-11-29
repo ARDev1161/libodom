@@ -3,7 +3,7 @@
 #include <cmath>
 namespace odom {
 namespace {
-enum class Kind {wheel,twist,dynamic_twist,gyro_z,gyro_xyz,flow,heading,lateral_constraint,position,landmark,range,bearing};
+enum class Kind {wheel,wheel_speed,twist,dynamic_twist,gyro_z,gyro_xyz,flow,heading,lateral_constraint,position,landmark,range,bearing};
 std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasurement& m,const PlanarState& x) {
     if(m.measurement.start_stamp||m.config.rigid_mount==(kind==Kind::dynamic_twist))return std::nullopt;
     if(kind==Kind::dynamic_twist&&(!m.mount_twist||m.mount_twist->stamp!=m.measurement.stamp))return std::nullopt;
@@ -62,6 +62,7 @@ std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasuremen
     }
     switch(kind) {
     case Kind::position:case Kind::landmark:case Kind::range:case Kind::bearing:return std::nullopt;
+    case Kind::wheel_speed:o.jacobian=v.row(0);break;
     case Kind::wheel:
         o.jacobian.resize(2,6);o.jacobian.row(0)=v.row(0);o.jacobian.row(1)=w.row(2);break;
     case Kind::dynamic_twist:case Kind::twist:
@@ -121,6 +122,7 @@ PlanarModelRegistry default_planar_models() {
         d.direct_component_payload=true;
         r.emplace(name,PlanarModel{std::move(d),[k](const ResolvedMeasurement& m,const PlanarState& x){return evaluate(k,m,x);},{}});
     };
+    add("wheel_linear_speed",Kind::wheel_speed,{C::velocity_x});
     add("wheel_twist",Kind::wheel,{C::velocity_x,C::angular_z});
     add("wheel_planar_twist",Kind::twist,{C::velocity_x,C::velocity_y,C::angular_z});
     add("gyro_z",Kind::gyro_z,{C::angular_z});
