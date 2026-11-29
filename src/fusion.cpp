@@ -37,12 +37,12 @@ bool valid_measurement(const Measurement& m, const std::optional<MeasurementDesc
 }
 bool valid_config(const SourceConfig& c) {
     return !c.id.empty()&&!c.model.empty()&&!c.sensor_frame.empty()&&!c.reference_frame.empty()&&
-        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.))&&valid_adaptive_noise(c)&&valid_provenance(c);
+        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.))&&valid_adaptive_noise(c)&&valid_provenance(c)&&valid_cross_validation(c);
 }
 bool same_config(const SourceConfig& a,const SourceConfig& b){
     return a.id==b.id&&a.model==b.model&&a.sensor_frame==b.sensor_frame&&a.reference_frame==b.reference_frame&&
         a.target==b.target&&a.enabled==b.enabled&&a.noise_scale==b.noise_scale&&
-        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise&&a.provenance==b.provenance;
+        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise&&a.provenance==b.provenance&&a.cross_validation==b.cross_validation;
 }
 bool valid_transform(const Transform& t) {
     double norm=0;
@@ -62,7 +62,7 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
     bool changed=configs.size()!=sources_.size();
     for(const auto& c:configs){
         if(!valid_config(c)||candidate.count(c.id))return Status::invalid_configuration;
-        if(!backend_->supports(c)||(c.adaptive_noise&&!backend_->supports_adaptive_noise()))return Status::unsupported;
+        if(!backend_->supports(c)||((c.adaptive_noise||c.cross_validation)&&!backend_->supports_adaptive_noise()))return Status::unsupported;
         auto old=sources_.find(c.id);
         if(old!=sources_.end()&&same_config(c,old->second.config)){
             candidate.emplace(c.id,old->second);
@@ -89,6 +89,7 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
     }
     if(!changed)return Status::ok;
     for(auto& item:candidate)item.second.latest_comparable.reset();
+    // A config boundary discards any unfinished comparison group.
     if(config_revision_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
     // Stop old-generation producers before publishing the new configuration.
     // No user callbacks under a mailbox lock, and no backend state is reset.
@@ -107,6 +108,7 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
         }
     }
     sources_.swap(candidate);next_generation_=generation;++config_revision_;
+    cross_group_.reset();cross_closed_=cursor_;
     invalidate_history();
     return Status::ok;
 }
@@ -122,6 +124,7 @@ Status Fusion::reset_source(const SourceId& id){
     e.last_sequence.reset();e.diag.last_accepted_stamp.reset();e.diag.last_status=Status::ok;
     e.diag.last_received_stamp.reset();e.diag.latest_acquisition_stamp.reset();e.diag.last_arrival_stamp.reset();
     initialize_health(e);e.evidence.clear();
+    cross_group_.reset();cross_closed_=cursor_;
     ++config_revision_;
     invalidate_history();
     return Status::ok;
@@ -142,7 +145,7 @@ Status Fusion::reset_timeline(ResetMode mode){
     if(s!=Status::ok)return s;
     attached_.clear();temporal_.reset_epoch();
     sources_.swap(candidate);next_generation_=generation;
-    cursor_.reset();++timeline_epoch_;++config_revision_;
+    cursor_.reset();cross_group_.reset();cross_closed_.reset();++timeline_epoch_;++config_revision_;
     invalidate_history();return Status::ok;
 }
 Status Fusion::attach_source(const SourceId& id,std::unique_ptr<IDataSource> data,
@@ -209,6 +212,8 @@ void Fusion::initialize_health(Entry& e){
     d.last_innovation={};d.last_innovation_stamp.reset();d.last_innovation_sequence.reset();d.innovation_rejections=0;
     d.adaptive_noise_scale=1.;d.last_applied_noise_scale=e.config.noise_scale;d.noise_bad_streak=d.noise_good_streak=0;d.noise_signal=NoiseSignal::neutral;d.last_baseline_innovation={};
     e.last_noise_evidence.reset();e.last_noise_sequence.reset();e.latest_comparable.reset();d.correlation_rejections=0;
+    e.cross_sample_sequence.reset();d.trust=1.;d.cross_state=CrossState::insufficient;
+    d.last_cross_stamp.reset();d.cross_peers.clear();d.cross_bad_streak=d.cross_good_streak=0;
 }
 Status Fusion::reject_input(Entry& e,Status s){
     auto& d=e.diag;++d.rejected;d.last_status=s;
@@ -392,7 +397,10 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         start=transforms_->lookup(base_,e.config.sensor_frame,*m.start_stamp);
         if(!start || !valid_transform(*start)) return reject(Status::missing_transform);
     }
-    ResolvedMeasurement resolved{m,e.config,*tf,start,e.diag.adaptive_noise_scale};
+    if(!late)close_cross_before(m.stamp);
+    // Conservative single inflation: do not multiply independent-check and
+    // intrinsic/fused-NIS penalties for potentially overlapping evidence.
+    ResolvedMeasurement resolved{m,e.config,*tf,start,std::max(e.diag.adaptive_noise_scale,1./e.diag.trust)};
     e.diag.last_applied_noise_scale=e.config.noise_scale*resolved.adaptive_noise_scale;
     UpdateReport report;
     auto record_innovation=[&]{
@@ -404,7 +412,7 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         const auto s=replay_late(resolved,report);
         record_innovation();
         if(s!=Status::ok)return reject(s);
-        if(!e.latest_comparable||m.stamp>=e.latest_comparable->measurement.stamp)e.latest_comparable=resolved;
+        // Historic input is not a new independent trust vote. Keep the latest live comparison sample.
         if(!e.last_sequence||m.sequence>*e.last_sequence)e.last_sequence=m.sequence;
         if(!e.diag.last_accepted_stamp||m.stamp>*e.diag.last_accepted_stamp)e.diag.last_accepted_stamp=m.stamp;
     }else{
@@ -412,7 +420,7 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         if(replay_enabled()){before=backend_->checkpoint();if(!before)return reject(Status::unsupported);}
         report=backend_->update_report(resolved);record_innovation();
         update_adaptive_noise(e,m,report);
-        if(report.status==Status::ok||report.status==Status::outlier)e.latest_comparable=resolved;
+        if(report.status==Status::ok||report.status==Status::outlier)cache_cross_sample(e,resolved);
         if(report.status!=Status::ok)return reject(report.status);
         cursor_=m.stamp;e.last_sequence=m.sequence;e.diag.last_accepted_stamp=m.stamp;
         if(before){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}
@@ -424,6 +432,7 @@ Status Fusion::advance(Stamp stamp) {
     if(!temporal_.empty())return Status::pending_measurements;
     if(cursor_ && stamp<*cursor_) return Status::out_of_order;
     if(cursor_&&stamp==*cursor_)return Status::ok;
+    close_cross_before(stamp);
     std::shared_ptr<const IBackendCheckpoint> before;
     if(replay_enabled()){before=backend_->checkpoint();if(!before)return Status::unsupported;}
     auto s=backend_->advance(stamp);
@@ -494,6 +503,80 @@ ProvenanceRelation Fusion::relation(const SourceId& a,const SourceId& b)const{
     auto x=sources_.find(a),y=sources_.find(b);
     if(x==sources_.end()||y==sources_.end())return ProvenanceRelation::unknown;
     return provenance_relation(a,x->second.lineage,b,y->second.lineage);
+}
+void Fusion::close_cross_before(Stamp stamp){
+    if(cross_group_&&stamp>*cross_group_)evaluate_trust(*cross_group_);
+}
+void Fusion::cache_cross_sample(Entry& e,const ResolvedMeasurement& m){
+    // Keep the existing pair diagnostic even when no cross policy is selected.
+    if(e.cross_sample_sequence&&m.measurement.sequence<=*e.cross_sample_sequence)return;
+    e.cross_sample_sequence=m.measurement.sequence;
+    e.latest_comparable=m;
+    if(!cross_closed_||m.measurement.stamp>*cross_closed_)
+        cross_group_=m.measurement.stamp;
+}
+Status Fusion::evaluate_trust(Stamp stamp){
+    if(cross_closed_&&stamp<=*cross_closed_)return Status::duplicate;
+    if(!cross_group_||stamp!=*cross_group_)return Status::invalid_configuration;
+    // Collect decisions before changing any score: prior peer trust snapshot.
+    std::vector<IndependentReference> decisions;
+    auto compare=[&](const Entry& a,const Entry& b,const CrossValidationPolicy& p){
+        PairConsistency invalid;
+        auto ad=backend_->descriptor(a.config),bd=backend_->descriptor(b.config);
+        if(!ad||!bd||!a.latest_comparable||!b.latest_comparable)return invalid;
+        return compare_pair(*a.latest_comparable,*ad,*b.latest_comparable,*bd,
+            provenance_relation(a.config.id,a.lineage,b.config.id,b.lineage),p.disagreement_nis,p.components);
+    };
+    for(const auto& item:sources_){
+        const auto& e=item.second;
+        if(!e.config.enabled||!e.config.cross_validation||!e.latest_comparable||
+           e.latest_comparable->measurement.stamp!=stamp)continue;
+        const auto& p=*e.config.cross_validation;
+        IndependentReference out{item.first,{},stamp,CrossState::insufficient};
+        std::vector<const Entry*> peers;
+        for(const auto& id:p.peers){
+            auto it=sources_.find(id);
+            if(it==sources_.end())continue;
+            const auto& peer=it->second;
+            if(!peer.config.enabled||peer.diag.trust<p.minimum_peer_trust||
+               peer.diag.health!=SourceHealth::healthy||peer.diag.last_accepted_stamp!=stamp||
+               peer.diag.last_status!=Status::ok||!peer.latest_comparable||
+               peer.latest_comparable->measurement.stamp!=stamp)continue;
+            if(peer.config.health_policy){
+                bool ready=true;
+                for(const auto& q:evidence_at(id,stamp))if(q.required&&q.state!=EvidenceState::valid)ready=false;
+                if(!ready)continue;
+            }
+            const auto pair=compare(e,peer,p);
+            if(!pair.nis)continue;
+            peers.push_back(&peer);out.peers.push_back(id);
+        }
+        if(peers.size()>=2){
+            bool independent=true,coherent=true,good=true,bad=true;
+            for(std::size_t i=0;i<peers.size();++i){
+                const auto pair=compare(e,*peers[i],p);
+                good=good&&pair.nis&&*pair.nis<=p.agreement_nis;
+                bad=bad&&pair.nis&&*pair.nis>=p.disagreement_nis;
+                for(std::size_t j=0;j<i;++j){
+                    auto support=compare(*peers[i],*peers[j],p);
+                    independent=independent&&support.nis.has_value();
+                    coherent=coherent&&support.nis&&*support.nis<=p.agreement_nis;
+                }
+            }
+            if(!independent)out.state=CrossState::insufficient;
+            else if(!coherent)out.state=CrossState::ambiguous;
+            else if(bad)out.state=CrossState::inconsistent;
+            else if(good&&e.diag.noise_signal!=NoiseSignal::bad)out.state=CrossState::consistent;
+            else out.state=CrossState::ambiguous;
+        }
+        decisions.push_back(std::move(out));
+    }
+    for(const auto& result:decisions){
+        auto& e=sources_.at(result.source);
+        e.diag.last_cross_stamp=stamp;e.diag.cross_peers=result.peers;
+        apply_cross_validation(e.diag,*e.config.cross_validation,result.state);
+    }
+    cross_closed_=stamp;cross_group_.reset();return Status::ok;
 }
 PairConsistency Fusion::compare_sources(const SourceId& a,const SourceId& b,double threshold)const{
     PairConsistency out;out.relation=relation(a,b);

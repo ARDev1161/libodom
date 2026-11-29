@@ -5,6 +5,7 @@
 #include "odom/temporal_coordinator.hpp"
 #include "odom/adaptive_noise.hpp"
 #include "odom/provenance.hpp"
+#include "odom/cross_validation.hpp"
 #include <map>
 #include <memory>
 
@@ -91,6 +92,9 @@ public:
     std::vector<SourceDiagnostics> diagnostics() const;
     ProvenanceRelation relation(const SourceId&,const SourceId&)const;
     PairConsistency compare_sources(const SourceId&,const SourceId&,double nis_threshold)const;
+    // Close an acquisition-time comparison group explicitly, once per stamp.
+    // Also automatically closes the prior group on a newer validated observation.
+    Status evaluate_trust(Stamp);
 private:
     Status submit_impl(const Measurement&,bool record_receipt);
     struct Entry {
@@ -102,11 +106,15 @@ private:
         std::optional<std::uint64_t> last_noise_sequence;
         SourceProvenance lineage;
         std::optional<ResolvedMeasurement> latest_comparable;
+        std::optional<std::uint64_t> cross_sample_sequence;
     };
     static void note_receipt(Entry&,const Measurement&);
     static Status reject_input(Entry&,Status);
     static void accept_health(Entry&,Stamp,std::optional<Stamp> previous);
     static void initialize_health(Entry&);
+    std::optional<Stamp> cross_group_,cross_closed_;
+    void close_cross_before(Stamp);
+    void cache_cross_sample(Entry&,const ResolvedMeasurement&);
     static void update_adaptive_noise(Entry&,const Measurement&,const UpdateReport&);
     struct HistoryEvent {
         Stamp stamp{};

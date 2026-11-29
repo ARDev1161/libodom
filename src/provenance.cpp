@@ -80,7 +80,8 @@ ProvenanceRelation provenance_relation(const SourceId& ai,const SourceProvenance
     return a.complete&&b.complete&&!a.physical_sources.empty()&&!b.physical_sources.empty()?ProvenanceRelation::declared_independent:ProvenanceRelation::unknown;
 }
 PairConsistency compare_pair(const ResolvedMeasurement& a,const MeasurementDescriptor& ad,
-    const ResolvedMeasurement& b,const MeasurementDescriptor& bd,ProvenanceRelation rel,double threshold){
+    const ResolvedMeasurement& b,const MeasurementDescriptor& bd,ProvenanceRelation rel,double threshold,
+    const std::vector<ObservationComponent>& selected){
     PairConsistency out;out.relation=rel;
     if(rel!=ProvenanceRelation::declared_independent){out.state=PairState::not_independent;return out;}
     for(const auto& x:a.measurement.evidence_ids)for(const auto& y:b.measurement.evidence_ids)
@@ -95,6 +96,7 @@ PairConsistency compare_pair(const ResolvedMeasurement& a,const MeasurementDescr
        !matches_descriptor(a.measurement,ad)||!matches_descriptor(b.measurement,bd))return out;
     std::vector<std::size_t> ai,bi;std::vector<bool> periodic;
     for(std::size_t i=0;i<ad.components.size();++i){
+        if(!selected.empty()&&std::find(selected.begin(),selected.end(),ad.components[i])==selected.end())continue;
         auto j=std::find(bd.components.begin(),bd.components.end(),ad.components[i]);
         if(j==bd.components.end())continue;
         if(std::count(ad.components.begin(),ad.components.end(),ad.components[i])!=1||
@@ -105,7 +107,7 @@ PairConsistency compare_pair(const ResolvedMeasurement& a,const MeasurementDescr
         if(pa!=pb)return out;
         ai.push_back(i);bi.push_back(k);periodic.push_back(pa);out.common_components.push_back(ad.components[i]);
     }
-    if(ai.empty())return out;
+    if(ai.empty()||(!selected.empty()&&ai.size()!=selected.size()))return out;
     auto ra=noise(a,ad.residual_dimension),rb=noise(b,bd.residual_dimension);
     if(!ra||!rb)return out;
     const auto n=ai.size();Eigen::VectorXd delta(n);Eigen::MatrixXd s(n,n);

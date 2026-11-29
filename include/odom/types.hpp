@@ -24,6 +24,7 @@ class IUncertaintyModel;
 struct SourceHealthPolicy;
 struct AdaptiveNoisePolicy;
 struct SourceProvenance;
+struct CrossValidationPolicy;
 struct SourceConfig {
     SourceId id;
     std::string model;
@@ -40,6 +41,7 @@ struct SourceConfig {
     std::optional<double> innovation_gate_nis; // explicit threshold in residual dimension, no automatic universal gate
     std::shared_ptr<const AdaptiveNoisePolicy> adaptive_noise;
     std::shared_ptr<const SourceProvenance> provenance;
+    std::shared_ptr<const CrossValidationPolicy> cross_validation;
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct EvidenceId {
@@ -103,6 +105,7 @@ enum class Freshness { unknown, disabled, fresh, stale, future_stamp };
 enum class NoiseSignal { neutral, good, bad };
 enum class SourceHealth { disabled, initializing, healthy, degraded, rejected, recovering };
 enum class HealthReason { none, disabled, awaiting_observation, rejected_input, recovering, timeout, clock_anomaly, required_evidence, innovation_gate };
+enum class CrossState { insufficient, ambiguous, consistent, inconsistent };
 struct SourceDiagnostics {
     SourceHandle source;
     bool enabled{};
@@ -130,5 +133,10 @@ struct SourceDiagnostics {
     unsigned noise_bad_streak{},noise_good_streak{};
     NoiseSignal noise_signal{NoiseSignal::neutral};
     InnovationQuery last_baseline_innovation;
+    double trust{1.}; // policy score, separate from intrinsic covariance adaptation
+    CrossState cross_state{CrossState::insufficient};
+    std::optional<Stamp> last_cross_stamp;
+    std::vector<SourceId> cross_peers;
+    unsigned cross_bad_streak{},cross_good_streak{};
 };
 } // namespace odom

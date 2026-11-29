@@ -22,7 +22,8 @@ struct PairConsistency {
     std::optional<double> nis;
 };
 PairConsistency compare_pair(const ResolvedMeasurement&,const MeasurementDescriptor&,
-    const ResolvedMeasurement&,const MeasurementDescriptor&,ProvenanceRelation,double threshold);
+    const ResolvedMeasurement&,const MeasurementDescriptor&,ProvenanceRelation,double threshold,
+    const std::vector<ObservationComponent>& selected={});
 class EvidenceLedger {
 public:
     static constexpr std::size_t max_streams=256;
