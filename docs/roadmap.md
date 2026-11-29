@@ -65,4 +65,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M2 closed after CI 46211803887 (five jobs), runnable synthetic example; M3.01/02 verified. M3.02a/b/c source lifecycle and typed numeric processor handoff awaiting CI. [442cc26](https://github.com/ARDev1161/libodom/commit/442cc2629e505da7e0fb3dc278afda81137954d6); [CI 46212048212](https://github.com/ARDev1161/libodom/actions/runs/46212048212) success (five jobs).
 
-- M3.02a/b/c verified CI 46212048212 all five jobs. M3.03/04/05/05a reorder coordinator, timestamp diagnostics and policy selection awaiting CI. [28421a2](https://github.com/ARDev1161/libodom/commit/28421a2f27a07832a326459291a220e8ea56fcd3); [CI 46212312930](https://github.com/ARDev1161/libodom/actions/runs/46212312930) in progress.
+- M3.02a/b/c verified CI 46212048212 all five jobs. M3.03/04/05/05a reorder coordinator, timestamp diagnostics and policy selection awaiting CI. [28421a2](https://github.com/ARDev1161/libodom/commit/28421a2f27a07832a326459291a220e8ea56fcd3); [CI 46212312930](https://github.com/ARDev1161/libodom/actions/runs/46212312930) success (all five jobs).
+
+- M3.03/04/05/05a verified all five CI jobs (46212312930); next M3.06. Replay and fixed lag not implemented yet. M3 remains in progress.
