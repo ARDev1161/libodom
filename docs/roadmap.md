@@ -83,4 +83,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M5.08a/b/c independent reference and bounded cross-validation trust verified. [1d4bf31](https://github.com/ARDev1161/libodom/commit/1d4bf31d9521a5c7546e55d4b59aa9d2347f6710); [CI 46255893491](https://github.com/ARDev1161/libodom/actions/runs/46255893491) success (all five jobs).
 
-- M5.08d/e optional source-local belief and contextual observation covariance diagnostics implemented, pending CI. [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) in progress.
+- M5.08d/e optional source-local belief and contextual observation covariance diagnostics implemented and verified. [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) success (all five jobs).
+
+- M5.08f candidate review: [track fusion review](track_fusion_review.md). No new dependency or runtime CI fusion selected; documentation CI pending.
