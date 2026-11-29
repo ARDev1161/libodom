@@ -97,4 +97,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M4.01/02 local/global composition and bounded history verified. [4925d09](https://github.com/ARDev1161/libodom/commit/4925d0949000f1bac6da12c9463226f34c2b789b); [CI 46258273624](https://github.com/ARDev1161/libodom/actions/runs/46258273624) success (all five jobs).
 
-- M4.03/04 absolute pose and conservative map alignment awaiting CI. [2de15dc](https://github.com/ARDev1161/libodom/commit/2de15dc251067d014f85004a0a8bfe1523ee1027); [CI 46258769204](https://github.com/ARDev1161/libodom/actions/runs/46258769204) pending.
+- M4.03/04 absolute pose and conservative map alignment verified. [2de15dc](https://github.com/ARDev1161/libodom/commit/2de15dc251067d014f85004a0a8bfe1523ee1027); [CI 46258769204](https://github.com/ARDev1161/libodom/actions/runs/46258769204) success (all five jobs).
+
+- M4.05/06/07 position-only, relocalization and local/global example awaiting CI. [4a19ee3](https://github.com/ARDev1161/libodom/commit/4a19ee35a47ec6c695a75c69093dafd602fe144b); [CI 46259128037](https://github.com/ARDev1161/libodom/actions/runs/46259128037) pending.
