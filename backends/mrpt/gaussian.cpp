@@ -3,6 +3,15 @@
 #include <Eigen/Cholesky>
 #include <cmath>
 #include <stdexcept>
+
+// MRPT 3.6.2 exposes this implementation header but its prebuilt math
+// library omits the 1x1 MatrixVectorBase subtraction instantiation.
+// Supply the upstream template definition, not a replacement algorithm.
+#include <mrpt/math/impl/MatrixVectorBase_impl.h>
+#if !defined(_MSC_VER)
+template void mrpt::math::MatrixVectorBase<double, mrpt::math::CMatrixFixed<double,1,1>>::impl_op_selfsubs(
+    const mrpt::math::CMatrixFixed<double,1,1>&);
+#endif
 namespace odom {
 namespace {
 constexpr double tau=6.2831853071795864769;
