@@ -1,6 +1,7 @@
 #pragma once
 #include "odom/types.hpp"
 #include <deque>
+#include <map>
 
 namespace odom {
 struct PoseHistoryOptions {
@@ -64,4 +65,43 @@ struct GlobalPoseQuery {
 // either. Optional first-order covariance is conservative for unknown
 // correlation between the two marginal estimates (not a fusion operation).
 GlobalPoseQuery compose_global_pose(const std::optional<GlobalAnchor>&,const LocalPoseSample&);
+
+// Absolute pose of a mounted sensor, expressed in map, at acquisition time.
+// Covariance is row-major x/y/yaw in map coordinates; mounting TF is known
+// and resolved at acquisition by the caller (no implicit calibration).
+struct AbsolutePlanarPose {
+    Stamp stamp{};
+    std::uint64_t timeline_epoch{};
+    FrameId map_frame,sensor_frame;
+    Transform map_from_sensor,base_from_sensor;
+    std::array<double,9> covariance{};
+    EvidenceId evidence; // stable producer stream, epoch and sequence
+};
+struct AnchorQuery {
+    Status status{Status::uninitialized};
+    std::optional<GlobalAnchor> anchor;
+};
+AnchorQuery normalize_absolute_pose(const AbsolutePlanarPose&,const LocalPoseSample&);
+
+class IPlanarFilter;
+struct AlignmentOptions {
+    Stamp max_anchor_age_ns{5000000000LL};
+};
+// Separate estimator of map->odom. Uses an explicitly supplied numerical
+// Gaussian backend; never feeds corrections into local odometry. Serialized.
+class GlobalAlignment {
+public:
+    explicit GlobalAlignment(std::unique_ptr<const IPlanarFilter>,AlignmentOptions={});
+    ~GlobalAlignment();
+    GlobalAlignment(const GlobalAlignment&)=delete;
+    GlobalAlignment& operator=(const GlobalAlignment&)=delete;
+    Status update(const AbsolutePlanarPose&,const LocalPoseSample&);
+    AnchorQuery anchor_at(Stamp,std::uint64_t timeline_epoch)const;
+    GlobalPoseQuery compose(const LocalPoseSample&)const;
+private:
+    std::unique_ptr<const IPlanarFilter> filter_;
+    AlignmentOptions options_;
+    std::optional<GlobalAnchor> anchor_;
+    std::map<std::string,EvidenceId> watermarks_;
+};
 }
