@@ -95,4 +95,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M5.15 verified, M5 synthetic planar fault-tolerance acceptance PASS. [5dbdcf1](https://github.com/ARDev1161/libodom/commit/5dbdcf14b37f038024ccd22dab4f8243180b3cf7); [site CI 46257855217](https://github.com/ARDev1161/libodom/actions/runs/46257855217) success. M4 active.
 
-- M4.01/02 local/global composition and bounded history awaiting CI. [4925d09](https://github.com/ARDev1161/libodom/commit/4925d0949000f1bac6da12c9463226f34c2b789b); [CI 46258273624](https://github.com/ARDev1161/libodom/actions/runs/46258273624) pending.
+- M4.01/02 local/global composition and bounded history verified. [4925d09](https://github.com/ARDev1161/libodom/commit/4925d0949000f1bac6da12c9463226f34c2b789b); [CI 46258273624](https://github.com/ARDev1161/libodom/actions/runs/46258273624) success (all five jobs).
+
+- M4.03/04 absolute pose and conservative map alignment awaiting CI. [2de15dc](https://github.com/ARDev1161/libodom/commit/2de15dc251067d014f85004a0a8bfe1523ee1027); [CI 46258769204](https://github.com/ARDev1161/libodom/actions/runs/46258769204) pending.
