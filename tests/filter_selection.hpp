@@ -3,7 +3,9 @@
 #include "odom/backends/mrpt.hpp"
 namespace odom::test {
 inline std::unique_ptr<const IPlanarFilter> make_filter(){
-#if defined(TEST_MRPT_IEKF)
+#if defined(TEST_CKF)
+    return make_cubature_ckf();
+#elif defined(TEST_MRPT_IEKF)
     return make_mrpt_iekf();
 #elif defined(TEST_MRPT_EKF)
     return make_mrpt_ekf();

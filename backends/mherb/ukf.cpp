@@ -9,6 +9,11 @@ using State=Kalman::Vector<double,6>;
 constexpr double pi=3.14159265358979323846;
 class Ukf final:public Kalman::UnscentedKalmanFilter<State>{
 public:
+#ifdef LIBODOM_MHERB_CKF
+    // lambda=0, gamma=sqrt(n), zero central mean AND covariance weight.
+    // The upstream sigma rule is exactly third-degree spherical-radial cubature.
+    Ukf():Kalman::UnscentedKalmanFilter<State>(1.,0.,0.){}
+#endif
     // Upstream update consumes cached sigma points. Regenerate from the current
     // posterior for every independent correction, including same-time updates.
     bool refresh(){return computeSigmaPoints();}
@@ -18,6 +23,21 @@ public:
         Kalman::Covariance<Z> covariance;
         if(!this->template computeCovarianceFromSigmaPoints<Z>(predicted,points,model.getCovariance(),covariance))return {Status::numerical_failure,{}};
         return make_innovation_statistics(-predicted,covariance,InnovationKind::unscented_local_chart);
+    }
+    // Same upstream update operations, but verify innovation covariance before
+    // gain and check outcomes. No second observation sigma-point evaluation.
+    template<class Z> bool correct_checked(const Kalman::MeasurementModel<State,Z>& model){
+        SigmaPoints<Z> points;
+        const Z predicted=this->template computeMeasurementPrediction<Z,Kalman::StandardBase>(model,points);
+        Kalman::Covariance<Z> covariance;
+        if(!predicted.allFinite()||!points.allFinite()||
+           !this->template computeCovarianceFromSigmaPoints<Z>(predicted,points,model.getCovariance(),covariance)||
+           !covariance.allFinite()||!covariance.isApprox(covariance.transpose(),1e-10)||
+           Eigen::LLT<Kalman::Covariance<Z>>(covariance).info()!=Eigen::Success)return false;
+        KalmanGain<Z> gain;
+        if(!this->template computeKalmanGain<Z>(predicted,points,covariance,gain)||!gain.allFinite())return false;
+        x-=gain*predicted;
+        return x.allFinite()&&this->template updateStateCovariance<Z>(gain,covariance);
     }
 };
 bool positive_covariance(const PlanarCovariance& p){
@@ -77,17 +97,25 @@ template<int N>
 Status correct_impl(Ukf& f,PlanarState& x,PlanarCovariance& p,const ObservationFunction& fn,
                     const LinearizedObservation& o,const Eigen::MatrixXd& r){
     Observation<N> model(fn,o,r);
-    Kalman::Vector<double,N> zero;zero.setZero();
-    f.update(model,zero);
+    const bool ok=f.template correct_checked<Kalman::Vector<double,N>>(model);
     if(!model.valid)return Status::invalid_measurement;
+    if(!ok)return Status::numerical_failure;
     return extract(f,x,p);
 }
 class MherbUkf final:public IPlanarFilter{
 public:
-    const char* name()const noexcept override{return "mherb_ukf";}
+    const char* name()const noexcept override{
+#ifdef LIBODOM_MHERB_CKF
+        return "cubature_ckf";
+#else
+        return "mherb_ukf";
+#endif
+    }
     bool supports_dimension(std::size_t n)const noexcept override{return n>=1&&n<=3;}
     Status predict(PlanarState& x,PlanarCovariance& p,const MotionFunction& fn,const PlanarCovariance& q)const override{
         if(!x.allFinite()||!positive_covariance(p)||!q.allFinite()||!q.isApprox(q.transpose(),1e-10))return Status::numerical_failure;
+        Eigen::LDLT<PlanarCovariance> process(q);
+        if(process.info()!=Eigen::Success||!process.isPositive())return Status::numerical_failure;
         // Local Gaussian angle chart: reject overly broad yaw sigma-point spread.
         if(std::sqrt(6.*p(2,2))>=pi)return Status::numerical_failure;
         Ukf f;f.init(State(x));f.setCovariance(p);
@@ -98,6 +126,7 @@ public:
     bool supports_innovation()const noexcept override{return true;}
     InnovationQuery innovation(const PlanarState& x,const PlanarCovariance& p,const ObservationFunction& fn,const Eigen::MatrixXd& r)const override{
         if(!supports_dimension(static_cast<std::size_t>(r.rows()))||r.rows()!=r.cols())return {};
+        if(!r.allFinite()||!r.isApprox(r.transpose(),1e-10)||Eigen::LLT<Eigen::MatrixXd>(r).info()!=Eigen::Success)return {Status::invalid_measurement,{}};
         auto o=fn(x);
         if(!o||o->residual.size()!=r.rows()||o->jacobian.rows()!=r.rows()||o->jacobian.cols()!=6||!o->residual.allFinite()||!o->jacobian.allFinite())return {Status::invalid_measurement,{}};
         if(!x.allFinite()||!positive_covariance(p))return {Status::numerical_failure,{}};
@@ -138,10 +167,18 @@ public:
     }
 };
 }
+#ifdef LIBODOM_MHERB_CKF
+std::unique_ptr<const IPlanarFilter> make_cubature_ckf(){return std::make_unique<MherbUkf>();}
+Status register_cubature_ckf(BackendRegistry& r,PlanarOptions o,PlanarModelRegistry m){
+    auto factory=[o,m]{return std::make_unique<PlanarEstimator>(make_cubature_ckf(),o,m);};
+    return r.add({"cubature.ckf",BackendFamily::recursive_gaussian,planar_state_layout,false,true,false,factory()->capabilities()},factory);
+}
+#else
 std::unique_ptr<const IPlanarFilter> make_mherb_ukf(){return std::make_unique<MherbUkf>();}
 Status register_mherb_ukf(BackendRegistry& r,PlanarOptions o,PlanarModelRegistry m){
     auto factory=[o,m]{return std::make_unique<PlanarEstimator>(make_mherb_ukf(),o,m);};
     auto capabilities=factory()->capabilities();
     return r.add({"mherb.ukf",BackendFamily::recursive_gaussian,"planar6",false,true,false,capabilities},factory);
 }
+#endif
 }

@@ -53,3 +53,6 @@ Install MRPT Bayes 3.6.2 from audited upstream commit 2fddfe438c0de9b83229a51d34
 
 ### Strict linear KF
 Enable LIBODOM_WITH_LINEAR_KF=ON, link odom::linear_kf, register_linear_kf(registry, base_frame, options). Layout planar6.reference_velocity uses reference-frame x/y velocities, unwrapped heading and yaw rate. Only reference_position_xy, reference_velocity_xy, reference_heading, reference_yaw_rate at the declared base origin (identity transform) are supported. Producer supplies already normalized measurements and covariance. No custom models or motion, body-coordinate sensors, anchors, cross-source validation or interval factors. Public body twist and covariance use the local chart Jacobian; validity additionally requires heading evidence. The core remains C++17, optional adapter C++20/Eigen 3.4. No silent conversion or cross-layout switching.
+
+### Cubature KF
+LIBODOM_WITH_CUBATURE_CKF=ON, odom::cubature_ckf, register_cubature_ckf, ID cubature.ckf. Uses pinned mherb upstream UKF numerical recursion with alpha=1, beta=0, kappa=0, so exactly 12 weighted spherical-radial points in planar6, zero-weight central point still evaluated. No new dependency or default selection change. Same local angle chart and dense covariance contract, explicit innovation covariance validation. Not an independently authored CKF recursion or claim of lower compute cost.
