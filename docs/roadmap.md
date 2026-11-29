@@ -6,7 +6,7 @@
 
 | ID | Scope | Acceptance | Status |
 |---|---|---|---|
-| M0 | Architecture and execution baseline | Approved project direction; documented API, safety, backend and milestone contracts; explicit unresolved decisions | IN PROGRESS |
+| M0 | Architecture and execution baseline | Approved project direction; documented API, safety, backend and milestone contracts; explicit unresolved decisions | PASS |
 | M1 | Core facade and registry foundation | Compilable facade, independent same-type sources, generations, time/TF validation, injectable estimator, compiler CI | PASS |
 | M2 | Lightweight recursive estimator and composable model foundation | EKF/UKF from upstream, independent optional build targets, interchangeable motion/model contracts, numerical and nominal trajectory checks | IN PROGRESS |
 | M3 | Runtime configuration, chronology and bounded recovery | Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability | PLANNED |
@@ -21,7 +21,7 @@
 Release readiness requires actual hardware evidence, install/export consumer test, performance and diagnostics. Optional algorithm candidates require license/API/footprint review and a verified integration; do not claim all possible combinations work. See [backend catalog](backends.md) and [validation](validation.md).
 
 ## Implementation evidence
-- M1 initial facade: [7b39254](https://github.com/ARDev1161/libodom/commit/7b3925407a2f0f20ee73c7fc982a0f1f7436d778). Registry, per-instance generation, timestamped transforms, injectable fixture backend, runtime enable/disable, covariance validation and one smoke scenario. [GCC/Clang CI passed](https://github.com/ARDev1161/libodom/actions/runs/46198778419). Not a production estimator; transactional configuration remains open; model registry and EKF started in M2. M0 review remains pending.
+- M1 initial facade: [7b39254](https://github.com/ARDev1161/libodom/commit/7b3925407a2f0f20ee73c7fc982a0f1f7436d778). Registry, per-instance generation, timestamped transforms, injectable fixture backend, runtime enable/disable, covariance validation and one smoke scenario. [GCC/Clang CI passed](https://github.com/ARDev1161/libodom/actions/runs/46198778419). Not a production estimator; transactional configuration remains open; model registry and EKF started in M2. M0 baseline subsequently audited and closed.
 
 - M2 first EKF: [83a4761](https://github.com/ARDev1161/libodom/commit/83a4761264813032a8a347d993a6cef1ae573f41). Eigen, six planar states, rigid sensor extrinsics, injectable models for wheel twist, gyro, flow and aligned AHRS yaw, Joseph covariance update, synthetic arc and timeout scenario. [CI](https://github.com/ARDev1161/libodom/actions/runs/46201517943) queued at recording. Full observability, slip comparison, adaptive gating, IMU bias, correlation handling and hardware validation remain open. AHRS yaw must be aligned to the local reference; do not fuse it as independent of its own raw gyro.
 
@@ -31,4 +31,4 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - Independent build profiles and lightweight default: [e5be85b](https://github.com/ARDev1161/libodom/commit/e5be85bc29405ecb606b7e2a11cfc8450f58d28f), EKF default, UKF opt-in, compiler CI tests both and extra jobs test core-only, EKF-only and UKF-only. [CI](https://github.com/ARDev1161/libodom/actions/runs/46203726870) completed successfully (GCC/Clang and core-only, EKF-only, UKF-only profiles).
 
-- M0.03: [Architecture baseline audit](baseline_audit.md) reviewed current dev against goals and mapped concrete gaps to substeps; site CI pending. M0 remains IN PROGRESS until verified.
+- M0.03: [Architecture baseline audit](baseline_audit.md) reviewed current dev against goals and mapped concrete gaps to substeps; [Documentation site CI passed](https://github.com/ARDev1161/libodom/actions/runs/46204417442). M0 PASS.

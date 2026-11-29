@@ -2,13 +2,13 @@
 
 ## Current position — update on every run
 
-- Active milestone: **M0 — architecture and execution baseline**
-- Current substep: **M0.03 — WAIT CI**
-- Next permitted action: verify Documentation site CI for the M0.03 audit commit; on success close M0 and set M2.05 next.
+- Active milestone: **M2 — lightweight recursive estimator and composable model foundation**
+- Current substep: **M2.05 — TODO**
+- Next permitted action: extract the default planar motion transition and process noise behind IMotionModel.
 - Last verified implementation: [e5be85b](https://github.com/ARDev1161/libodom/commit/e5be85bc29405ecb606b7e2a11cfc8450f58d28f); [CI 46203726870](https://github.com/ARDev1161/libodom/actions/runs/46203726870) success.
-- Pending CI for current step: Documentation site for the commit containing this audit; resolve by exact commit SHA.
+- Pending CI for current step: none.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, M0.03 static audit committed; site CI pending.
+- Last update: 2026-11-29, M0.03 verified; M2.05 next.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
 
 ## Execution protocol
@@ -28,7 +28,7 @@ Milestone acceptance: Approved project direction; documented API, safety, backen
 |---|---|---|---|
 | M0.01 | PASS | Define scope, branch separation, normalized observations and transform conventions | Existing architecture and contracts; documentation commits 6be0e3e, 3e15fb9. |
 | M0.02 | PASS | Approve lightweight, fault-tolerant, sensor-agnostic, composable-backend direction | Owner approved direction in conversation; goals and backends catalog committed. This does not approve unreviewed implementation details. |
-| M0.03 | WAIT CI | Audit current dev API against goals and measurement contracts; publish concise gap list and resolve noncontroversial discrepancies in docs | [Baseline audit](baseline_audit.md); exact gaps and owner steps recorded. Existing dev CI green; audit site CI pending. No implementation changes. |
+| M0.03 | PASS | Audit current dev API against goals and measurement contracts; publish concise gap list and resolve noncontroversial discrepancies in docs | [Baseline audit](baseline_audit.md); exact gaps and owner steps recorded. [Audit commit 68f5c65](https://github.com/ARDev1161/libodom/commit/68f5c659e508d101baf265b083511eadd2e56912); [site CI success](https://github.com/ARDev1161/libodom/actions/runs/46204417442). No implementation changes. |
 
 ### M1 — Core facade and registry foundation
 Milestone acceptance: Compilable facade, independent same-type sources, generations, time/TF validation, injectable estimator, compiler CI.
@@ -203,3 +203,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: plan initialized; prior M1 and M2.01–04 evidence retained. First task M0.03. Project goals and backend split approved by owner; detailed implementation choices remain subject to review. No code changed by this planning commit.
 
 - 2026-11-29: M0.03 static audit against e5be85b completed; site CI required before marking PASS. No dev changes. Next implementation substep M2.05 after audit acceptance.
+
+- 2026-11-29: M0.03 PASS; documentation site CI 46204417442 green. M0 closed; M2.05 next.
