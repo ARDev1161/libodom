@@ -8,11 +8,16 @@
 #include <odom/backends/mrpt_particles.hpp>
 #include <odom/backends/mrpt_mixture.hpp>
 #include <odom/global_hypotheses.hpp>
+#include <odom/spatial_motion.hpp>
 #include <stdexcept>
 using namespace odom;
 void require(Status s){if(s!=Status::ok)throw std::runtime_error("installed backend registration");}
 int main(){
     BackendRegistry registry;
+#ifdef HAS_spatial_motion
+    auto spatial=predict_spatial_constant_twist(SpatialState{},.1);
+    if(spatial.status!=Status::ok)return 1;
+#endif
 #ifdef HAS_mherb
     require(register_mherb_ekf(registry));
 #endif
