@@ -6,3 +6,5 @@ Scheduled execution: follow docs/execution_plan.md as the single progress ledger
 Sensor producer boundary: no raw CV, scan matching, device-specific signal processing or vendor SDK in default core. Optional stock transport-neutral numeric processors may handle wheel, IMU, GNSS and LiDAR evidence; raw hardware access stays external and full scan registration is separately optional pending review. Consume normalized observations and objective typed timestamped quality/context evidence; final trust belongs to libodom. Keep ROS messages/subscriptions in odom_ros2. Follow docs/sensor_producer_contract.md.
 
 LiDAR processing scope: evaluate lightweight planar scan-to-scan odometry only, no SLAM, scan-to-map or loop closure in libodom. RF2O is a candidate, not a selected implementation. Maintain lineage for shared scans/priors.
+
+Resource policy: prefer the default lightweight RK3588 A55 profile and bounded workloads; measure before performance claims. RF2O GPLv3 code must not be vendored or linked without owner license approval; external process evaluation and permissive alternatives only for now.

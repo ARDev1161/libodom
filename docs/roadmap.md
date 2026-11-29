@@ -42,3 +42,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Refined [sensor producer contract](sensor_producer_contract.md): stock optional numeric processors for common typed sensor inputs, configurable objective metric mappings, no mandatory CV/scan-matching dependencies, and final trust evaluated by libodom. Actual optional LiDAR registration dependency subject to review. M2.06 unchanged.
 
 - LiDAR refinement: M6.05b evaluates lightweight scan-to-scan relative planar odometry (RF2O first candidate), not map registration or SLAM. See [sensor producer contract](sensor_producer_contract.md). No backend selection or implementation claimed.
+
+- RK3588 lightweight profile: [validation and CPU budget](validation.md). RF2O upstream GPLv3, external ROS 2 process candidate only pending licensing review; preserve permissive in-process options. No measured target-platform performance yet.

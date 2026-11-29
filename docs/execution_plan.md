@@ -8,7 +8,7 @@
 - Last verified implementation: [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) success.
 - Pending CI for current step: none; documentation design update has its own site CI.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, lightweight scan-to-scan LiDAR processor scope refined; current pointer unchanged.
+- Last update: 2026-11-29, RK3588 low-CPU profile and RF2O GPLv3 boundary recorded; current implementation pointer unchanged.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
 
 ## Execution protocol
@@ -118,7 +118,7 @@ Milestone acceptance: No mandatory sensor, safe partial validity, source recover
 | M5.12 | TODO | Add systematic dropout/reconnect matrix across supported source combinations | Disable all but one then recover; shared camera+IMU outage; no unannounced reset. |
 | M5.13 | TODO | Add plausible biased wheel/slip and low-texture camera-quality scenarios | Compare adaptive vs fixed-trust and wheel-only baselines; record when fault attribution is impossible. |
 | M5.13a | TODO | Replay leave-one-out fault attribution, contradictory peers and recovery | Wheel slip against independent metric camera and LiDAR evidence; shared camera/IMU or duplicated streams cannot count twice; low-reference confidence freezes attribution; confidence recovers after agreement. |
-| M5.14 | TODO | Add low-overhead benchmark for healthy and degraded EKF/UKF paths | Report CPU/RAM, p95/p99 latency, scenario rates and machine; do not invent target thresholds. |
+| M5.14 | TODO | Add low-overhead benchmark for healthy and degraded EKF/UKF paths | Report CPU/RAM, p95/p99 latency, scenario rates and machine; do not invent target thresholds. RK3588 provisional 10% one A55 average target, stretch 5%; measure complete enabled pipeline, not only filter. |
 | M5.15 | TODO | Close fault-tolerance acceptance and review remaining safety limitations | Evidence links, known failure modes, independent-reference trust and diagnostic uncertainty; navigation policy belongs to application. |
 
 ### M6 — Extended sensor and motion models
@@ -132,7 +132,7 @@ Milestone acceptance: Camera/relative odometry, pose/range/bearing models and in
 | M6.04 | TODO | Add complete planar camera odometry model including yaw when observable | Downward camera supports single-source operation only with metric scale and observable rotation. |
 | M6.05 | TODO | Add VIO and LiDAR odometry normalized adapters including reset/provenance semantics | Relative or absolute frames explicit; correlated upstream evidence checked. |
 | M6.05a | TODO | Implement optional low-cost LiDAR scan evidence processor | Typed ranges/angles/limits, finite/valid fraction and angular coverage; no false motion estimate or static/dynamic labeling from raw scan alone. |
-| M6.05b | TODO | Evaluate optional lightweight planar scan-to-scan odometry processor | RF2O first candidate; compare sparse geometric feature tracking, runtime/accuracy, license/API/footprint and covariance/degeneracy outputs. No map/loop closure, no mandatory IMU or wheel prior, track deskew/prior lineage. Keep external odometry path; split actual integration after candidate review and owner approval for substantial dependencies. |
+| M6.05b | TODO | Evaluate optional lightweight planar scan-to-scan odometry processor | RF2O first candidate; compare sparse geometric feature tracking, runtime/accuracy, license/API/footprint and covariance/degeneracy outputs. No map/loop closure, no mandatory IMU or wheel prior, track deskew/prior lineage. Keep external odometry path; split actual integration after candidate review and owner approval for substantial dependencies. GPLv3 upstream; separate ROS 2 process candidate only unless owner approves license compatibility; assess A55 CPU cost and permissive alternatives. |
 | M6.06 | TODO | Add known-landmark pose/ArUco observation model | Known landmark transform and uncertainty; ambiguous detection handled explicitly. |
 | M6.07 | TODO | Add UWB/range scalar nonlinear model with lever arm | Known anchor, correct Jacobian, singular range handling. |
 | M6.08 | TODO | Add bearing and absolute position models with angular residuals | Degenerate geometry explicitly handled; no forced triangulation. |
@@ -242,3 +242,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: refined sensor acquisition/quality design after owner feedback. Optional stock numeric processors for wheel, IMU, GNSS and LiDAR evidence; objective image/track metrics upstream, final trust computed by libodom. Added M3.02c, M6.05a–b, M6.08a, M6.09a–b. Optional full LiDAR registration dependency remains a review decision. Previous site CI 46207675535 green. No dev changes; next M2.06.
 
 - 2026-11-29: clarified optional local LiDAR odometry versus external SLAM. M6.05b evaluates RF2O/sparse feature tracking, no scan-to-map or loop closure; report uncertainty, lineage and degeneracy. No dev changes; M2.06 next.
+
+- 2026-11-29: prior LiDAR scope site CI 46208245582 passed. RF2O GPLv3 verified; no direct linkage pending licensing decision. Record provisional A55 resource profile in validation, benchmark under external SLAM load. No implementation changes; M2.06 next.

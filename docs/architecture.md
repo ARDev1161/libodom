@@ -38,3 +38,5 @@ Target SensorInstance owns an IDataSource lifecycle, configuration/state, measur
 Upstream nodes or optional stock ISourceProcessor modules produce physical observations/covariance and objective typed evidence. Core performs generic consistency, timing, uncertainty and final trust. Stock numeric modules handle common wheel/IMU/GNSS/LiDAR inputs without requiring custom user plugins; CV remains upstream and full scan registration separately optional. See [sensor producer contract](sensor_producer_contract.md).
 
 Optional local LiDAR processor estimates relative motion from consecutive scans only. External SLAM owns map-based localization, map construction and loop closure. Shared scans and fused motion priors must be reflected in provenance; do not feed dependent SLAM corrections back as independent local measurements.
+
+Default resource profile targets a fraction of one RK3588 Cortex-A55 core; bounded workloads, no compulsory heavy backend, density raster or per-source full estimator. See [validation](validation.md) for provisional CPU budget and measurements.
