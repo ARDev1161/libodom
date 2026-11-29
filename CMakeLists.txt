@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 project(libodom VERSION 0.1.0 LANGUAGES CXX)
 find_package(Eigen3 3.3 REQUIRED NO_MODULE)
-add_library(odom src/fusion.cpp src/planar_estimator.cpp src/planar_models.cpp src/backend_registry.cpp)
+add_library(odom src/fusion.cpp src/planar_estimator.cpp src/planar_motion_model.cpp src/planar_models.cpp src/backend_registry.cpp)
 target_link_libraries(odom PUBLIC Eigen3::Eigen)
 add_library(odom::odom ALIAS odom)
 option(LIBODOM_WITH_MHERB "Build the mherb EKF backend" ON)

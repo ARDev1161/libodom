@@ -1,10 +1,8 @@
 #pragma once
 #include "odom/fusion.hpp"
-#include <Eigen/Core>
+#include "odom/planar_motion_model.hpp"
 #include <functional>
 namespace odom {
-using PlanarState=Eigen::Matrix<double,6,1>; // odom x,y,yaw; body vx,vy,wz
-using PlanarCovariance=Eigen::Matrix<double,6,6>;
 struct LinearizedObservation {
     Eigen::VectorXd residual;
     Eigen::MatrixXd jacobian; // derivative of prediction
@@ -24,11 +22,7 @@ struct PlanarOptions {
     double initial_pose_variance{1e-9}; // local gauge, strictly positive for sigma-point filters
 };
 // Nonlinear callbacks are evaluated at arbitrary candidate states, not only at the
-// current mean. A future UKF adapter must handle circular residuals explicitly.
-struct MotionPrediction {
-    PlanarState state;
-    PlanarCovariance jacobian;
-};
+// current mean. Angular innovations use explicit periodic rows.
 using MotionFunction=std::function<MotionPrediction(const PlanarState&)>;
 using ObservationFunction=std::function<std::optional<LinearizedObservation>(const PlanarState&)>;
 class IPlanarFilter {
@@ -46,7 +40,10 @@ public:
 std::unique_ptr<const IPlanarFilter> make_mherb_ekf();
 class PlanarEstimator final : public IEstimatorBackend {
 public:
-    explicit PlanarEstimator(std::unique_ptr<const IPlanarFilter>,PlanarOptions={},PlanarModelRegistry=default_planar_models());
+    // Omitted/null motion model selects the existing constant-body-velocity default.
+    // Custom motion owns its noise parameters; PlanarOptions noise fields configure the default only.
+    explicit PlanarEstimator(std::unique_ptr<const IPlanarFilter>,PlanarOptions={},
+        PlanarModelRegistry=default_planar_models(),std::unique_ptr<const IMotionModel> motion=nullptr);
     const char* filter_name() const noexcept {return filter_->name();}
     bool supports(const SourceConfig&) const override;
     Status update(const ResolvedMeasurement&) override;
@@ -56,6 +53,7 @@ private:
     Status predict(Stamp,PlanarState&,PlanarCovariance&) const;
     std::unique_ptr<const IPlanarFilter> filter_;
     PlanarOptions options_;
+    std::unique_ptr<const IMotionModel> motion_;
     PlanarModelRegistry models_;
     PlanarState x_{PlanarState::Zero()};
     PlanarCovariance p_{PlanarCovariance::Zero()};

@@ -10,7 +10,29 @@ struct TF final:ITransformProvider{
         else if(c!="base")return std::nullopt;return t;
     }
 };
+// Test-only model deliberately uses double elapsed time to demonstrate injection.
+struct ScaledMotion final:IMotionModel{
+    std::unique_ptr<const IMotionModel> delegate=make_constant_body_velocity_model();
+    MotionPrediction transition(const PlanarState& x,double dt)const override{return delegate->transition(x,2.*dt);}
+    PlanarCovariance process_noise(const PlanarState& x,double dt)const override{return delegate->process_noise(x,2.*dt);}
+};
+void custom_motion_scenario(){
+#ifdef TEST_UKF
+    auto filter=make_mherb_ukf();
+#else
+    auto filter=make_mherb_ekf();
+#endif
+    PlanarEstimator estimator(std::move(filter),{},default_planar_models(),std::make_unique<ScaledMotion>());
+    SourceConfig cfg{"twist","wheel_planar_twist","base","odom"};
+    ResolvedMeasurement m{{{"twist",1},0,{},0,{.5,0.,0.},{.0001,0.,0.,0.,.0001,0.,0.,0.,.0001}},cfg,{},{}};
+    check(estimator.update(m)==Status::ok);
+    check(estimator.advance(100000000LL)==Status::ok);
+    auto e=estimator.snapshot();
+    check(std::abs(e.odom_from_base.translation[0]-.1)<.001);
+    check(std::abs(e.body_twist[0]-.5)<.001);
+}
 int main(){
+    custom_motion_scenario();
     BackendRegistry registry;
 #ifdef TEST_UKF
     check(register_mherb_ukf(registry)==Status::ok);

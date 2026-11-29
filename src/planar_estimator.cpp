@@ -10,11 +10,11 @@ double seconds(Stamp a,Stamp b){return static_cast<double>((static_cast<long dou
 bool positive(double x){return std::isfinite(x)&&x>0.;}
 bool finite(const PlanarState& x,const PlanarCovariance& p){return x.allFinite()&&p.allFinite()&&p.diagonal().minCoeff()>=-1e-10;}
 }
-PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,PlanarOptions o,PlanarModelRegistry m):filter_(std::move(filter)),options_(std::move(o)),models_(std::move(m)){
-    if(!filter_ || options_.reference_frame.empty() || !positive(options_.linear_accel_noise) ||
-       !positive(options_.angular_accel_noise)||!positive(options_.initial_velocity_variance)||
+PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,PlanarOptions o,PlanarModelRegistry m,std::unique_ptr<const IMotionModel> motion):filter_(std::move(filter)),options_(std::move(o)),motion_(std::move(motion)),models_(std::move(m)){
+    if(!filter_ || options_.reference_frame.empty() || !positive(options_.initial_velocity_variance)||
        !positive(options_.initial_pose_variance)||!positive(options_.validity_timeout)||!positive(options_.max_time_gap)||options_.max_time_gap>60.)
         throw std::invalid_argument("invalid planar options");
+    if(!motion_)motion_=make_constant_body_velocity_model(options_.linear_accel_noise,options_.angular_accel_noise);
     p_.topLeftCorner<3,3>().diagonal().setConstant(options_.initial_pose_variance);
     p_.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
 }
@@ -30,25 +30,11 @@ Status PlanarEstimator::predict(Stamp target,PlanarState& x,PlanarCovariance& p)
     int n=std::max(1,int(std::ceil(elapsed/.05)));
     double dt=elapsed/n;
     for(int i=0;i<n;++i){
-        MotionFunction motion=[dt](const PlanarState& state){
-            double mid=state(2)+.5*state(5)*dt,c=std::cos(mid),s=std::sin(mid);
-            double dx=(c*state(3)-s*state(4))*dt,dy=(s*state(3)+c*state(4))*dt;
-            MotionPrediction m{state,PlanarCovariance::Identity()};
-            auto& f=m.jacobian;
-            f(0,2)=-dy;f(1,2)=dx;f(0,3)=c*dt;f(0,4)=-s*dt;f(1,3)=s*dt;f(1,4)=c*dt;
-            f(0,5)=-dy*dt*.5;f(1,5)=dx*dt*.5;f(2,5)=dt;
-            m.state(0)+=dx;m.state(1)+=dy;m.state(2)+=state(5)*dt;
-            return m;
+        MotionFunction motion=[this,dt](const PlanarState& state){
+            return motion_->transition(state,dt);
         };
-        double mid=x(2)+.5*x(5)*dt,c=std::cos(mid),s=std::sin(mid);
-        PlanarCovariance q=PlanarCovariance::Zero();
-        Eigen::Matrix3d b=Eigen::Matrix3d::Identity(),d=Eigen::Matrix3d::Zero();
-        b(0,0)=c;b(0,1)=-s;b(1,0)=s;b(1,1)=c;
-        d(0,0)=d(1,1)=std::pow(options_.linear_accel_noise,2);d(2,2)=std::pow(options_.angular_accel_noise,2);
-        q.topLeftCorner<3,3>()=b*d*b.transpose()*(dt*dt*dt/3.);
-        q.topRightCorner<3,3>()=b*d*(dt*dt/2.);
-        q.bottomLeftCorner<3,3>()=q.topRightCorner<3,3>().transpose();
-        q.bottomRightCorner<3,3>()=d*dt;
+        const PlanarCovariance q=motion_->process_noise(x,dt);
+        if(!q.allFinite()||!q.isApprox(q.transpose(),1e-10))return Status::numerical_failure;
         auto result=filter_->predict(x,p,motion,q);
         if(result!=Status::ok)return result;
         x(2)=std::remainder(x(2),2.*std::acos(-1.));
