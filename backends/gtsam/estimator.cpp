@@ -18,7 +18,7 @@ PlanarModelRegistry graph_models(){
     auto all=default_planar_models();PlanarModelRegistry models;
     for(const auto* id:{"wheel_linear_speed","wheel_twist","wheel_planar_twist","gyro_z","gyro_xyz","flow_xy",
         "floor_flow_xy","metric_twist_se2","camera_twist_se2","vio_twist_se2","lidar_twist_se2","dynamic_twist_se2",
-        "nonholonomic_lateral"})models.emplace(id,all.at(id));
+        "nonholonomic_lateral","ahrs_yaw","absolute_position_xy"})models.emplace(id,all.at(id));
     return models;
 }
 struct Information {
@@ -58,6 +58,7 @@ public:
     }
     FrameId local_reference_frame()const override{return options_.reference_frame;}
     bool supports_adaptive_noise()const noexcept override{return true;}
+    TemporalCapabilities temporal_capabilities()const noexcept override{return {false,true,false};}
     bool supports(const SourceConfig& c)const override{
         const auto it=models_.find(c.model);
         return c.target==Target::local&&c.reference_frame==options_.reference_frame&&it!=models_.end()&&
@@ -69,16 +70,20 @@ public:
         if(!supports(c))return {};return models_.at(c.model).descriptor;
     }
     std::optional<BackendCapabilities> capabilities()const override{
-        BackendCapabilities c;c.state_layout=planar_state_layout;c.adaptive_noise=true;
+        BackendCapabilities c;c.state_layout=planar_state_layout;c.adaptive_noise=true;c.temporal=temporal_capabilities();
         c.outputs={BackendOutput::local_pose,BackendOutput::body_twist,BackendOutput::pose_covariance,
             BackendOutput::twist_covariance,BackendOutput::planar_observability};
         for(const auto& item:models_)c.measurement_models.push_back(item.first);
-        // Native delayed graph admission is M7.15, not exposed yet.
+        // Exact retained-key native historical updates, no rewind or interval support yet.
         return c;
     }
     Status update(const ResolvedMeasurement& m)override{return update_report(m).status;}
-    UpdateReport update_report(const ResolvedMeasurement& m)override{
+    UpdateReport update_report(const ResolvedMeasurement& m)override{return apply(m,false);}
+    UpdateReport update_late_report(const ResolvedMeasurement& m)override{return apply(m,true);}
+    UpdateReport apply(const ResolvedMeasurement& m,bool late){
         if(!supports(m.config)||m.measurement.start_stamp)return {Status::unsupported,{}};
+        if(late&&(!data_.stamp||m.measurement.stamp>=*data_.stamp||data_.held||
+                  !data_.window.node_count()))return {Status::history_unavailable,{}};
         const auto& model=models_.at(m.config.model);
         const auto n=model.descriptor.residual_dimension;
         const double max_scale=std::max(m.config.adaptive_noise?m.config.adaptive_noise->max_scale:1.,
@@ -107,28 +112,42 @@ public:
         }
         auto reject=[&](Status s){return UpdateReport{s,{},{},report};};
         auto next=data_;const auto t=m.measurement.stamp;
-        auto status=propagate(next,t);if(status!=Status::ok)return reject(status);
-        if(next.window.node_count()==0){
-            status=next.window.initialize(t,next.x,next.p);if(status!=Status::ok)return reject(status);
+        Status status=Status::ok;
+        PlanarState linearization=next.x;
+        if(late){
+            auto q=next.window.at(t);if(q.status!=Status::ok||!q.state)return reject(q.status);
+            linearization=q.state->x;
+        }else{
+            status=propagate(next,t);if(status!=Status::ok)return reject(status);
+            if(next.window.node_count()==0){
+                status=next.window.initialize(t,next.x,next.p);if(status!=Status::ok)return reject(status);
+            }
+            linearization=next.x;
         }
+        const Stamp live=late?*next.stamp:t;
         // Freeze normalized observation and exact acquisition-time transform.
         // The retained callback is independent of this estimator lifetime.
         ObservationFunction fn=[model,m](const PlanarState& x){return linearize_observation(model,m,x);};
-        auto prior=fn(next.x);
+        auto prior=fn(linearization);
         if(!prior)return reject(Status::unsupported);
         const Eigen::MatrixXd white=root.matrixL().solve(prior->jacobian);
         const PlanarCovariance info=white.transpose()*white;
         if(!info.allFinite())return reject(Status::numerical_failure);
         if(next.gap&&prior->jacobian.leftCols(3).norm()>1e-12)return reject(Status::history_unavailable);
         for(auto it=next.recent.begin();it!=next.recent.end();)
-            if(seconds(t,it->second.stamp)>it->second.timeout)it=next.recent.erase(it);else ++it;
+            if(seconds(live,it->second.stamp)>it->second.timeout)it=next.recent.erase(it);else ++it;
         if(!next.recent.count(m.config.id)&&next.recent.size()>=256)return reject(Status::queue_overflow);
         status=next.window.observe(t,std::move(fn),r);if(status!=Status::ok)return reject(status);
         auto q=next.window.latest();if(q.status!=Status::ok||!q.state)return reject(Status::numerical_failure);
-        next.x=q.state->x;next.p=q.state->p;next.stamp=t;
+        next.x=q.state->x;next.p=q.state->p;next.stamp=live;
         const double timeout=m.config.freshness_timeout_ns?std::min(options_.validity_timeout,double(*m.config.freshness_timeout_ns)*1e-9):options_.validity_timeout;
-        next.recent[m.config.id]={m.measurement.source.generation,t,info,model.descriptor.pseudo_observation,timeout};
-        if(!model.descriptor.pseudo_observation&&info.norm()>1e-12){next.last_update=t;next.held=false;}
+        const auto old=next.recent.find(m.config.id);
+        if(seconds(live,t)<=timeout&&(old==next.recent.end()||old->second.stamp<=t))
+            next.recent[m.config.id]={m.measurement.source.generation,t,info,model.descriptor.pseudo_observation,timeout};
+        if(!model.descriptor.pseudo_observation&&info.norm()>1e-12){
+            if(!next.last_update||t>*next.last_update)next.last_update=t;
+            if(!late)next.held=false;
+        }
         data_=std::move(next);return reject(Status::ok);
     }
     Status advance(Stamp t)override{
@@ -200,7 +219,7 @@ private:
 Status register_gtsam_fixed_lag(BackendRegistry& registry,GtsamWindowOptions w,PlanarOptions o){
     try{
         auto factory=[w,o]{return std::make_unique<Estimator>(w,o);};
-        return registry.add({"gtsam.fixed_lag",BackendFamily::fixed_lag,planar_state_layout,false,false,false,factory()->capabilities()},factory);
+        return registry.add({"gtsam.fixed_lag",BackendFamily::fixed_lag,planar_state_layout,false,true,false,factory()->capabilities()},factory);
     }catch(const std::invalid_argument&){return Status::invalid_configuration;}
 }
 }

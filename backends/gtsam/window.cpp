@@ -169,19 +169,20 @@ Status Window::append(Stamp stamp){
 }
 Status Window::observe(Stamp stamp,ObservationFunction fn,const Eigen::MatrixXd& r){
     if(!data_)return Status::uninitialized;
-    if(stamp!=data_->latest.stamp)return stamp<data_->latest.stamp?Status::out_of_order:Status::history_unavailable;
+    if(!data_->keys.count(stamp))return Status::history_unavailable;
     if(!fn||r.rows()<1||r.rows()>6||r.rows()!=r.cols()||!r.allFinite()||
        !r.isApprox(r.transpose(),1e-10)||Eigen::LLT<Eigen::MatrixXd>(r).info()!=Eigen::Success)
         return Status::invalid_measurement;
     try{
-        auto o=fn(data_->latest.x);
+        auto prior=at(stamp);if(prior.status!=Status::ok||!prior.state)return prior.status;
+        auto o=fn(prior.state->x);
         if(!o||o->residual.size()!=r.rows()||o->jacobian.rows()!=r.rows()||o->jacobian.cols()!=6||
            !o->residual.allFinite()||!o->jacobian.allFinite())return Status::invalid_measurement;
         auto next=std::make_shared<Data>(*data_);
         gtsam::NonlinearFactorGraph factors;
         factors.emplace_shared<ObservationFactor>(next->keys.at(stamp),std::move(fn),r);
         next->smoother.update(factors);
-        auto status=next->refresh(stamp,options_);if(status!=Status::ok)return status;
+        auto status=next->refresh(data_->latest.stamp,options_);if(status!=Status::ok)return status;
         data_=std::move(next);return Status::ok;
     }catch(const std::exception& e){
 #ifdef LIBODOM_GRAPH_TEST_DIAGNOSTICS

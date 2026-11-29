@@ -17,14 +17,40 @@ std::unique_ptr<IEstimatorBackend> create(){
     BackendRequirements req;req.state_layout=planar_state_layout;req.measurement_models={"wheel_twist","flow_xy","gyro_z"};
     req.outputs={BackendOutput::local_pose,BackendOutput::planar_observability};
     auto b=r.create("gtsam.fixed_lag",req);check(bool(b));
-    req.temporal=TemporalPolicy::fixed_lag;check(!r.create("gtsam.fixed_lag",req));return b;
+    req.temporal=TemporalPolicy::fixed_lag;check(bool(r.create("gtsam.fixed_lag",req)));return b;
+}
+void delayed(){
+    Fusion f("base",create(),std::make_shared<TF>());
+    SourceConfig vel{"v","wheel_planar_twist","base","odom"},pos{"p","absolute_position_xy","base","odom"},
+        yaw{"h","ahrs_yaw","base","odom"};
+    check(f.configure_sources({vel,pos,yaw})==Status::ok);
+    check(f.configure_temporal({TemporalPolicy::fixed_lag,64,0,200000000})==Status::ok);
+    auto velocity=[&](unsigned i){return f.submit({*f.source("v"),Stamp(i)*20000000,{},i,{.6,0.,0.},{.001,0.,0.,0.,.001,0.,0.,0.,.001}});};
+    auto position=[&](Stamp t,unsigned seq,double x){return f.submit({*f.source("p"),t,{},seq,{x,0.},{.000001,0.,0.,.000001}});};
+    for(unsigned i=0;i<=5;++i)check(velocity(i)==Status::ok);
+    auto before=f.snapshot();
+    check(position(40000000,0,.04)==Status::ok);
+    auto after=f.snapshot();check(after.stamp==before.stamp&&after.odom_from_base.translation[0]>before.odom_from_base.translation[0]+1e-5);
+    check(position(50000000,1,.05)==Status::history_unavailable);
+    check(f.snapshot().odom_from_base.translation==after.odom_from_base.translation);
+    check(position(60000000,1,.06)==Status::ok);
+    check(position(80000000,1,.08)==Status::duplicate);
+    check(f.submit({*f.source("h"),80000000,{},0,{.01},{.0001}})==Status::ok&&f.snapshot().stamp==100000000);
+    for(unsigned i=6;i<=20;++i)check(velocity(i)==Status::ok);
+    check(position(60000000,2,.06)==Status::history_unavailable);
+    auto live=f.snapshot();
+    check(f.advance(live.stamp+500000000)==Status::ok&&f.snapshot().trajectory_gap);
+    check(position(live.stamp,3,.2)==Status::history_unavailable);
+    check(position(live.stamp+500000000,3,.2)==Status::history_unavailable);
+    check(f.reset_timeline(ResetMode::reset_local_origin)==Status::ok);
 }
 int main(){
+    delayed();
     Fusion f("base",create(),std::make_shared<TF>());
     SourceConfig w{"w","wheel_twist","base","odom"},g{"g","gyro_z","base","odom"},fl{"f","flow_xy","flow","odom"};
     fl.noise_scale=2.;fl.report_uncertainty=true;
     auto bad=g;bad.innovation_gate_nis=9.;check(f.configure_sources({w,bad,fl})==Status::unsupported);
-    bad=g;bad.model="absolute_position_xy";check(f.configure_sources({w,bad,fl})==Status::unsupported);
+    bad=g;bad.model="anchor_range";check(f.configure_sources({w,bad,fl})==Status::unsupported);
     check(f.configure_sources({w,g,fl})==Status::ok);
     auto send=[&](const char* id,Stamp t,unsigned seq,std::vector<double> z){
         std::vector<double> r(z.size()*z.size());for(std::size_t i=0;i<z.size();++i)r[i*z.size()+i]=.0001;

@@ -12,7 +12,8 @@ struct GtsamWindowOptions {
     std::size_t max_nodes{256};
     std::size_t max_factor_slots{1024};
 };
-// Explicitly selected incremental graph backend. M7.14 instantaneous
-// metric twist/gyro/flow profile; no delayed or interval capability yet.
+// Explicit incremental graph backend: instantaneous metric twist/gyro/flow,
+// local absolute position/heading and native updates at retained exact stamps.
+// Joint interval factors follow separately.
 Status register_gtsam_fixed_lag(BackendRegistry&,GtsamWindowOptions={},PlanarOptions={});
 }
