@@ -95,7 +95,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install isolated build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libeigen3-dev libicu-dev libsimpleini-dev python3-colcon-common-extensions libfyaml-dev
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeigen3-dev libicu-dev libsimpleini-dev python3-venv libfyaml-dev
+          python3 -m venv "$RUNNER_TEMP/colcon-venv"
+          "$RUNNER_TEMP/colcon-venv/bin/pip" install colcon-common-extensions==0.3.0
+          echo "$RUNNER_TEMP/colcon-venv/bin" >> "$GITHUB_PATH"
       - uses: actions/cache@v4
         id: mrpt-cache
         with:
