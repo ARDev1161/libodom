@@ -19,4 +19,4 @@ Current IDs are wheel_twist (sensor-frame vx, wz), wheel_planar_twist (sensor-fr
 
 Model-specific uncertainty may depend on time, geometry, quality and context (e.g. floor-camera height). Optional source-local beliefs include timestamp, observed subspace, frame and lineage; partial observations remain partial. See [probabilistic fusion](probabilistic_fusion.md).
 
-Optional quality evidence and auxiliary context are distinct from motion observations; see [sensor producer contract](sensor_producer_contract.md) for typed metrics, sample identity and freshness. No raw sensor processing in core.
+Optional quality evidence and auxiliary context are distinct from motion observations; see [sensor producer contract](sensor_producer_contract.md) for typed metrics, sample identity and freshness. Typed raw numeric samples may pass through optional stock processors; no raw hardware or heavy perception processing in core.

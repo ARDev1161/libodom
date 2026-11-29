@@ -8,3 +8,5 @@ Current implementation supports individual add/remove/enable operations with gen
 Target per-source configuration adds optional data-source lifecycle, uncertainty model, independent-reference trust policy, evidence groups, configurable hysteresis and recovery, and typed timestamped context. No fixed universal fault thresholds; see [probabilistic fusion](probabilistic_fusion.md).
 
 A configured policy declares optional/required quality metric schemas, producer bindings and age limits. Unknown or missing quality is explicit; legacy sources remain supported. See [sensor producer contract](sensor_producer_contract.md).
+
+Target per-source configuration may select a stock numeric processor and declarative standard-message/metric mapping; no user-written plugin required for supported profiles. Metric semantics, calibration and validity remain explicit.

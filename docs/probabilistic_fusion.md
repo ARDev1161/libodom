@@ -29,7 +29,7 @@ Use peer reliability from a previous evaluation snapshot rather than simultaneou
 | VIO/SLAM | Track loss, loop closure/reset, scale/geometry degeneracy | Quality statistics, independent odometry and provenance; distinguish global correction from local motion. |
 | UWB/radio | NLOS, multipath, poor geometry | Quality/anchor consistency; preserve competing hypotheses rather than false precision. |
 
-Use typed optional context with time, validity and provenance; missing context must not masquerade as good quality. All sensor-specific raw processing and quality metric extraction belong upstream; core consumes normalized evidence via the [sensor producer contract](sensor_producer_contract.md). No raw image processing, scan matching, vibration analysis or object detection in libodom.
+Use typed optional context with time, validity and provenance; missing context must not masquerade as good quality. Sensor-specific numeric processing and objective metric extraction may use built-in optional processors; expensive image processing and full scan matching are outside the default core. Core consumes normalized evidence via the [sensor producer contract](sensor_producer_contract.md). Final trust is not delegated to producer scores.
 
 ## Probability densities and peaks
 
@@ -41,4 +41,4 @@ The default EKF/UKF returns a Gaussian approximation. Optional Gaussian Sum Filt
 
 ## Acceptance and sequencing
 
-First implement generic uncertainty/quality interfaces, chronology and independent trust policy with replay. Test known slip, contradictory independent peers, correlated witnesses, absence of peers, repeated/stale evidence, context changes, and recovery. After all extended sensor mechanisms exist, review per-model trust criteria and implement calibrated policies separately. Advanced multimodal estimation and diagnostic density sampling follow in M8. Benchmark CPU/RAM and latency against fixed-covariance baseline. Hardware-dependent thresholds require recorded data; no new sensor is mandatory in core.
+First implement generic uncertainty/quality interfaces, chronology and independent trust policy with replay. Test known slip, contradictory independent peers, correlated witnesses, absence of peers, repeated/stale evidence, context changes, and recovery. After all extended sensor mechanisms exist, review per-model trust criteria and implement calibrated policies separately. Built-in numeric processors and standard metric mappings avoid requiring custom plugins for common sensors. Advanced multimodal estimation and diagnostic density sampling follow in M8. Benchmark CPU/RAM and latency against fixed-covariance baseline. Hardware-dependent thresholds require recorded data; no new sensor is mandatory in core.

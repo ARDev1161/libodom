@@ -8,7 +8,7 @@
 - Last verified implementation: [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) success.
 - Pending CI for current step: none; documentation design update has its own site CI.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, M2.05 verified; owner-approved probabilistic trust and source architecture refinements recorded.
+- Last update: 2026-11-29, refined sensor processing boundary; current implementation pointer unchanged.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
 
 ## Execution protocol
@@ -67,6 +67,7 @@ Milestone acceptance: Atomic source changes, bounded queues, explicit late/overf
 | M3.02 | TODO | Define and implement source reset epoch and sequence restart | Reject stale handles/queued observations; replacement does not reset odom. |
 | M3.02a | TODO | Define IDataSource lifecycle and normalized callback contract inside SensorInstance | Transport-independent source ownership, start/stop/drain, source generation, timestamps and optional separate evidence input; preserve direct submit path. |
 | M3.02b | TODO | Implement SensorInstance data-source ownership and bounded callback handoff | In-memory/test source with lifecycle and stale callback rejection; ROS subscriptions remain in odom_ros2. |
+| M3.02c | TODO | Define optional ISourceProcessor and stock numeric processor composition | Transport-independent typed inputs, normalized observation/evidence outputs, bounded per-instance state and reset; direct normalized input remains; no mandatory new dependencies. |
 | M3.03 | TODO | Introduce bounded reorder queue with deterministic equal-stamp ordering | Configurable capacity/watermark; reject or report overflow; serialized writer. |
 | M3.04 | TODO | Add per-source freshness and timestamp/clock diagnostics | Last arrival vs measurement timestamps; no mixed clock domains; clear stale status. |
 | M3.05 | TODO | Define backend temporal capabilities and delay policy | Reject unsupported late observations explicitly; never pretend timestamp rewinding succeeded. |
@@ -130,14 +131,19 @@ Milestone acceptance: Camera/relative odometry, pose/range/bearing models and in
 | M6.03 | TODO | Add normalized floor optical-flow metric twist/delta adapter contract | Scale/height/texture/rotation quality and observed axes explicit; no raw CV in core. |
 | M6.04 | TODO | Add complete planar camera odometry model including yaw when observable | Downward camera supports single-source operation only with metric scale and observable rotation. |
 | M6.05 | TODO | Add VIO and LiDAR odometry normalized adapters including reset/provenance semantics | Relative or absolute frames explicit; correlated upstream evidence checked. |
+| M6.05a | TODO | Implement optional low-cost LiDAR scan evidence processor | Typed ranges/angles/limits, finite/valid fraction and angular coverage; no false motion estimate or static/dynamic labeling from raw scan alone. |
+| M6.05b | TODO | Review optional upstream LiDAR registration processor integration | Evaluate existing scan matcher, footprint/license and uncertainty/degeneracy outputs; keep external odometry path; ask owner before substantial new dependency/scope, split actual integration if approved. |
 | M6.06 | TODO | Add known-landmark pose/ArUco observation model | Known landmark transform and uncertainty; ambiguous detection handled explicitly. |
 | M6.07 | TODO | Add UWB/range scalar nonlinear model with lever arm | Known anchor, correct Jacobian, singular range handling. |
 | M6.08 | TODO | Add bearing and absolute position models with angular residuals | Degenerate geometry explicitly handled; no forced triangulation. |
+| M6.08a | TODO | Implement optional GNSS fix-to-local-position processor | Configured datum and local tangent frame, correct covariance convention, standard status/metadata, unknown metadata explicit; use reusable geodesy where appropriate, no RF processing. |
 | M6.09 | TODO | Add dynamic mount model requirements and one supported velocity case | Endpoint transforms and relative mount twist where needed; reject unavailable motion information. |
+| M6.09a | TODO | Implement optional encoder/joint numeric processor | Typed tick/angle/rate inputs, wheel geometry, time and wrap/reset handling, covariance and plausibility; compare to known synthetic motion, no mandatory current/contact. |
+| M6.09b | TODO | Implement optional IMU numeric evidence processor | Bounded rolling variance/vibration indicators, known-range saturation and timestamp checks, optional bias/context; no inference of rest from acceleration alone; spatial specific-force fusion remains M10.07. |
 | M6.10 | TODO | Add additional planar motion models: omnidirectional and Ackermann, with configurable uncertainty | Model selection independent of sensor type; tests with slip and compatible state layout. |
 | M6.11 | TODO | Run heterogeneous replay with multiple same-type sensors and landmark/range updates | Check geometry, epochs and supported capabilities; final M6 acceptance after M6.11a–b. |
-| M6.11a | TODO | Review model-specific trust evidence after extended sensors are implemented | Document producer profiles and required/optional metric definitions for wheel slip, LiDAR static geometry, optical height/texture, IMU saturation/vibration, VIO tracking, UWB NLOS; upstream nodes calculate metrics; core never performs raw signal processing. |
-| M6.11b | TODO | Implement selected configurable quality-to-trust mappings in bounded child steps | Split by source/model before implementation; each policy consumes upstream metrics only, with explicit validity, calibration assumptions, missing-context behavior and synthetic replay; no raw CV/signal analysis or unverified universal thresholds; close M6 after model-specific acceptance. |
+| M6.11a | TODO | Review model-specific trust evidence after extended sensors are implemented | Document producer profiles and required/optional metric definitions for wheel slip, LiDAR static geometry, optical height/texture, IMU saturation/vibration, VIO tracking, UWB NLOS; upstream or optional built-in numeric processors calculate objective metrics; core does not perform device-specific raw processing. |
+| M6.11b | TODO | Implement selected configurable quality-to-trust mappings in bounded child steps | Split by source/model before implementation; each policy consumes objective upstream or built-in processor metrics, with explicit validity, calibration assumptions, missing-context behavior and synthetic replay; no raw CV in core or unverified universal thresholds; close M6 after model-specific acceptance. |
 
 ### M7 — Optional advanced Gaussian and graph backend modules
 Milestone acceptance: Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy.
@@ -197,7 +203,7 @@ Milestone acceptance: Separate odom_ros2 integration, TF ownership, hardware rep
 | M9.03 | TODO | Create odom_ros2 repository/package only with owner approval or use existing authorized repo | If repo creation/permissions require user, mark BLOCKED; do not create unauthorized resources. |
 | M9.04 | TODO | Implement TF2 provider and normalized timestamp handling | Correct frames and timestamps; missing TF explicit. |
 | M9.05 | TODO | Implement configurable subscriptions for multiple odometry/twist/IMU sources | Dynamic instances, no fixed mandatory topic. |
-| M9.05a | TODO | Map optional upstream quality/context messages into generic evidence input | Prefer existing standard message mappings; versioned custom evidence message only if needed; timestamp/epoch matching, no metadata required for legacy sensors; no raw processing in ROS adapter. |
+| M9.05a | TODO | Map optional upstream quality/context messages into generic evidence input | Prefer existing standard message mappings; versioned custom evidence message only if needed; timestamp/epoch matching, no metadata required for legacy sensors; no raw device processing in ROS adapter; map standard numeric samples into optional built-in processors. |
 | M9.06 | TODO | Publish odometry, covariance, validity and source diagnostics | One owner per TF edge; no duplicate map/odom broadcaster. |
 | M9.07 | TODO | Connect runtime lifecycle/configuration and backend choices to ROS 2 | Atomic updates or explicit rejection, no silent switching. |
 | M9.08 | TODO | Add ROS 2 bag replay fixture and launch smoke | Recorded inputs, correct time semantics; no live robot commands. |
@@ -232,3 +238,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: M2.05 PASS, CI 46205179835 success and site CI 46205223453 success. Owner approved source-owned data acquisition, source-specific uncertainty, independent peer-based adaptive trust and multimodal probability diagnostics. New bounded substeps inserted without renumbering prior IDs. No implementation change; current next M2.06.
 
 - 2026-11-29: owner confirmed upstream sensor producers own raw processing and intrinsic quality extraction. Added sensor producer contract and two bounded integration steps M5.01a/M9.05a; clarified M6.11 policy scope. Prior design site CI 46207128271 green. No dev changes; next M2.06 unchanged.
+
+- 2026-11-29: refined sensor acquisition/quality design after owner feedback. Optional stock numeric processors for wheel, IMU, GNSS and LiDAR evidence; objective image/track metrics upstream, final trust computed by libodom. Added M3.02c, M6.05a–b, M6.08a, M6.09a–b. Optional full LiDAR registration dependency remains a review decision. Previous site CI 46207675535 green. No dev changes; next M2.06.

@@ -38,3 +38,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M2.05: [CI success](https://github.com/ARDev1161/libodom/actions/runs/46205179835). Owner-approved [probabilistic source fusion and adaptive trust](probabilistic_fusion.md) expands M2/M3/M5/M6/M8 with per-instance uncertainty, source acquisition, independent cross-validation, optional beliefs, forecast, Gaussian sum and diagnostic support maps; no implementation claimed by this design update. M2.06 next.
 
 - Owner-approved sensor producer boundary: [sensor producer contract](sensor_producer_contract.md). M3/M5/M6/M9 include typed optional quality evidence and legacy-compatible ROS mappings; no raw perception or sensor signal processing in core. Current implementation pointer unchanged (M2.06).
+
+- Refined [sensor producer contract](sensor_producer_contract.md): stock optional numeric processors for common typed sensor inputs, configurable objective metric mappings, no mandatory CV/scan-matching dependencies, and final trust evaluated by libodom. Actual optional LiDAR registration dependency subject to review. M2.06 unchanged.
