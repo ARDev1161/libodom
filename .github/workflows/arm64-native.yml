@@ -1,0 +1,78 @@
+name: Native ARM64 spatial and inertial
+on:
+  push:
+    branches: [dev, main]
+  pull_request:
+    branches: [dev, main]
+permissions:
+  contents: read
+jobs:
+  gtsam:
+    name: native ARM64 spatial and inertial
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev ninja-build
+      - uses: actions/cache/restore@v4
+        id: gtsam-cache
+        with:
+          path: ${{ runner.temp }}/gtsam-install
+          key: gtsam-4.3.0-71a25ca3-ubuntu24-arm64-gcc-v1
+      - uses: actions/checkout@v4
+        if: steps.gtsam-cache.outputs.cache-hit != 'true'
+        with:
+          repository: borglab/gtsam
+          ref: 71a25ca36c084cbad1f872e812d6d97fbadfdb05
+          path: external/gtsam
+          persist-credentials: false
+      - name: Build pinned standalone GTSAM
+        if: steps.gtsam-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          cmake -S external/gtsam -B "$RUNNER_TEMP/gtsam-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/gtsam-install" \
+            -DGTSAM_USE_SYSTEM_EIGEN=ON -DGTSAM_BUILD_UNSTABLE=OFF \
+            -DGTSAM_BUILD_TESTS=OFF -DGTSAM_BUILD_EXAMPLES_ALWAYS=OFF -DGTSAM_BUILD_TIMING_ALWAYS=OFF \
+            -DGTSAM_BUILD_PYTHON=OFF -DGTSAM_INSTALL_MATLAB_TOOLBOX=OFF \
+            -DGTSAM_USE_BOOST_FEATURES=OFF -DGTSAM_ENABLE_BOOST_SERIALIZATION=OFF \
+            -DGTSAM_WITH_TBB=OFF -DGTSAM_SUPPORT_NESTED_DISSECTION=OFF \
+            -DGTSAM_BUILD_WITH_MARCH_NATIVE=OFF -DGTSAM_BUILD_WITH_CCACHE=OFF \
+            -DGTSAM_BUILD_WITH_PRECOMPILED_HEADERS=OFF -DGTSAM_BUILD_WITH_WERROR=OFF
+          cmake --build "$RUNNER_TEMP/gtsam-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/gtsam-build"
+      - name: Cache built dependency before adapter tests
+        if: steps.gtsam-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/gtsam-install
+          key: gtsam-4.3.0-71a25ca3-ubuntu24-arm64-gcc-v1
+      - uses: actions/checkout@v4
+        with:
+          repository: strasdat/Sophus
+          ref: d0b7315a0d90fc6143defa54596a3a95d9fa10ec
+          path: external/sophus
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: joslo2345/kalman-cpp
+          ref: 1dc5c0db5810c6d1a42080155d0dd649b2e31f8d
+          path: external/linear-kalman
+          persist-credentials: false
+      - name: Configure pinned native ARM64 profile
+        shell: bash
+        run: |
+          du -sh "$RUNNER_TEMP/gtsam-install"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/gtsam-install/lib:$RUNNER_TEMP/gtsam-install/lib64:${LD_LIBRARY_PATH:-}"
+          find "$RUNNER_TEMP/gtsam-install" -name "libcephes-gtsam.so*"
+          test "$(uname -m)" = aarch64
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/gtsam-install" \
+            -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_SPATIAL_MOTION=ON -DLIBODOM_WITH_SPATIAL_GAUSSIAN=ON \
+            -DLIBODOM_WITH_INERTIAL_MOTION=ON -DFETCHCONTENT_FULLY_DISCONNECTED=ON \
+            -DLIBODOM_SOPHUS_SOURCE_DIR="$PWD/external/sophus" \
+            -DLIBODOM_LINEAR_KF_INCLUDE_DIR="$PWD/external/linear-kalman/include"
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          readelf -h build/inertial_replay | grep -E 'Machine:.*AArch64'
+          ctest --test-dir build -V -R 'spatial_replay|inertial_replay'
+
