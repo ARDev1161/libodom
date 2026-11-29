@@ -38,6 +38,8 @@ backends
 mrpt_backend_review
 mrpt_particles_review
 gaussian_sum_review
+ros2_integration
+operator_validation
 linear_ckf_review
 imm_backend_review
 gtsam_backend_review
