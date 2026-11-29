@@ -12,3 +12,9 @@ Planar motion is independently injectable via `IMotionModel` (transition/Jacobia
 Project-authored code is licensed under [Apache-2.0](LICENSE). Third-party components retain their original licenses; see [THIRD_PARTY.md](THIRD_PARTY.md). RF2O is GPLv3 and is not linked or bundled into libodom; future optional integration will use a separate ROS 2 executable.
 
 Motion selection: `auto models=odom::default_motion_models(); auto motion=models.create("planar.constant_body_velocity");` Check the result before passing it to PlanarEstimator; null from the registry means selection failed, while an omitted/null constructor argument intentionally selects the default. Register custom factories with explicit `planar6` layout; incompatible declared or actual layouts are rejected. No runtime switching of an active posterior.
+
+## Runnable example
+Build with default EKF (or enable UKF with `-DLIBODOM_WITH_MHERB_UKF=ON`). Run `./build/odom_planar_example mherb.ekf` or `./build/odom_planar_example mherb.ukf`. Install executable via `cmake --install build --prefix /tmp/libodom-example`. Core package export is planned separately. This is a synthetic one-second straight-line example, not hardware validation.
+
+## Source configuration
+`configure_sources` atomically replaces the full desired source set. Unchanged configurations retain their handle and diagnostics. Changed configurations and explicit `reset_source` issue a fresh generation; stale handles are rejected and sequence numbering can restart. Pose/posterior and the global time cursor are not reset. Changes apply only at serialized caller boundaries. `config_revision()` identifies successful configuration changes; a failed/no-op transaction does not increment it. Source transport lifecycles and delayed replay are not implemented yet.

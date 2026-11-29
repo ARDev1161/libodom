@@ -27,6 +27,11 @@ public:
     // Serialized caller contract: no concurrent calls in M1.
     Fusion(FrameId base, std::unique_ptr<IEstimatorBackend> backend,
            std::shared_ptr<const ITransformProvider> transforms);
+    // Replace the entire source configuration atomically. Identical entries retain
+    // identity/diagnostics; changed entries get a new generation and fresh sequence.
+    Status configure_sources(const std::vector<SourceConfig>&);
+    Status reset_source(const SourceId&);
+    std::uint64_t config_revision() const noexcept {return config_revision_;}
     Status add_source(const SourceConfig&);
     Status remove_source(const SourceId&);
     Status set_enabled(const SourceId&, bool);
@@ -46,6 +51,7 @@ private:
     std::shared_ptr<const ITransformProvider> transforms_;
     std::map<SourceId, Entry> sources_;
     std::uint64_t next_generation_{1};
+    std::uint64_t config_revision_{0};
     std::optional<Stamp> cursor_;
 };
 } // namespace odom

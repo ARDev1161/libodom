@@ -35,6 +35,15 @@ bool valid_measurement(const Measurement& m, const std::optional<MeasurementDesc
     }
     return true;
 }
+bool valid_config(const SourceConfig& c) {
+    return !c.id.empty()&&!c.model.empty()&&!c.sensor_frame.empty()&&!c.reference_frame.empty()&&
+        std::isfinite(c.noise_scale)&&c.noise_scale>0.;
+}
+bool same_config(const SourceConfig& a,const SourceConfig& b){
+    return a.id==b.id&&a.model==b.model&&a.sensor_frame==b.sensor_frame&&a.reference_frame==b.reference_frame&&
+        a.target==b.target&&a.enabled==b.enabled&&a.noise_scale==b.noise_scale&&
+        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty;
+}
 bool valid_transform(const Transform& t) {
     double norm=0;
     for (double x:t.translation) if (!std::isfinite(x)) return false;
@@ -47,32 +56,63 @@ Fusion::Fusion(FrameId base, std::unique_ptr<IEstimatorBackend> backend,
     : base_(std::move(base)), backend_(std::move(backend)), transforms_(std::move(transforms)) {
     if(base_.empty() || !backend_ || !transforms_) throw std::invalid_argument("invalid fusion dependencies");
 }
-Status Fusion::add_source(const SourceConfig& c) {
-    if(c.id.empty() || c.model.empty() || c.sensor_frame.empty() ||
-       c.reference_frame.empty() || !std::isfinite(c.noise_scale) ||
-       c.noise_scale<=0 || sources_.count(c.id) ||
-       next_generation_==std::numeric_limits<std::uint64_t>::max()) return Status::invalid_configuration;
-    if(!backend_->supports(c)) return Status::unsupported;
-    SourceDiagnostics d; d.source={c.id,next_generation_++}; d.enabled=c.enabled;
-    sources_.emplace(c.id,Entry{c,d,std::nullopt});
+Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
+    std::map<SourceId,Entry> candidate;
+    auto generation=next_generation_;
+    bool changed=configs.size()!=sources_.size();
+    for(const auto& c:configs){
+        if(!valid_config(c)||candidate.count(c.id))return Status::invalid_configuration;
+        if(!backend_->supports(c))return Status::unsupported;
+        auto old=sources_.find(c.id);
+        if(old!=sources_.end()&&same_config(c,old->second.config)){
+            candidate.emplace(c.id,old->second);
+            continue;
+        }
+        if(generation==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
+        SourceDiagnostics d;d.source={c.id,generation++};d.enabled=c.enabled;
+        if(old!=sources_.end()){
+            d.accepted=old->second.diag.accepted;d.rejected=old->second.diag.rejected;
+        }
+        candidate.emplace(c.id,Entry{c,d,std::nullopt});changed=true;
+    }
+    if(!changed)return Status::ok;
+    if(config_revision_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
+    sources_.swap(candidate);next_generation_=generation;++config_revision_;
     return Status::ok;
 }
-Status Fusion::remove_source(const SourceId& id) {
-    return sources_.erase(id) ? Status::ok : Status::unknown_source;
-}
-Status Fusion::set_enabled(const SourceId& id,bool enabled) {
+Status Fusion::reset_source(const SourceId& id){
     auto it=sources_.find(id);
-    if(it==sources_.end()) return Status::unknown_source;
+    if(it==sources_.end())return Status::unknown_source;
+    if(next_generation_==std::numeric_limits<std::uint64_t>::max()||
+       config_revision_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
     auto& e=it->second;
-    if(e.config.enabled==enabled) return Status::ok;
-    if(next_generation_==std::numeric_limits<std::uint64_t>::max()) return Status::invalid_configuration;
-    e.config.enabled=enabled;
-    e.diag.enabled=enabled;
     e.diag.source.generation=next_generation_++;
-    e.last_sequence.reset();
-    e.diag.last_accepted_stamp.reset();
-    e.diag.last_status=Status::ok;
+    e.last_sequence.reset();e.diag.last_accepted_stamp.reset();e.diag.last_status=Status::ok;
+    ++config_revision_;
     return Status::ok;
+}
+Status Fusion::add_source(const SourceConfig& c){
+    if(sources_.count(c.id))return Status::invalid_configuration;
+    std::vector<SourceConfig> configs;configs.reserve(sources_.size()+1);
+    for(const auto& entry:sources_)configs.push_back(entry.second.config);
+    configs.push_back(c);return configure_sources(configs);
+}
+Status Fusion::remove_source(const SourceId& id){
+    if(!sources_.count(id))return Status::unknown_source;
+    std::vector<SourceConfig> configs;configs.reserve(sources_.size()-1);
+    for(const auto& entry:sources_)if(entry.first!=id)configs.push_back(entry.second.config);
+    return configure_sources(configs);
+}
+Status Fusion::set_enabled(const SourceId& id,bool enabled){
+    auto it=sources_.find(id);
+    if(it==sources_.end())return Status::unknown_source;
+    if(it->second.config.enabled==enabled)return Status::ok;
+    std::vector<SourceConfig> configs;configs.reserve(sources_.size());
+    for(const auto& entry:sources_){
+        configs.push_back(entry.second.config);
+        if(entry.first==id)configs.back().enabled=enabled;
+    }
+    return configure_sources(configs);
 }
 std::optional<SourceHandle> Fusion::source(const SourceId& id) const {
     auto it=sources_.find(id);
