@@ -111,4 +111,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M6.06–08 implementation: surveyed landmark, scalar slant range, horizontal bearing, local absolute position; [f4cc068](https://github.com/ARDev1161/libodom/commit/f4cc06879bc5edf925d4514fc99a4d07bf50f619); [CI 46262289590](https://github.com/ARDev1161/libodom/actions/runs/46262289590) success (all six jobs). Next M6.08a.
 
-- M6.08a optional GNSS processor implemented: [67a0962](https://github.com/ARDev1161/libodom/commit/67a0962e38f7f488ba6b9ac24b10567918f83628); [CI 46262623839](https://github.com/ARDev1161/libodom/actions/runs/46262623839) pending. M6.09 after green.
+- M6.08a optional GNSS processor implemented: [67a0962](https://github.com/ARDev1161/libodom/commit/67a0962e38f7f488ba6b9ac24b10567918f83628); [CI 46262623839](https://github.com/ARDev1161/libodom/actions/runs/46262623839) success (all seven jobs). M6.09 next.
+
+- M6.09 moving-mount twist implementation: [15fc512](https://github.com/ARDev1161/libodom/commit/15fc512498a11824c8aecbf3671806d02b6c9e50); [CI 46263030745](https://github.com/ARDev1161/libodom/actions/runs/46263030745) pending. M6.09a/b after green.
