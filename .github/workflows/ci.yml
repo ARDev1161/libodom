@@ -105,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [IEKF, EKF, PARTICLES]
+        variant: [IEKF, EKF, PARTICLES, MIXTURE]
     name: mrpt (${{ matrix.variant }}-only)
     steps:
       - uses: actions/checkout@v4
@@ -120,7 +120,7 @@ jobs:
         id: mrpt-cache
         with:
           path: ${{ runner.temp }}/mrpt-install
-          key: mrpt-bayes-3.6.2-2fddfe438-ubuntu24-gcc-v1
+          key: ${{ matrix.variant == 'MIXTURE' && 'mrpt-poses-3.6.2-2fddfe438-ubuntu24-gcc-v1' || 'mrpt-bayes-3.6.2-2fddfe438-ubuntu24-gcc-v1' }}
       - uses: actions/checkout@v4
         if: steps.mrpt-cache.outputs.cache-hit != 'true'
         with:
@@ -128,19 +128,19 @@ jobs:
           ref: 2fddfe438c0de9b83229a51d3474ca3af070041c
           path: external/mrpt
           persist-credentials: false
-      - name: Build pinned Bayes dependency closure only
+      - name: Build pinned MRPT dependency closure only
         if: steps.mrpt-cache.outputs.cache-hit != 'true'
         shell: bash
         run: |
           git -C external/mrpt submodule update --init modules/mrpt_config/3rdparty/simpleini modules/mrpt_math/3rdparty/nanoflann modules/mrpt_containers/3rdparty/libfyaml
           cd "$RUNNER_TEMP"
-          colcon --log-base mrpt-log build --base-paths "$GITHUB_WORKSPACE/external/mrpt/modules" --packages-up-to mrpt_bayes --merge-install --install-base "$RUNNER_TEMP/mrpt-install" --build-base mrpt-build --parallel-workers 2 --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_DISABLE_FIND_PACKAGE_pybind11=ON
+          colcon --log-base mrpt-log build --base-paths "$GITHUB_WORKSPACE/external/mrpt/modules" --packages-up-to ${{ matrix.variant == 'MIXTURE' && 'mrpt_poses' || 'mrpt_bayes' }} --merge-install --install-base "$RUNNER_TEMP/mrpt-install" --build-base mrpt-build --parallel-workers 2 --cmake-args -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_DISABLE_FIND_PACKAGE_pybind11=ON
       - name: Cache successfully built dependency closure
         if: steps.mrpt-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
           path: ${{ runner.temp }}/mrpt-install
-          key: mrpt-bayes-3.6.2-2fddfe438-ubuntu24-gcc-v1
+          key: ${{ matrix.variant == 'MIXTURE' && 'mrpt-poses-3.6.2-2fddfe438-ubuntu24-gcc-v1' || 'mrpt-bayes-3.6.2-2fddfe438-ubuntu24-gcc-v1' }}
       - name: Configure and build selected MRPT adapter
         shell: bash
         run: |
@@ -149,7 +149,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/mrpt-install" -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_MHERB_UKF=OFF -DLIBODOM_WITH_MRPT_${{ matrix.variant }}=ON
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure
-          ctest --test-dir build -V -R 'mrpt_gaussian|mrpt_particles|heterogeneous_replay|fault_replay'
+          ctest --test-dir build -V -R 'mrpt_gaussian|mrpt_particles|mrpt_mixture|heterogeneous_replay|fault_replay'
 
   gtsam:
     name: gtsam (dependency-only)
