@@ -185,3 +185,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - fde8c371 noninertial draft native 22/22, ARM64 spatial 58/58, ideal 10s replay verified. Conditional inertial candidate uses existing GTSAM Combined IMU plus kalman-cpp, 15D numerical prediction/correction submitted f63538f; CI pending, no lifecycle or M10 merge/acceptance.
 
 - Inertial numeric draft f63538f isolated 17/17; standalone lifecycle and noisy inertial replay in 11a18d4 pending. No Fusion integration, M10 merge or gate acceptance.
+
+- 30fec05 corrected inertial replay, isolated 19/19, noisy final error 8.6mm vs raw 5.656m in fixed synthetic fixture. 4eb0ec6 common Fusion inertial process-interval adapter pending CI; Holistic Fusion transaction blocker confirmed. No M10 acceptance or merge.
