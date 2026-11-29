@@ -10,7 +10,7 @@ bool known(BackendOutput o){
     switch(o){
     case BackendOutput::local_pose:case BackendOutput::body_twist:case BackendOutput::pose_covariance:
     case BackendOutput::twist_covariance:case BackendOutput::planar_observability:case BackendOutput::forecast:
-    case BackendOutput::multiple_hypotheses:case BackendOutput::offline_trajectory:case BackendOutput::motion_modes:return true;
+    case BackendOutput::multiple_hypotheses:case BackendOutput::offline_trajectory:case BackendOutput::motion_modes:case BackendOutput::spatial_observability:return true;
     }
     return false;
 }

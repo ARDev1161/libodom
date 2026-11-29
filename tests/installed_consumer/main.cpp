@@ -10,6 +10,7 @@
 #include <odom/global_hypotheses.hpp>
 #include <odom/spatial_motion.hpp>
 #include <odom/spatial_gaussian.hpp>
+#include <odom/backends/spatial.hpp>
 #include <stdexcept>
 using namespace odom;
 void require(Status s){if(s!=Status::ok)throw std::runtime_error("installed backend registration");}
@@ -17,6 +18,7 @@ int main(){
     BackendRegistry registry;
 #ifdef HAS_spatial_gaussian
     if(predict_spatial_gaussian(SpatialGaussianPosterior{},.1).status!=Status::ok)return 1;
+    require(register_spatial_gaussian(registry));
 #endif
 #ifdef HAS_spatial_motion
     auto spatial=predict_spatial_constant_twist(SpatialState{},.1);

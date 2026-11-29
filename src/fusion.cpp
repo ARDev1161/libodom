@@ -701,6 +701,8 @@ PairConsistency Fusion::compare_sources(const SourceId& a,const SourceId& b,doub
 }
 Status Fusion::configure_pose_history(PoseHistoryOptions o){
     if(o.capacity&&backend_->local_reference_frame().empty())return Status::unsupported;
+    if(auto c=backend_->capabilities();o.capacity&&c&&std::find(c->outputs.begin(),c->outputs.end(),BackendOutput::spatial_observability)!=c->outputs.end())
+        return Status::unsupported; // existing history interpolator is planar only
     const auto s=local_pose_history_.configure(o);
     if(s==Status::ok)record_local_pose();
     return s;
@@ -724,6 +726,8 @@ LocalPoseQuery Fusion::local_for_global(Stamp t)const{
 }
 Status Fusion::configure_global_alignment(std::unique_ptr<GlobalAlignment> alignment){
     if(alignment&&backend_->local_reference_frame().empty())return Status::unsupported;
+    if(auto c=backend_->capabilities();alignment&&c&&std::find(c->outputs.begin(),c->outputs.end(),BackendOutput::spatial_observability)!=c->outputs.end())
+        return Status::unsupported; // do not project a spatial pose into planar alignment
     global_alignment_=std::move(alignment);return Status::ok;
 }
 Status Fusion::submit_global_pose(AbsolutePlanarPose z,bool relocalize){
