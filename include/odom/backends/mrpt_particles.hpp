@@ -19,17 +19,27 @@ struct GlobalParticleMotion {
     EvidenceId evidence;
     std::array<double,3> delta{}; // additive x/y/yaw in start base frame
     std::array<double,9> covariance{};
+    std::vector<EvidenceId> upstream_evidence;
 };
 struct GlobalObservationKey {
     Stamp stamp{};
     std::uint64_t timeline_epoch{};
     FrameId map_frame,base_frame;
     EvidenceId evidence;
+    std::vector<EvidenceId> upstream_evidence;
+};
+// Calibrated Gaussian good/fault measurement model (on R, metres).
+// Bias is additive to predicted range in the fault branch; both component
+// PDFs include their own normalization. Caller owns calibration.
+struct RangeFaultModel {
+    double good_probability{};
+    double bias{},variance{};
 };
 struct GlobalRangeObservation {
     GlobalObservationKey key;
     std::array<double,3> map_anchor{},base_sensor{};
     double range{},variance{}; // fixed surveyed anchor, metres and metres squared
+    std::optional<RangeFaultModel> fault;
 };
 struct GlobalLandmarkCandidate {
     std::array<double,3> map_pose{};

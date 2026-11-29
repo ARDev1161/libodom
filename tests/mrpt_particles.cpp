@@ -47,6 +47,20 @@ int main(){
     auto q=radio.posterior_at({0,1,"map","base",32});
     check(q.posterior&&!q.posterior->observed_axes[2]);
     fp.evidence.sequence=3;fp.stamp=1;check(radio.observe(fp)==Status::history_unavailable);
+    GlobalParticleEstimator robust(GlobalParticleOptions{512,1000000000,0,1729});
+    check(robust.initialize(p)==Status::ok);
+    GlobalRangeObservation rr{{0,1,"map","base",{"range-derived",1,1},{{"raw-shared",1,1}}},{-5,0,0},{0,0,0},0,.01};
+    rr.fault=RangeFaultModel{.2,0,10000};
+    check(robust.observe(rr)==Status::ok);
+    auto rw=query(robust,0);double right=0;for(const auto& h:rw)if(h.map_pose[0]>0)right+=h.weight;
+    check(right>0.001&&right<.5); // calibrated broad fault branch preserves some alternative mass
+    auto copy=rr;copy.key.evidence={"other-derived",1,1};
+    check(robust.observe(copy)==Status::duplicate);
+    copy.key.upstream_evidence={{"raw-new",1,1}};copy.fault->good_probability=-1;
+    check(robust.observe(copy)==Status::invalid_measurement);
+    copy.fault->good_probability=0;check(robust.observe(copy)==Status::ok); // rejected transaction did not consume ID
+    fp.stamp=0;fp.evidence={"different-radio",1,1};fp.upstream_evidence={{"raw-shared",1,1}};
+    check(robust.observe(fp)==Status::duplicate);
     a.reset();check(a.posterior_at({0,1,"map","base",32}).status==Status::uninitialized);
     check(a.initialize(p)==Status::ok);
 }
