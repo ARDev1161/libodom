@@ -113,4 +113,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M6.08a optional GNSS processor implemented: [67a0962](https://github.com/ARDev1161/libodom/commit/67a0962e38f7f488ba6b9ac24b10567918f83628); [CI 46262623839](https://github.com/ARDev1161/libodom/actions/runs/46262623839) success (all seven jobs). M6.09 next.
 
-- M6.09 moving-mount twist implementation: [15fc512](https://github.com/ARDev1161/libodom/commit/15fc512498a11824c8aecbf3671806d02b6c9e50); [CI 46263030745](https://github.com/ARDev1161/libodom/actions/runs/46263030745) pending. M6.09a/b after green.
+- M6.09 moving-mount twist implementation: [15fc512](https://github.com/ARDev1161/libodom/commit/15fc512498a11824c8aecbf3671806d02b6c9e50); [CI 46263030745](https://github.com/ARDev1161/libodom/actions/runs/46263030745) attempt 2 success (all seven jobs).
+
+- M6.09a/b optional encoder and IMU numerical processors: [3cd4321](https://github.com/ARDev1161/libodom/commit/3cd432108542ff9439361b30c634e8180225a087); [CI 46264296604](https://github.com/ARDev1161/libodom/actions/runs/46264296604) pending. M6.10 after green.
