@@ -191,3 +191,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Inertial Fusion adapter 4eb0ec6 isolated 20/20, ARM64 planar/spatial regression 2/2. Full facade trajectory equivalence a5604cc pending; no M10 merge or acceptance.
 
 - Full facade inertial replay a5604cc isolated 20/20, native GTSAM AArch64 CI submitted 0161988; M10 draft not merged.
+
+- 0161988 full native and QEMU regression green; 3f183c0 external rigid mount isolated 20/20, 018fd3a rotated core IMU and native ARM64 CI pending. M10 still draft.
