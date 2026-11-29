@@ -47,6 +47,7 @@ struct SourceConfig {
     bool report_uncertainty{false};
     std::shared_ptr<const ISourceBeliefProvider> belief_provider;
     Stamp belief_horizon_ns{1000000000};
+    std::optional<Stamp> max_interval_ns; // optional producer-specific duration bound
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct EvidenceId {

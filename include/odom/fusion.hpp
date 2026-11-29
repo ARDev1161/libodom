@@ -126,6 +126,7 @@ private:
         SourceProvenance lineage;
         std::optional<ResolvedMeasurement> latest_comparable;
         std::optional<std::uint64_t> cross_sample_sequence;
+        std::optional<Stamp> interval_floor; // generation/config activation boundary
     };
     static void note_receipt(Entry&,const Measurement&);
     static Status reject_input(Entry&,Status);

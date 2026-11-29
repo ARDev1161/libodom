@@ -76,6 +76,11 @@ PlanarModelRegistry default_planar_models() {
     add("gyro_z",Kind::gyro_z,{C::angular_z});
     add("gyro_xyz",Kind::gyro_xyz,{C::angular_x,C::angular_y,C::angular_z});
     add("flow_xy",Kind::flow,{C::velocity_x,C::velocity_y});
+    add("floor_flow_xy",Kind::flow,{C::velocity_x,C::velocity_y});
+    // Same physical model, explicit producer-facing identifiers; all three
+    // quantities must actually be measured in metric sensor coordinates.
+    for(const auto* id:{"metric_twist_se2","camera_twist_se2","vio_twist_se2","lidar_twist_se2"})
+        add(id,Kind::twist,{C::velocity_x,C::velocity_y,C::angular_z});
     add("ahrs_yaw",Kind::heading,{C::heading},{0},ObservationFrame::aligned_reference);
     // Opt-in source at the axle/control frame: finite variance, never a hard zero.
     add("nonholonomic_lateral",Kind::lateral_constraint,{C::velocity_y});

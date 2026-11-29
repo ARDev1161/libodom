@@ -3,8 +3,8 @@
 #include <algorithm>
 #include <cmath>
 namespace odom {
-enum class ObservationComponent { position_x, position_y, heading, velocity_x, velocity_y, velocity_z, angular_x, angular_y, angular_z };
-enum class ObservationFrame { sensor, aligned_reference };
+enum class ObservationComponent { position_x, position_y, heading, velocity_x, velocity_y, velocity_z, angular_x, angular_y, angular_z, relative_x, relative_y, relative_yaw };
+enum class ObservationFrame { sensor, aligned_reference, start_sensor };
 enum class ObservationTime { instantaneous, interval };
 struct MeasurementDescriptor {
     std::size_t payload_dimension{};
@@ -18,6 +18,7 @@ struct MeasurementDescriptor {
     bool direct_component_payload{false}; // raw values in stated component order and frame; opt in for cross-source comparison
 };
 inline bool valid_descriptor(const MeasurementDescriptor& d) {
+    if(d.frame==ObservationFrame::start_sensor&&d.time!=ObservationTime::interval)return false;
     if(!d.payload_dimension||d.payload_dimension>64||!d.residual_dimension||d.residual_dimension>64||
        d.components.size()!=d.residual_dimension||d.state_layout.empty())return false;
     for(std::size_t i=0;i<d.periodic_rows.size();++i){

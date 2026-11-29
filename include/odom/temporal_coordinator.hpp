@@ -14,6 +14,7 @@ struct TemporalOptions {
 struct TemporalCapabilities {
     bool delayed_replay{false};
     bool fixed_lag{false};
+    bool joint_intervals{false}; // actual two-endpoint joint uncertainty, not merely delayed replay
 };
 struct TemporalOutcome {
     SourceHandle source;

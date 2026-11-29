@@ -1,4 +1,5 @@
 #include "odom/backends/mherb.hpp"
+#include "odom/metric_motion.hpp"
 #include <cmath>
 #include <Eigen/Cholesky>
 #include <stdexcept>
@@ -181,7 +182,28 @@ void conditioning_scenario(){
     check(good.advance(6000000000LL)==Status::ok&&good.snapshot().stamp==6000000000LL);
     check(good.snapshot().prediction_held&&good.snapshot().trajectory_gap);
 }
+void metric_camera_scenario(){
+    Fusion f("base",std::make_unique<PlanarEstimator>(selected_filter()),std::make_shared<TF>());
+    check(f.add_source({"delta",relative_pose_model,"base","odom"})==Status::unsupported);
+    SourceConfig c{"camera","camera_twist_se2","base","odom"};
+    check(f.add_source(c)==Status::ok);
+    MetricMotionSample sample;sample.source=*f.source("camera");sample.sensor_frame="base";sample.reference_frame="odom";
+    sample.kind=MetricMotionKind::complete_twist;sample.metric_scale_known=true;sample.rotation_observed=true;
+    sample.value={.5,0.,.4};sample.covariance={.0001,0.,0.,0.,.0001,0.,0.,0.,.0001};
+    for(unsigned i=0;i<=100;++i){sample.stamp=i*10000000LL;sample.sequence=i;
+        auto z=normalize_metric_motion(sample,c);check(z.status==Status::ok&&f.submit(*z.observation)==Status::ok);}
+    auto e=f.snapshot();check(e.local_valid&&std::abs(e.body_twist[5]-.4)<.001);
+    check(std::abs(e.odom_from_base.translation[0]-.5*std::sin(.4)/.4)<.01);
+    check(std::abs(e.odom_from_base.translation[1]-.5*(1.-std::cos(.4))/.4)<.01);
+    auto v=c;v.id="vio";v.model="vio_twist_se2";
+    auto l=c;l.id="lidar";l.model="lidar_twist_se2";
+    auto p=std::make_shared<SourceProvenance>();p->complete=true;p->physical_sources={"camera"};v.provenance=p;c.provenance=p;
+    check(f.configure_sources({c,v,l})==Status::correlated_evidence);
+    check(f.configure_sources({c,l})==Status::ok);
+    sample.source=*f.source("lidar");auto z=normalize_metric_motion(sample,l);check(z.status==Status::ok&&f.submit(*z.observation)==Status::ok);
+}
 int main(){
+    metric_camera_scenario();
     measurement_policy_scenario();
     lateral_constraint_scenario();
     nominal_replay(0.,0.,0.);
