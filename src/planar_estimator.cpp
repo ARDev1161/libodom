@@ -74,7 +74,8 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     if(!supports(m.config)||m.measurement.start_stamp)return {Status::unsupported,{}};
     const auto& model=models_.at(m.config.model);
     const auto n=model.descriptor.residual_dimension;
-    if(!matches_descriptor(m.measurement,model.descriptor)||!positive(m.config.noise_scale)||!std::isfinite(m.adaptive_noise_scale)||m.adaptive_noise_scale<1.||(!m.config.adaptive_noise&&m.adaptive_noise_scale!=1.)||(m.config.adaptive_noise&&m.adaptive_noise_scale>m.config.adaptive_noise->max_scale))return {Status::invalid_measurement,{}};
+    const double max_scale=std::max(m.config.adaptive_noise?m.config.adaptive_noise->max_scale:1.,m.config.cross_validation?1./m.config.cross_validation->minimum_trust:1.);
+    if(!matches_descriptor(m.measurement,model.descriptor)||!positive(m.config.noise_scale)||!std::isfinite(m.adaptive_noise_scale)||m.adaptive_noise_scale<1.||!std::isfinite(max_scale)||m.adaptive_noise_scale>max_scale)return {Status::invalid_measurement,{}};
     if(!filter_->supports_dimension(n))return {Status::unsupported,{}};
     PlanarState x=x_;PlanarCovariance p=p_;
     auto status=predict(m.measurement.stamp,x,p);if(status!=Status::ok)return {status,{}};

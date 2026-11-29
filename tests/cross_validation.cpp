@@ -2,7 +2,8 @@
 #include <stdexcept>
 #include <cmath>
 using namespace odom;
-void check(bool b){if(!b)throw std::runtime_error("independent cross-validation regression");}
+void checked(bool b,int line){if(!b)throw std::runtime_error("independent cross-validation regression at line "+std::to_string(line));}
+#define check(b) checked((b),__LINE__)
 std::unique_ptr<const IPlanarFilter> filter(){
 #ifdef TEST_UKF
     return make_mherb_ukf();

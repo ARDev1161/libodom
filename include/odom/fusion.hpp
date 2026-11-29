@@ -33,8 +33,8 @@ public:
     virtual Status update(const ResolvedMeasurement&) = 0;
     // Optional statistics. Never silently bypass an explicitly requested gate.
     virtual UpdateReport update_report(const ResolvedMeasurement& m){
-        if(m.config.innovation_gate_nis||m.config.adaptive_noise||m.adaptive_noise_scale!=1.)return {Status::unsupported,{}};
-        return {update(m),{}};
+        if(m.config.innovation_gate_nis||m.config.adaptive_noise||m.config.cross_validation||m.adaptive_noise_scale!=1.)return {Status::unsupported,{},{}};
+        return {update(m),{},{}};
     }
     virtual Status advance(Stamp) = 0;
     virtual Estimate snapshot() const = 0;
