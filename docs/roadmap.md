@@ -57,4 +57,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 **Accelerated prototype delivery:** owner targets implementation through M10 within 72 hours (2026-12-02). Each hourly run verifies/fixes preceding CI and continues compatible implementation immediately; coherent multi-row batches and independent parallel work are permitted. Acceptance evidence remains mandatory, no automatic M11/M12. See execution protocol.
 
-- M2.07/08/08a implementation batch: measurement metadata, common prediction/residual linearizer and optional per-source observation covariance hook. [5a4a740](https://github.com/ARDev1161/libodom/commit/5a4a740486db1f1ef296312df3ad760c1ce185d3); [CI 46210100844](https://github.com/ARDev1161/libodom/actions/runs/46210100844) queued at recording. M2 remains in progress.
+- M2.07/08/08a implementation batch: measurement metadata, common prediction/residual linearizer and optional per-source observation covariance hook. [5a4a740](https://github.com/ARDev1161/libodom/commit/5a4a740486db1f1ef296312df3ad760c1ce185d3); [CI 46210100844](https://github.com/ARDev1161/libodom/actions/runs/46210100844) success (all five jobs). M2 remains in progress.
+
+- M2.09/10/11: optional finite-noise lateral constraint, nominal rotated/offset trajectory acceptance and process-noise PSD checks. [ce64e26](https://github.com/ARDev1161/libodom/commit/ce64e263e368223c2c29e42f706b4fe994162dff); [CI 46210294008](https://github.com/ARDev1161/libodom/actions/runs/46210294008) queued at recording. M2 remains in progress.
