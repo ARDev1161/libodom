@@ -137,3 +137,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M7.05/06 [CI 46270318624](https://github.com/ARDev1161/libodom/actions/runs/46270318624) all thirteen jobs green; 16/16 tests per MRPT profile. M7.07 selected [linear/CKF candidates](linear_ckf_review.md), site CI pending; M7.08/09 next.
 
 - M7.07 candidate decision [site CI 46272660726](https://github.com/ARDev1161/libodom/actions/runs/46272660726) green; M7.08 strict affine KF [639b298](https://github.com/ARDev1161/libodom/commit/639b298f9ca4bb067692b4be2413859632fc6d9d); [CI 46272853681](https://github.com/ARDev1161/libodom/actions/runs/46272853681) pending. M7.09 next.
+
+- M7.08 [639b298](https://github.com/ARDev1161/libodom/commit/639b298f9ca4bb067692b4be2413859632fc6d9d), [CI 46272853681](https://github.com/ARDev1161/libodom/actions/runs/46272853681) all fourteen jobs green. M7.09 CKF implementation [c90482c](https://github.com/ARDev1161/libodom/commit/c90482c9616d6eafdf3829af08f868747627dbba); [CI 46273171951](https://github.com/ARDev1161/libodom/actions/runs/46273171951) pending. [IMM draft](imm_backend_review.md) prepared, M7.10 awaits acceptance.
