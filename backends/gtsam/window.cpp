@@ -1,6 +1,11 @@
 #include "window.hpp"
 #include <gtsam/nonlinear/IncrementalFixedLagSmoother.h>
 #include <gtsam/nonlinear/NoiseModelFactorN.h>
+#include <gtsam/nonlinear/LevenbergMarquardtOptimizer.h>
+#include <gtsam/nonlinear/Marginals.h>
+#include <set>
+#include <tuple>
+#include <algorithm>
 #include <gtsam/slam/PriorFactor.h>
 #include <Eigen/Cholesky>
 #include <Eigen/Geometry>
@@ -261,4 +266,146 @@ Query Window::latest()const{return data_?Query{Status::ok,data_->latest}:Query{}
 std::optional<Stamp> Window::oldest()const noexcept{return data_?std::optional<Stamp>(data_->keys.begin()->first):std::nullopt;}
 std::size_t Window::node_count()const noexcept{return data_?data_->keys.size():0;}
 std::size_t Window::factor_slots()const noexcept{return data_?data_->smoother.getFactors().size():0;}
+
+namespace {
+GtsamBatchResult batch(const GtsamBatchInput& input,const GtsamBatchOptions& o){
+    auto fail=[](Status s){GtsamBatchResult r;r.status=s;return r;};
+    if(o.reference_frame.empty()||o.max_step_ns<1000000||o.max_step_ns>100000000||
+       o.min_step_ns<100000||o.min_step_ns>o.max_step_ns/2||o.max_nodes<2||o.max_nodes>8192||
+       !o.max_observations||o.max_observations>32768||!o.max_iterations||o.max_iterations>200||
+       !std::isfinite(o.linear_accel_noise)||o.linear_accel_noise<=0.||
+       !std::isfinite(o.angular_accel_noise)||o.angular_accel_noise<=0.||
+       !valid_x(input.initial_state)||!spd(input.initial_covariance)||
+       std::sqrt(6.*input.initial_covariance(2,2))>=pi)
+        return fail(Status::invalid_configuration);
+    if(input.observations.size()>o.max_observations||input.sample_stamps.size()>o.max_nodes)
+        return fail(Status::queue_overflow);
+    if(input.observations.empty()&&input.sample_stamps.empty())return fail(Status::invalid_configuration);
+    try{
+        std::set<Stamp> stamps{input.initial_stamp};
+        std::set<std::tuple<SourceId,std::uint64_t,std::uint64_t>> identities;
+        std::set<std::tuple<std::string,std::uint64_t,std::uint64_t>> evidence;
+        for(auto t:input.sample_stamps){
+            if(t<input.initial_stamp)return fail(Status::invalid_measurement);
+            stamps.insert(t);
+        }
+        for(const auto& m:input.observations){
+            const auto& z=m.measurement;
+            if(z.stamp<input.initial_stamp||(z.start_stamp&&(*z.start_stamp<input.initial_stamp||*z.start_stamp>=z.stamp))||
+               z.source.id!=m.config.id||!z.source.generation||!m.config.enabled||
+               m.config.target!=Target::local||m.config.reference_frame!=o.reference_frame)
+                return fail(Status::invalid_measurement);
+            if(!identities.emplace(z.source.id,z.source.generation,z.sequence).second)return fail(Status::duplicate);
+            if(!valid_evidence_ids(z.evidence_ids))return fail(Status::invalid_measurement);
+            for(const auto& id:z.evidence_ids)if(!evidence.emplace(id.stream,id.epoch,id.sequence).second)return fail(Status::duplicate);
+            stamps.insert(z.stamp);if(z.start_stamp)stamps.insert(*z.start_stamp);
+        }
+        if(stamps.size()>o.max_nodes)return fail(Status::queue_overflow);
+        // Offline input is one continuous declared segment, not a gap-repair
+        // service. Limit both absolute duration and node count.
+        if(distance(*stamps.rbegin(),input.initial_stamp)>epoch_limit_ns)return fail(Status::time_gap);
+        std::shared_ptr<const IMotionModel> motion=make_constant_body_velocity_model(o.linear_accel_noise,o.angular_accel_noise);
+        gtsam::NonlinearFactorGraph graph;gtsam::Values initial;
+        std::map<Stamp,gtsam::Key> keys;
+        Stamp t=input.initial_stamp;gtsam::Key key=0;PlanarState x=input.initial_state;
+        graph.addPrior(key,gtsam::Vector6(x),gtsam::noiseModel::Gaussian::Covariance(input.initial_covariance));
+        initial.insert(key,gtsam::Vector6(x));keys.emplace(t,key);
+        for(auto target:stamps){
+            if(target==t)continue;
+            const auto span=distance(target,t),n=(span+std::uint64_t(o.max_step_ns)-1)/std::uint64_t(o.max_step_ns);
+            if(span/n<std::uint64_t(o.min_step_ns))return fail(Status::unsupported);
+            if(n>o.max_nodes-keys.size())return fail(Status::queue_overflow);
+            for(std::uint64_t i=0;i<n;++i){
+                const auto step=span/n+(i<span%n?1:0);
+                const auto dt=seconds(step);
+                auto q=motion->process_noise(x,dt);auto pred=motion->transition(x,dt);
+                if(!spd(q)||!valid_x(pred.state)||!pred.jacobian.allFinite()||std::abs(pred.state(2)-x(2))>=pi)
+                    return fail(Status::numerical_failure);
+                graph.emplace_shared<MotionFactor>(key,key+1,motion,dt,q);
+                x=pred.state;t+=static_cast<Stamp>(step);++key;
+                initial.insert(key,gtsam::Vector6(x));keys.emplace(t,key);
+            }
+        }
+        const auto models=default_planar_models();
+        // Deterministic factor order independent of receipt ordering.
+        std::vector<const ResolvedMeasurement*> ordered;
+        for(const auto& m:input.observations)ordered.push_back(&m);
+        std::sort(ordered.begin(),ordered.end(),[](const auto* a,const auto* b){
+            const auto& x=a->measurement;const auto& y=b->measurement;
+            return std::tie(x.stamp,x.source.id,x.source.generation,x.sequence)<std::tie(y.stamp,y.source.id,y.source.generation,y.sequence);
+        });
+        for(const auto* ptr:ordered){
+            const auto& m=*ptr;const auto& z=m.measurement;const auto it=models.find(m.config.model);
+            const bool relative=m.config.model==relative_pose_model;
+            if(!relative&&(it==models.end()||!valid_planar_model(it->second)))return fail(Status::unsupported);
+            const auto d=relative?relative_pose_descriptor():it->second.descriptor;
+            if(!matches_descriptor(z,d)||(!relative&&m.config.rigid_mount==d.requires_mount_twist))
+                return fail(Status::invalid_measurement);
+            if(m.config.max_interval_ns&&z.start_stamp&&distance(z.stamp,*z.start_stamp)>std::uint64_t(*m.config.max_interval_ns))
+                return fail(Status::time_gap);
+            const auto n=d.residual_dimension;
+            using Row=Eigen::Matrix<double,Eigen::Dynamic,Eigen::Dynamic,Eigen::RowMajor>;
+            Eigen::MatrixXd r=Eigen::Map<const Row>(z.covariance.data(),n,n);
+            auto cov_ok=[](const Eigen::MatrixXd& c){return c.allFinite()&&c.isApprox(c.transpose(),1e-10)&&Eigen::LLT<Eigen::MatrixXd>(c).info()==Eigen::Success;};
+            if(!cov_ok(r))return fail(Status::invalid_measurement);
+            if(m.config.uncertainty){
+                auto adjusted=m.config.uncertainty->observation_covariance(m);
+                if(!adjusted||adjusted->size()!=n*n)return fail(Status::invalid_measurement);
+                r=Eigen::Map<const Row>(adjusted->data(),n,n);
+            }
+            if(!std::isfinite(m.config.noise_scale)||m.config.noise_scale<=0.||
+               !std::isfinite(m.adaptive_noise_scale)||m.adaptive_noise_scale<1.)return fail(Status::invalid_measurement);
+            r*=m.config.noise_scale*m.adaptive_noise_scale;
+            if(!cov_ok(r))return fail(Status::invalid_measurement);
+            const auto end=keys.at(z.stamp);
+            if(relative){
+                auto scaled=m;
+                for(std::size_t i=0;i<n;++i)for(std::size_t j=0;j<n;++j)scaled.measurement.covariance[i*n+j]=r(i,j);
+                auto normalized=normalize_relative_pose(scaled);
+                if(normalized.status!=Status::ok||!normalized.pose)return fail(normalized.status);
+                const auto& v=*normalized.pose;const auto& tf=v.start_base_from_end_base;
+                Eigen::Vector3d value(tf.translation[0],tf.translation[1],
+                    std::atan2(2.*tf.rotation_xyzw[3]*tf.rotation_xyzw[2],1.-2.*tf.rotation_xyzw[2]*tf.rotation_xyzw[2]));
+                Eigen::Matrix3d q=Eigen::Map<const Eigen::Matrix<double,3,3,Eigen::RowMajor>>(v.covariance.data());
+                graph.emplace_shared<RelativeFactor>(keys.at(*z.start_stamp),end,value,q);
+            }else{
+                ObservationFunction fn=[model=it->second,m](const PlanarState& x){return linearize_observation(model,m,x);};
+                if(!fn(initial.at<gtsam::Vector6>(end)))return fail(Status::invalid_measurement);
+                graph.emplace_shared<ObservationFactor>(end,std::move(fn),r);
+            }
+        }
+        GtsamBatchResult out;
+        out.initial_error=graph.error(initial);
+        gtsam::LevenbergMarquardtParams params;params.setMaxIterations(static_cast<int>(o.max_iterations));
+        params.setRelativeErrorTol(1e-9);params.setAbsoluteErrorTol(1e-9);
+        gtsam::LevenbergMarquardtOptimizer opt(graph,initial,params);
+        const auto solution=opt.optimize();out.iterations=opt.iterations();out.final_error=graph.error(solution);
+        if(!std::isfinite(out.initial_error)||!std::isfinite(out.final_error)||
+           out.final_error>out.initial_error+1e-9*std::max(1.,out.initial_error))return fail(Status::numerical_failure);
+        std::unique_ptr<gtsam::Marginals> marginals;
+        if(o.marginal_covariances)marginals=std::make_unique<gtsam::Marginals>(graph,solution);
+        out.states.reserve(keys.size());
+        for(const auto& item:keys){
+            GtsamBatchState state;state.stamp=item.first;state.state=solution.at<gtsam::Vector6>(item.second);
+            if(!valid_x(state.state))return fail(Status::numerical_failure);
+            if(marginals){
+                const gtsam::Matrix raw=marginals->marginalCovariance(item.second);
+                if(raw.rows()!=6||raw.cols()!=6)return fail(Status::numerical_failure);
+                PlanarCovariance cov=.5*(raw+raw.transpose());if(!spd(cov))return fail(Status::numerical_failure);
+                state.covariance=cov;
+            }
+            out.states.push_back(std::move(state));
+        }
+        out.status=Status::ok;return out;
+    }catch(const std::exception& e){
+#ifdef LIBODOM_GRAPH_TEST_DIAGNOSTICS
+        std::cerr<<"GTSAM batch exception: "<<e.what()<<'\n';
+#endif
+        return fail(Status::numerical_failure);
+    }
+}
+}
+} // namespace odom::graph
+namespace odom {
+GtsamBatchResult optimize_gtsam_batch(const GtsamBatchInput& input,GtsamBatchOptions o){return graph::batch(input,o);}
 }
