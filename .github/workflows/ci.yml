@@ -201,3 +201,61 @@ jobs:
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure
           ctest --test-dir build -V -R gtsam_dependency
+
+  ceres:
+    name: ceres (dependency-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev ninja-build
+      - uses: actions/cache/restore@v4
+        id: ceres-cache
+        with:
+          path: ${{ runner.temp }}/ceres-install
+          key: ceres-2.2.0-85331393-ubuntu24-gcc-minimal-v1
+      - uses: actions/checkout@v4
+        if: steps.ceres-cache.outputs.cache-hit != 'true'
+        with:
+          repository: ceres-solver/ceres-solver
+          ref: 85331393dc0dff09f6fb9903ab0c4bfa3e134b01
+          path: external/ceres
+          persist-credentials: false
+      - name: Build pinned minimal Ceres
+        if: steps.ceres-cache.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          cmake -S external/ceres -B "$RUNNER_TEMP/ceres-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/ceres-install" \
+            -DMINIGLOG=ON -DGFLAGS=OFF -DSUITESPARSE=OFF -DLAPACK=OFF -DUSE_CUDA=OFF \
+            -DEIGENSPARSE=ON -DEIGENMETIS=OFF -DSCHUR_SPECIALIZATIONS=OFF \
+            -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF
+          cmake --build "$RUNNER_TEMP/ceres-build" --parallel 2
+          cmake --install "$RUNNER_TEMP/ceres-build"
+      - uses: actions/cache/save@v4
+        if: steps.ceres-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/ceres-install
+          key: ceres-2.2.0-85331393-ubuntu24-gcc-minimal-v1
+      - uses: actions/checkout@v4
+        with:
+          repository: VladyslavUsenko/basalt
+          ref: 0f3b2b52c807f70ff4e2973ce253c73329eea7bc
+          path: external/basalt
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: VladyslavUsenko/basalt-headers
+          ref: b7f915b195c87c8373bf93f97a0710bcdaffd718
+          path: external/basalt-headers
+          persist-credentials: false
+      - name: Configure standalone Ceres profile
+        shell: bash
+        run: |
+          du -sh "$RUNNER_TEMP/ceres-install"
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/ceres-install" \
+            -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_CERES=ON \
+            -DLIBODOM_BASALT_SOURCE_DIR="$PWD/external/basalt" -DLIBODOM_BASALT_HEADERS_DIR="$PWD/external/basalt-headers"
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          ctest --test-dir build -V -R ceres_dependency
