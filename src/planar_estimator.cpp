@@ -268,6 +268,43 @@ Status PlanarEstimator::advance(Stamp t){
     auto s=propagate(stamp_,t,x,p,bank,held,gap);
     if(s==Status::ok){x_=x;p_=p;bank_=std::move(bank);stamp_=t;held_=held;gap_=gap;if(held)recent_.clear();}return s;
 }
+std::optional<GaussianPosterior> PlanarEstimator::gaussian_posterior()const{
+    if(bank_||filter_->supports_mode_bank())return {};
+    GaussianPosterior p{layout_,options_.reference_frame,stamp_,epoch_,x_,p_};
+    if(filter_->accept_gaussian_posterior(p)!=Status::ok)return {};
+    return p;
+}
+Status PlanarEstimator::switch_filter(std::unique_ptr<const IPlanarFilter> next){
+    if(!next)return Status::invalid_configuration;
+    if(!next->state_layout()||layout_!=next->state_layout()||next->supports_mode_bank()||
+       next->supports_innovation()!=filter_->supports_innovation())return Status::unsupported;
+    // Preserve the entire advertised capability set, including inactive models.
+    for(const auto& item:models_){
+        const auto n=item.second.descriptor.residual_dimension;
+        if(filter_->supports_dimension(n)!=next->supports_dimension(n))return Status::unsupported;
+    }
+    auto posterior=gaussian_posterior();
+    if(!posterior)return Status::unsupported;
+    auto status=next->accept_gaussian_posterior(*posterior);
+    if(status!=Status::ok)return status;
+    auto owner=std::make_shared<const int>(0);
+    filter_=std::move(next);
+    checkpoint_owner_=std::move(owner);
+    return Status::ok;
+}
+Status Fusion::switch_planar_filter(std::unique_ptr<const IPlanarFilter> next){
+    auto* planar=dynamic_cast<PlanarEstimator*>(backend_.get());
+    if(!planar)return Status::unsupported;
+    if(temporal_.size())return Status::invalid_configuration;
+    // Allocate the replay boundary before changing the filter, so failures
+    // cannot leave a switched estimator with checkpoints from its predecessor.
+    std::map<SourceId,std::optional<std::uint64_t>> floor;
+    if(replay_enabled())for(const auto& entry:sources_)floor.emplace(entry.first,entry.second.last_sequence);
+    auto status=planar->switch_filter(std::move(next));
+    if(status!=Status::ok)return status;
+    history_.clear();history_floor_=cursor_;history_floor_sequences_.swap(floor);
+    return Status::ok;
+}
 struct PlanarEstimator::Checkpoint final:IBackendCheckpoint{
     std::shared_ptr<const int> owner;
     PlanarState x;

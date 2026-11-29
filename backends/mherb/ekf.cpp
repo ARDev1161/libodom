@@ -51,6 +51,12 @@ Status update(Ekf& ekf,PlanarState& x,PlanarCovariance& p,const LinearizedObserv
 class MherbEkf final:public IPlanarFilter{
 public:
     const char* name()const noexcept override{return "mherb_ekf";}
+    Status accept_gaussian_posterior(const GaussianPosterior& p)const override{
+        if(p.layout!=planar_state_layout||p.reference_frame.empty())return Status::invalid_configuration;
+        if(!p.covariance.isApprox(p.covariance.transpose(),1e-10)||
+           !valid_posterior(p.mean,p.covariance))return Status::numerical_failure;
+        return Status::ok;
+    }
     bool supports_dimension(std::size_t n)const noexcept override{return n>=1&&n<=3;}
     Status predict(PlanarState& x,PlanarCovariance& p,const MotionFunction& fn,const PlanarCovariance& q)const override{
         if(!valid_posterior(x,p)||!q.allFinite())return Status::numerical_failure;

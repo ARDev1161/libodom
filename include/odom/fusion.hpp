@@ -61,6 +61,7 @@ public:
     virtual EstimateQuery predict_at(Stamp)const{return {};}
     virtual TrajectoryQuery predict_trajectory(Stamp,Stamp)const{return {};}
 };
+class IPlanarFilter;
 class Fusion {
 public:
     // Serialized caller contract: no concurrent calls in M1.
@@ -69,6 +70,9 @@ public:
     // Replace the entire source configuration atomically. Identical entries retain
     // identity/diagnostics; changed entries get a new generation and fresh sequence.
     Status configure_sources(const std::vector<SourceConfig>&);
+    // Serialized, compatible stateless planar Gaussian strategy replacement.
+    // Reject queued input; successful switch establishes a replay boundary.
+    Status switch_planar_filter(std::unique_ptr<const IPlanarFilter>);
     std::optional<BackendCapabilities> backend_capabilities()const{return backend_->capabilities();}
     // Validate a proposed profile before using it; no backend replacement/fallback.
     Status check_backend_requirements(const BackendRequirements&)const;

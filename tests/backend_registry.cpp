@@ -3,7 +3,45 @@
 #include <cmath>
 using namespace odom;
 void check(bool b){if(!b)throw std::runtime_error("backend registry test failure");}
+struct IdentityTf final:ITransformProvider{
+    std::optional<Transform> lookup(const FrameId&,const FrameId&,Stamp)const override{return Transform{};}
+};
+void switch_test(){
+    auto estimator=std::make_unique<PlanarEstimator>(make_mherb_ekf());
+    auto* live=estimator.get();
+    Fusion f("base",std::move(estimator),std::make_shared<IdentityTf>());
+    SourceConfig cfg{"gyro","gyro_z","base","odom"};
+    check(f.configure_sources({cfg})==Status::ok);
+    check(f.configure_temporal({TemporalPolicy::rewind_and_replay,64,0,1000000000})==Status::ok);
+    auto h=*f.source("gyro");
+    check(f.submit({h,0,{},0,{.2},{.001}})==Status::ok);
+    check(f.submit({h,20000000,{},1,{.2},{.001}})==Status::ok);
+    auto before=live->gaussian_posterior();check(bool(before));
+    auto cp=live->checkpoint();auto snapshot=f.snapshot();
+    auto revision=f.config_revision();
+    check(f.switch_planar_filter(nullptr)==Status::invalid_configuration);
+    check(live->restore(*cp)==Status::ok);
+    check(f.switch_planar_filter(make_mherb_ukf())==Status::ok);
+    auto after=live->gaussian_posterior();check(bool(after));
+    check(before->mean==after->mean&&before->covariance==after->covariance);
+    check(before->stamp==after->stamp&&before->timeline_epoch==after->timeline_epoch);
+    check(before->reference_frame==after->reference_frame&&before->layout==after->layout);
+    check(live->restore(*cp)==Status::invalid_configuration);
+    check(f.config_revision()==revision&&f.source("gyro")->generation==h.generation);
+    check(f.snapshot().odom_from_base.translation==snapshot.odom_from_base.translation);
+    check(f.replay_history_size()==0);
+    check(f.submit({h,40000000,{},2,{.2},{.001}})==Status::ok);
+    check(f.switch_planar_filter(make_mherb_ekf())==Status::ok);
+    check(f.submit({h,60000000,{},3,{.2},{.001}})==Status::ok);
+    PlanarOptions broad;broad.initial_pose_variance=2.;
+    PlanarEstimator wide(make_mherb_ekf(),broad);
+    auto original=wide.gaussian_posterior();check(bool(original));
+    check(wide.switch_filter(make_mherb_ukf())==Status::numerical_failure);
+    check(wide.gaussian_posterior()->covariance==original->covariance);
+    check(std::string(wide.filter_name())=="mherb_ekf");
+}
 int main(){
+    switch_test();
     BackendRegistry r;
     check(register_mherb_ekf(r)==Status::ok);
     check(register_mherb_ukf(r)==Status::ok);
