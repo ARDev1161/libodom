@@ -73,7 +73,7 @@ struct State {
     explicit State(std::uint32_t seed):rng(seed){}
 };
 Status admit(State& s,const EvidenceId& e){
-    if(e.stream.empty())return Status::invalid_measurement;
+    if(e.stream.empty()||e.stream.size()>128)return Status::invalid_measurement;
     const auto key=std::make_pair(e.epoch,e.sequence);
     auto it=s.evidence.find(e.stream);
     if(it!=s.evidence.end()){
@@ -207,6 +207,16 @@ Status GlobalParticleEstimator::observe(const GlobalLandmarkObservation& o){
         for(std::size_t i=0;i<o.candidates.size();++i)sum+=std::exp(logp[i]-best);
         return best+std::log(sum);
     },o.candidates.size()==1);
+}
+Status GlobalParticleEstimator::observe(const RadioFingerprintObservation& o){
+    const auto status=validate_radio_fingerprint(o);
+    if(status!=Status::ok)return status;
+    const GlobalObservationKey key{o.stamp,o.timeline_epoch,o.map_frame,o.base_frame,o.evidence};
+    return impl_->correct(key,[&](const Pose& p){
+        const auto q=evaluate_validated_radio_fingerprint(o,p);
+        if(q.status!=Status::ok||!q.log_likelihood)throw std::runtime_error("invalid fingerprint likelihood");
+        return *q.log_likelihood;
+    }); // no absolute yaw or axis evidence inferred from radio
 }
 GlobalPosteriorQuery GlobalParticleEstimator::posterior_at(const GlobalHypothesisRequest& r)const{
     const auto& s=impl_->state;

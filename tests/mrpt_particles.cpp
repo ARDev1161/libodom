@@ -32,6 +32,21 @@ int main(){
     check(a.observe(range)==Status::ok&&b.observe(range)==Status::ok);
     x=query(a,m.end);y=query(b,m.end);
     for(std::size_t i=0;i<x.size();++i)check(x[i].map_pose==y[i].map_pose&&x[i].map_pose[0]<0&&std::abs(x[i].weight-1./32)<1e-10);
+    // Independent calibrated radio scan with two equally likely rooms.
+    GlobalParticleEstimator radio;
+    check(radio.initialize(p)==Status::ok);
+    RadioFingerprintObservation fp{0,1,"map","base",{"scan",1,1},RadioTechnology::wifi,"survey-v1",{0,0},.001,
+        {{{-6,-1},{-4,1},.9},{{4,-1},{6,1},.9}}};
+    check(radio.observe(fp)==Status::ok);
+    check(radio.observe(fp)==Status::duplicate);
+    x=query(radio,0);check(x.front().map_pose[0]==-5&&x.back().map_pose[0]==5&&std::abs(x.front().weight-1./32)<1e-10);
+    fp.evidence.sequence=2;fp.regions[1].likelihood=.000001;
+    check(radio.observe(fp)==Status::ok);
+    x=query(radio,0);double left=0;for(const auto& h:x)if(h.map_pose[0]<0)left+=h.weight;
+    check(left>.99);
+    auto q=radio.posterior_at({0,1,"map","base",32});
+    check(q.posterior&&!q.posterior->observed_axes[2]);
+    fp.evidence.sequence=3;fp.stamp=1;check(radio.observe(fp)==Status::history_unavailable);
     a.reset();check(a.posterior_at({0,1,"map","base",32}).status==Status::uninitialized);
     check(a.initialize(p)==Status::ok);
 }

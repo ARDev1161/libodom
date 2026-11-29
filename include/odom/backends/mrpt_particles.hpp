@@ -1,5 +1,6 @@
 #pragma once
 #include "odom/global_hypotheses.hpp"
+#include "odom/radio_fingerprint.hpp"
 namespace odom {
 struct GlobalParticleOptions {
     std::size_t max_particles{512};
@@ -51,6 +52,7 @@ public:
     Status predict(const GlobalParticleMotion&);
     Status observe(const GlobalRangeObservation&);
     Status observe(const GlobalLandmarkObservation&);
+    Status observe(const RadioFingerprintObservation&);
     void reset() noexcept;
     GlobalPosteriorQuery posterior_at(const GlobalHypothesisRequest&)const override;
 private:
