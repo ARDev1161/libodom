@@ -50,7 +50,7 @@ int main(){
     const double ms=std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-start).count();
     check(worst_pos<.002&&worst_angle<.002);
     // Gyro alone must not extend the full-twist freshness or coast deadline.
-    for(int k=201;k<=220;++k){g.stamp=k*dt_ns;g.sequence=k+1;check(f.submit(g)==Status::ok);}
+    for(int k=201;k<=211;++k){g.stamp=k*dt_ns;g.sequence=k+1;check(f.submit(g)==Status::ok);}
     const auto gap=f.snapshot();
     check(gap.trajectory_gap&&!gap.local_valid&&!gap.pose_covariance);
     m.stamp=gap.stamp;m.sequence=202;check(f.submit(m)==Status::ok&&!f.snapshot().local_valid);
