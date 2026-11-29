@@ -18,6 +18,7 @@ public:
     explicit Window(GtsamWindowOptions={},std::shared_ptr<const IMotionModel> = {});
     Status initialize(Stamp,const PlanarState&,const PlanarCovariance&);
     Status append(Stamp);
+    Status observe(Stamp,ObservationFunction,const Eigen::MatrixXd&);
     Query at(Stamp)const;
     Query latest()const;
     std::optional<Stamp> oldest()const noexcept;

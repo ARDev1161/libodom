@@ -46,6 +46,25 @@ private:
     double dt_;
 };
 }
+namespace {
+class ObservationFactor final:public gtsam::NoiseModelFactorN<gtsam::Vector6>{
+    using Base=gtsam::NoiseModelFactorN<gtsam::Vector6>;
+public:
+    ObservationFactor(gtsam::Key key,ObservationFunction fn,const Eigen::MatrixXd& r):
+        Base(gtsam::noiseModel::Gaussian::Covariance(r),key),fn_(std::move(fn)),n_(r.rows()){}
+    gtsam::Vector evaluateError(const gtsam::Vector6& x,gtsam::OptionalMatrixType H=nullptr)const override{
+        auto o=fn_(x);
+        if(!o||o->residual.size()!=n_||o->jacobian.rows()!=n_||o->jacobian.cols()!=6||
+           !o->residual.allFinite()||!o->jacobian.allFinite())throw std::domain_error("invalid graph observation");
+        if(H)*H=-o->jacobian;
+        return -o->residual;
+    }
+    gtsam::NonlinearFactor::shared_ptr clone()const override{return std::make_shared<ObservationFactor>(*this);}
+private:
+    ObservationFunction fn_;
+    Eigen::Index n_;
+};
+}
 struct Window::Data {
     gtsam::IncrementalFixedLagSmoother smoother;
     std::map<Stamp,gtsam::Key> keys;
@@ -130,6 +149,24 @@ Status Window::append(Stamp stamp){
             next->keys.emplace(t,key);
             auto status=next->refresh(t,options_);if(status!=Status::ok)return status;
         }
+        data_=std::move(next);return Status::ok;
+    }catch(const std::exception&){return Status::numerical_failure;}
+}
+Status Window::observe(Stamp stamp,ObservationFunction fn,const Eigen::MatrixXd& r){
+    if(!data_)return Status::uninitialized;
+    if(stamp!=data_->latest.stamp)return stamp<data_->latest.stamp?Status::out_of_order:Status::history_unavailable;
+    if(!fn||r.rows()<1||r.rows()>6||r.rows()!=r.cols()||!r.allFinite()||
+       !r.isApprox(r.transpose(),1e-10)||Eigen::LLT<Eigen::MatrixXd>(r).info()!=Eigen::Success)
+        return Status::invalid_measurement;
+    try{
+        auto o=fn(data_->latest.x);
+        if(!o||o->residual.size()!=r.rows()||o->jacobian.rows()!=r.rows()||o->jacobian.cols()!=6||
+           !o->residual.allFinite()||!o->jacobian.allFinite())return Status::invalid_measurement;
+        auto next=std::make_shared<Data>(*data_);
+        gtsam::NonlinearFactorGraph factors;
+        factors.emplace_shared<ObservationFactor>(next->keys.at(stamp),std::move(fn),r);
+        next->smoother.update(factors);
+        auto status=next->refresh(stamp,options_);if(status!=Status::ok)return status;
         data_=std::move(next);return Status::ok;
     }catch(const std::exception&){return Status::numerical_failure;}
 }
