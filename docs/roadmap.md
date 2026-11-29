@@ -14,7 +14,7 @@
 | M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | PASS |
 | M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PASS |
 | M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | IN PROGRESS |
-| M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PLANNED |
+| M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | IN PROGRESS |
 | M9 | ROS 2 and deployment integration | Separate odom_ros2 integration, TF ownership, hardware replay and Yocto deployment readiness | PLANNED |
 | M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | PLANNED |
 | M11 | Simulation acceptance | Gazebo or Isaac Sim; two robot models, sensors, ground truth, nominal/fault replay and owner review | MANUAL ONLY |
@@ -165,3 +165,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M7.16 [CI 46285574084](https://github.com/ARDev1161/libodom/actions/runs/46285574084) 17/17 green, GTSAM 14/14. M7.17 [Ceres/Basalt review](ceres_backend_review.md) conditional GO, site pending. M7.18 split into dependency proof, numerical window, source facade/replay.
 - M7.17 [site CI 46286278983](https://github.com/ARDev1161/libodom/actions/runs/46286278983) green. M7.18a [f245308](https://github.com/ARDev1161/libodom/commit/f245308460722a307d2fb70db133dfb981bff3b7); [CI 46286437671](https://github.com/ARDev1161/libodom/actions/runs/46286437671) pending.
 - M7.18 PASS: [CI 46293959159](https://github.com/ARDev1161/libodom/actions/runs/46293959159) 18/18 jobs, Ceres 13/13, GTSAM 14/14, merge d97dc8b. M7.19 [Holistic Fusion review](holistic_fusion_review.md) NO-GO for planar contract, M7.20 blocked until M10 spatial/IMU and transactional adapter design. Independent M7.21/22 [PR #2](https://github.com/ARDev1161/libodom/pull/2) pending CI.
+
+- M7.19 review site 46305075427 green; M7.20 BLOCKED until M10 and transactional integration, no fake backend. M7.21/22 CI 46304695763 18/18 green, M7.23 [comparison](backend_comparison.md) CI 46304999046 18/18 green; merges b3f3e027 and d66c7673. M7 remains open only for M7.20; compatible M8 work proceeds independently. M8.01 draft PR #4 CI 46305306460 pending.

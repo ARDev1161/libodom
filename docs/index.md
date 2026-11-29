@@ -41,6 +41,7 @@ imm_backend_review
 gtsam_backend_review
 ceres_backend_review
 holistic_fusion_review
+backend_comparison
 measurements
 probabilistic_fusion
 track_fusion_review
