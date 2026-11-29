@@ -217,7 +217,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/gtsam-install" -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_GTSAM=${{ matrix.profile == 'graph' && 'ON' || 'OFF' }} -DLIBODOM_WITH_INERTIAL_MOTION=${{ matrix.profile == 'inertial' && 'ON' || 'OFF' }}
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure
-          ctest --test-dir build -V -R gtsam_dependency
+          ctest --test-dir build -V -R 'gtsam_dependency|inertial_replay'
 
   ceres:
     name: ceres (dependency-only)
