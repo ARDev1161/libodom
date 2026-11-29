@@ -3,9 +3,10 @@
 #include <cmath>
 namespace odom {
 namespace {
-enum class Kind {wheel,twist,gyro_z,gyro_xyz,flow,heading,lateral_constraint,position,landmark,range,bearing};
+enum class Kind {wheel,twist,dynamic_twist,gyro_z,gyro_xyz,flow,heading,lateral_constraint,position,landmark,range,bearing};
 std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasurement& m,const PlanarState& x) {
-    if(m.measurement.start_stamp || !m.config.rigid_mount) return std::nullopt;
+    if(m.measurement.start_stamp||m.config.rigid_mount==(kind==Kind::dynamic_twist))return std::nullopt;
+    if(kind==Kind::dynamic_twist&&(!m.mount_twist||m.mount_twist->stamp!=m.measurement.stamp))return std::nullopt;
     const auto& t=m.base_from_sensor;
     Eigen::Quaterniond q(t.rotation_xyzw[3],t.rotation_xyzw[0],t.rotation_xyzw[1],t.rotation_xyzw[2]);
     if(!q.coeffs().allFinite() || std::abs(q.norm()-1.)>1e-6) return std::nullopt;
@@ -63,7 +64,7 @@ std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasuremen
     case Kind::position:case Kind::landmark:case Kind::range:case Kind::bearing:return std::nullopt;
     case Kind::wheel:
         o.jacobian.resize(2,6);o.jacobian.row(0)=v.row(0);o.jacobian.row(1)=w.row(2);break;
-    case Kind::twist:
+    case Kind::dynamic_twist:case Kind::twist:
         o.jacobian.resize(3,6);o.jacobian.topRows(2)=v.topRows(2);o.jacobian.row(2)=w.row(2);break;
     case Kind::gyro_z:o.jacobian=w.row(2);break;
     case Kind::gyro_xyz:o.jacobian=w;break;
@@ -77,6 +78,13 @@ std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasuremen
     }
     if(static_cast<std::size_t>(o.jacobian.rows())!=m.measurement.value.size()) return std::nullopt;
     o.value=o.jacobian*x;
+    if(kind==Kind::dynamic_twist){
+        const auto& mt=*m.mount_twist;
+        const Eigen::Vector3d linear(mt.linear[0],mt.linear[1],mt.linear[2]),angular(mt.angular[0],mt.angular[1],mt.angular[2]);
+        if(!linear.allFinite()||!angular.allFinite())return std::nullopt;
+        o.value.head<2>()+=(a*linear).head<2>();
+        o.value(2)+=(a*angular).z();
+    }
     return o;
 }
 }
@@ -123,6 +131,9 @@ PlanarModelRegistry default_planar_models() {
     // quantities must actually be measured in metric sensor coordinates.
     for(const auto* id:{"metric_twist_se2","camera_twist_se2","vio_twist_se2","lidar_twist_se2"})
         add(id,Kind::twist,{C::velocity_x,C::velocity_y,C::angular_z});
+    add("dynamic_twist_se2",Kind::dynamic_twist,{C::velocity_x,C::velocity_y,C::angular_z});
+    r.at("dynamic_twist_se2").descriptor.requires_mount_twist=true;
+    r.at("dynamic_twist_se2").descriptor.direct_component_payload=false;
     add("ahrs_yaw",Kind::heading,{C::heading},{0},ObservationFrame::aligned_reference);
     add("absolute_position_xy",Kind::position,{C::position_x,C::position_y},{},ObservationFrame::aligned_reference);
     add("landmark_pose_se2",Kind::landmark,{C::landmark_x,C::landmark_y,C::landmark_yaw},{2});

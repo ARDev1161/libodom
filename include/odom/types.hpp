@@ -78,6 +78,12 @@ struct Measurement {
     std::vector<EvidenceId> evidence_ids; // explicit upstream identities, optional
     bool ambiguous{false}; // producer cannot select one unambiguous observation hypothesis
 };
+// Relative sensor origin velocity and orientation angular velocity in base axes at acquisition.
+struct MountTwist {
+    Stamp stamp{};
+    std::array<double,3> linear{};
+    std::array<double,3> angular{};
+};
 struct ResolvedMeasurement {
     Measurement measurement;
     SourceConfig config;
@@ -85,6 +91,7 @@ struct ResolvedMeasurement {
     std::optional<Transform> start_base_from_sensor;
     double adaptive_noise_scale{1.}; // frozen at admission, also used for historical replay
     std::shared_ptr<const UncertaintyContext> uncertainty_context; // validated evidence frozen at admission
+    std::optional<MountTwist> mount_twist; // acquisition-time kinematics frozen for replay
 };
 enum class InnovationKind { linearized_gaussian, unscented_local_chart };
 struct InnovationStatistics {

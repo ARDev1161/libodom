@@ -68,4 +68,22 @@ int main(){
     m.config.fixed_anchor->position[2]=2.;
     require(bool(linearize_observation(models.at("anchor_range"),m,x)));
     require(!linearize_observation(models.at("anchor_bearing"),m,x));
+    const auto& dyn=models.at("dynamic_twist_se2");
+    m.config.model="dynamic_twist_se2";m.config.rigid_mount=false;
+    m.base_from_sensor.translation={.3,-.2,.1};
+    m.base_from_sensor.rotation_xyzw={0.,0.,std::sin(.25),std::cos(.25)};
+    m.measurement.value={0.,0.,0.};m.measurement.covariance={.01,0.,0.,0.,.01,0.,0.,0.,.01};
+    x<<0.,0.,0.,.4,.2,.5;
+    require(!linearize_observation(dyn,m,x));
+    m.mount_twist=MountTwist{m.measurement.stamp,{.1,-.4,.2},{.1,.2,.3}};
+    auto dp=dyn.predict(m,x);require(bool(dp));
+    const double vx=.4+.5*.2+.1,vy=.2+.5*.3-.4;
+    require(std::abs(dp->value(0)-(std::cos(.5)*vx+std::sin(.5)*vy))<1e-12);
+    require(std::abs(dp->value(1)-(-std::sin(.5)*vx+std::cos(.5)*vy))<1e-12&&std::abs(dp->value(2)-.8)<1e-12);
+    for(int i=0;i<6;++i){
+        auto p=x,q=x;p(i)+=1e-6;q(i)-=1e-6;
+        auto a=dyn.predict(m,p),b=dyn.predict(m,q);
+        require(a&&b&&((a->value-b->value)/2e-6-dp->jacobian.col(i)).norm()<1e-8);
+    }
+    m.mount_twist->stamp++;require(!linearize_observation(dyn,m,x));
 }

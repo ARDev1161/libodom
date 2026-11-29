@@ -17,6 +17,8 @@ public:
     virtual ~ITransformProvider() = default;
     virtual std::optional<Transform> lookup(const FrameId& parent,
         const FrameId& child, Stamp stamp) const = 0;
+    // Optional acquisition-time mount velocity. No differencing or zero fallback.
+    virtual std::optional<MountTwist> lookup_mount_twist(const FrameId&,const FrameId&,Stamp)const{return std::nullopt;}
 };
 // Opaque, immutable checkpoint belonging to the creating backend instance.
 // A backend advertising delayed replay must restore its own checkpoints reliably.

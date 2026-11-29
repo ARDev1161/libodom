@@ -13,6 +13,16 @@ std::unique_ptr<const IPlanarFilter> filter(){
 struct TF final:ITransformProvider{
     std::optional<Transform> lookup(const FrameId&,const FrameId&,Stamp)const override{return Transform{};}
 };
+struct MovingTF final:ITransformProvider{
+    bool available=true;
+    std::optional<Transform> lookup(const FrameId&,const FrameId&,Stamp)const override{
+        Transform t;t.translation={.4,0.,0.};return t;
+    }
+    std::optional<MountTwist> lookup_mount_twist(const FrameId&,const FrameId&,Stamp stamp)const override{
+        if(!available)return std::nullopt;
+        return MountTwist{stamp,{.3,-.2,0.},{0.,0.,.1}};
+    }
+};
 struct RejectNoise final:IUncertaintyModel{
     std::optional<std::vector<double>> observation_covariance(const ResolvedMeasurement& m)const override{
         if(m.measurement.value[0]>10.)return std::nullopt;
@@ -105,6 +115,20 @@ int main(){
     check(geometry.configure_sources({landmark,range,bearing,position})==Status::ok);
     check(geometry.source("tag")->generation!=tag.generation);
     check(geometry.submit(observation)==Status::stale_generation);
+    auto moving=std::make_shared<MovingTF>();
+    Fusion dynamic("base",std::make_unique<PlanarEstimator>(filter()),moving);
+    SourceConfig dyn{"moving","dynamic_twist_se2","head","odom"};
+    check(dynamic.add_source(dyn)==Status::unsupported);
+    dyn.rigid_mount=false;check(dynamic.add_source(dyn)==Status::ok);
+    auto sample=Measurement{*dynamic.source("moving"),0,{},0,{.9,-.04,.5},{.001,0.,0.,0.,.001,0.,0.,0.,.001}};
+    moving->available=false;check(dynamic.submit(sample)==Status::missing_transform);
+    moving->available=true;check(dynamic.submit(sample)==Status::ok);
+    auto dv=dynamic.snapshot();check(dv.local_valid);
+    check(std::abs(dv.body_twist[0]-.6)<.002&&std::abs(dv.body_twist[1])<.002&&std::abs(dv.body_twist[5]-.4)<.002);
+    sample.stamp=100000000;sample.sequence=1;check(dynamic.submit(sample)==Status::ok);
+    auto before_missing=dynamic.snapshot();moving->available=false;
+    sample.stamp=200000000;sample.sequence=2;check(dynamic.submit(sample)==Status::missing_transform);
+    compare(dynamic.snapshot(),before_missing);
     check(late.configure_temporal({TemporalPolicy::rewind_and_replay,2,0,1000000000LL})==Status::ok);
     check(twist(late,600000000LL,4,.1)==Status::ok);
     check(twist(late,700000000LL,5,.1)==Status::ok);

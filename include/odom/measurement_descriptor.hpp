@@ -16,8 +16,10 @@ struct MeasurementDescriptor {
     std::string state_layout;
     bool pseudo_observation{false}; // configured model constraint, not independent sensor evidence
     bool direct_component_payload{false}; // raw values in stated component order and frame; opt in for cross-source comparison
+    bool requires_mount_twist{false}; // explicit non-rigid instantaneous mount kinematics
 };
 inline bool valid_descriptor(const MeasurementDescriptor& d) {
+    if(d.requires_mount_twist&&(d.time!=ObservationTime::instantaneous||d.frame!=ObservationFrame::sensor))return false;
     if(d.frame==ObservationFrame::start_sensor&&d.time!=ObservationTime::interval)return false;
     if(!d.payload_dimension||d.payload_dimension>64||!d.residual_dimension||d.residual_dimension>64||
        d.components.size()!=d.residual_dimension||d.state_layout.empty())return false;

@@ -396,7 +396,8 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         if(e.interval_floor&&*m.start_stamp<*e.interval_floor)return reject(Status::history_unavailable);
         if(e.config.max_interval_ns&&static_cast<long double>(m.stamp)-*m.start_stamp>*e.config.max_interval_ns)return reject(Status::time_gap);
     }
-    if(!valid_measurement(m,backend_->descriptor(e.config))) return reject(Status::invalid_measurement);
+    const auto model_descriptor=backend_->descriptor(e.config);
+    if(!valid_measurement(m,model_descriptor)) return reject(Status::invalid_measurement);
     auto evidence_status=evidence_ledger_.check(m);
     if(evidence_status!=Status::ok)return reject(evidence_status);
     for(const auto& id:m.evidence_ids){
@@ -417,10 +418,19 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         start=transforms_->lookup(base_,e.config.sensor_frame,*m.start_stamp);
         if(!start || !valid_transform(*start)) return reject(Status::missing_transform);
     }
+    std::optional<MountTwist> mount_twist;
+    if(model_descriptor&&model_descriptor->requires_mount_twist){
+        mount_twist=transforms_->lookup_mount_twist(base_,e.config.sensor_frame,m.stamp);
+        if(!mount_twist||mount_twist->stamp!=m.stamp||
+           !std::all_of(mount_twist->linear.begin(),mount_twist->linear.end(),[](double x){return std::isfinite(x);})||
+           !std::all_of(mount_twist->angular.begin(),mount_twist->angular.end(),[](double x){return std::isfinite(x);}))
+            return reject(Status::missing_transform);
+    }
     if(!late)close_cross_before(m.stamp);
     // Conservative single inflation: do not multiply independent-check and
     // intrinsic/fused-NIS penalties for potentially overlapping evidence.
     ResolvedMeasurement resolved{m,e.config,*tf,start,std::max(e.diag.adaptive_noise_scale,1./e.diag.trust)};
+    resolved.mount_twist=mount_twist;
     if(e.config.uncertainty&&e.config.health_policy&&!e.evidence.empty()){
         auto context=std::make_shared<UncertaintyContext>();
         for(const auto& schema:e.config.health_policy->schemas){
