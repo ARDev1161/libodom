@@ -25,6 +25,7 @@ libodom is a library for building an application from independently selected mod
 | imm.boxplus | Interacting multiple model | Boxplus-IMM | Mode changes with separate motion hypotheses | Candidate; license/API review |
 | gtsam.fixed_lag | Incremental fixed-lag smoother / iSAM2 | GTSAM | Sensor-agnostic temporal factors, delayed data | Planned |
 | gtsam.batch | Batch factor graph | GTSAM | Offline reference | Candidate |
+| gaussian_sum | Gaussian Sum Filter | External implementation TBD | Optional bounded mixture, competing fault/pose hypotheses | Planned evaluation/integration in M8 |
 | mrpt.particle | Particle filter | MRPT | Ambiguous global localization / radio hypotheses | Planned |
 | holistic.fusion | Complete external engine | Holistic Fusion + GTSAM | IMU-centric advanced SE(3) configuration | Candidate; requires core IMU, must not be default |
 | ceres.window | Nonlinear least squares | Ceres | Alternative window optimizer | Candidate; marginalization and uncertainty contract needed |
@@ -55,3 +56,5 @@ UKF initial local pose covariance is strictly positive; angular observations dec
 Use identical timestamped normalized observation replay for all compatible backends: nominal trajectories, source-only configurations, dropout, slip, conflicting sensors, recovery, delayed updates, covariance consistency, CPU/RAM and tail latency. Compare accuracy and failure modes, not theoretical method rankings. Run core-only, EKF-only, UKF-only and multi-module build configurations. Budget history/particle count explicitly for advanced backends.
 
 References: [mherb/kalman](https://github.com/mherb/kalman), [MRPT Bayes](https://www.mrpt.org/Kalman_Filters), [GTSAM fixed lag](https://borglab.github.io/gtsam/fixedlagsmoother/), [Ceres](https://ceres-solver.org/), [Boxplus-IMM](https://github.com/TomLKoller/Boxplus-IMM), [Holistic Fusion](https://github.com/leggedrobotics/holistic_fusion).
+
+Optional source belief fusion and density diagnostics must distinguish Bayesian likelihood, posterior and reliability-weighted support scores; see [probabilistic fusion](probabilistic_fusion.md).

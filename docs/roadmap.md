@@ -11,10 +11,10 @@
 | M2 | Lightweight recursive estimator and composable model foundation | EKF/UKF from upstream, independent optional build targets, interchangeable motion/model contracts, numerical and nominal trajectory checks | IN PROGRESS |
 | M3 | Runtime configuration, chronology and bounded recovery | Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability | PLANNED |
 | M4 | Local/global estimator composition | Independent global alignment, map correction, uncertainty and one continuous odom output | PLANNED |
-| M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, source recovery, correlation policy, measurable fault scenarios | PLANNED |
+| M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | PLANNED |
 | M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PLANNED |
 | M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | PLANNED |
-| M8 | Multi-hypothesis global localization | Particle/mixture output, radio fingerprints and explicit global ambiguity | PLANNED |
+| M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PLANNED |
 | M9 | ROS 2 and deployment integration | Separate odom_ros2 integration, TF ownership, hardware replay and Yocto deployment readiness | PLANNED |
 | M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | PLANNED |
 
@@ -34,3 +34,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M0.03: [Architecture baseline audit](baseline_audit.md) reviewed current dev against goals and mapped concrete gaps to substeps; [Documentation site CI passed](https://github.com/ARDev1161/libodom/actions/runs/46204417442). M0 PASS.
 
 - M2.05: [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088) extracts the existing planar transition/Jacobian and process covariance into IMotionModel, with default constant-body-velocity implementation and optional constructor injection. Common EKF/UKF scenario checks custom motion injection; [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) in_progress. M2 remains IN PROGRESS.
+
+- M2.05: [CI success](https://github.com/ARDev1161/libodom/actions/runs/46205179835). Owner-approved [probabilistic source fusion and adaptive trust](probabilistic_fusion.md) expands M2/M3/M5/M6/M8 with per-instance uncertainty, source acquisition, independent cross-validation, optional beliefs, forecast, Gaussian sum and diagnostic support maps; no implementation claimed by this design update. M2.06 next.

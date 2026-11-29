@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M2 — lightweight recursive estimator and composable model foundation**
-- Current substep: **M2.05 — WAIT CI**
-- Next permitted action: verify CI 46205179835 for e9f9c89; if green mark M2.05 PASS and set M2.06 next.
-- Last verified implementation: [e5be85b](https://github.com/ARDev1161/libodom/commit/e5be85bc29405ecb606b7e2a11cfc8450f58d28f); [CI 46203726870](https://github.com/ARDev1161/libodom/actions/runs/46203726870) success.
-- Pending CI for current step: [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) (in_progress).
+- Current substep: **M2.06 — TODO**
+- Next permitted action: introduce motion-model factory/metadata and state-layout compatibility.
+- Last verified implementation: [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) success.
+- Pending CI for current step: none; documentation design update has its own site CI.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, M2.05 implemented; awaiting verification.
+- Last update: 2026-11-29, M2.05 verified; owner-approved probabilistic trust and source architecture refinements recorded.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
 
 ## Execution protocol
@@ -48,10 +48,11 @@ Milestone acceptance: EKF/UKF from upstream, independent optional build targets,
 | M2.02 | PASS | Replace in-house EKF with pinned external mherb/kalman adapter | c11b1a3; CI 46201855582. |
 | M2.03 | PASS | Implement backend factory registry and upstream UKF adapter | 5d22ed4; CI 46203581420. |
 | M2.04 | PASS | Make EKF default, UKF opt-in; validate independent builds | e5be85b; CI 46203726870. |
-| M2.05 | WAIT CI | Extract current constant-body-velocity transition and process noise behind IMotionModel; preserve numerical behavior | Default transition/Jacobian and process covariance extracted; optional constructor injection, custom model functional scenario on EKF/UKF. [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) in_progress. Motion registry remains M2.06. |
+| M2.05 | PASS | Extract current constant-body-velocity transition and process noise behind IMotionModel; preserve numerical behavior | Default transition/Jacobian and process covariance extracted; optional constructor injection, custom model functional scenario on EKF/UKF. [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088); [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) success. Motion registry remains M2.06. |
 | M2.06 | TODO | Introduce motion-model factory/metadata and state-layout compatibility | Custom compatible motion model can be selected; incompatible layout rejected; no fixed sensor requirement. |
 | M2.07 | TODO | Define measurement model descriptor with payload and residual/covariance dimensions, periodic rows, frames, temporal requirements and observed components | Built-in descriptors and custom registration; dimension/capability mismatch rejected before fusion. |
 | M2.08 | TODO | Separate pure observation prediction/residual/Jacobian contract and adapt existing models without regressions | EKF/UKF share same model; retain circular residual semantics; finite-difference check of representative nonlinear model. |
+| M2.08a | TODO | Define IUncertaintyModel and per-instance uncertainty configuration | Distinguish measurement covariance, source-belief process uncertainty, contextual quality and trust. Default fixed noise preserves lightweight behavior; optional dynamic geometry/quality hook; no mandatory local filter. |
 | M2.09 | TODO | Add differential-drive constraint as optional uncertain pseudo-observation; retain unconstrained planar default | Configurable lateral noise, no mandatory zero lateral velocity; test slip and disabled constraint. |
 | M2.10 | TODO | Add deterministic nominal replay fixtures for straight, rotation, arc, stationary and rotated/offset sensors | Both filters replay same observations; compare truth and finite covariance; include AHRS angle wrap. |
 | M2.11 | TODO | Check numerical conditioning, covariance PSD and bounded prediction across gaps | Fix demonstrable numerical regressions without reimplementing filter mathematics; document limitations. |
@@ -64,11 +65,16 @@ Milestone acceptance: Atomic source changes, bounded queues, explicit late/overf
 |---|---|---|---|
 | M3.01 | TODO | Add validated batch configuration transaction for sources | All-or-nothing add/remove/enable/noise changes; failed transaction leaves state unchanged. |
 | M3.02 | TODO | Define and implement source reset epoch and sequence restart | Reject stale handles/queued observations; replacement does not reset odom. |
+| M3.02a | TODO | Define IDataSource lifecycle and normalized callback contract inside SensorInstance | Transport-independent source ownership, start/stop/drain, source generation, timestamps; preserve direct submit path. |
+| M3.02b | TODO | Implement SensorInstance data-source ownership and bounded callback handoff | In-memory/test source with lifecycle and stale callback rejection; ROS subscriptions remain in odom_ros2. |
 | M3.03 | TODO | Introduce bounded reorder queue with deterministic equal-stamp ordering | Configurable capacity/watermark; reject or report overflow; serialized writer. |
 | M3.04 | TODO | Add per-source freshness and timestamp/clock diagnostics | Last arrival vs measurement timestamps; no mixed clock domains; clear stale status. |
 | M3.05 | TODO | Define backend temporal capabilities and delay policy | Reject unsupported late observations explicitly; never pretend timestamp rewinding succeeded. |
+| M3.05a | TODO | Define TemporalCoordinator and interchangeable temporal policy contract | Acquisition versus arrival time, reject/reorder/replay/fixed-lag compatibility; process each observation once. |
 | M3.06 | TODO | Implement bounded Gaussian checkpoints for compatible recursive estimator | State, covariance, stamp and compatible history metadata captured; deterministic restore. |
 | M3.07 | TODO | Implement bounded delayed replay for supported recursive backends | Reorder and replay within budget; rollback on failure; compare ordered reference. |
+| M3.07a | TODO | Expose bounded non-mutating predictAt for supported backends | Future query has timestamp, uncertainty and validity; does not advance committed cursor; unsupported horizon explicit. |
+| M3.07b | TODO | Expose sampled forecast trajectory using compatible motion model | Bounded horizon/sample count; read-only; predictions are not new evidence. |
 | M3.08 | TODO | Implement explicit reset and history invalidation contract | Reset epochs, local continuity vs deliberate reset events; invalid pending entries removed. |
 | M3.09 | TODO | Validate live disable, re-add, timeout and recovery under reordered input | No stale generations, no unannounced pose jump; green CI; close M3. |
 
@@ -94,17 +100,24 @@ Milestone acceptance: No mandatory sensor, safe partial validity, source recover
 | M5.02 | TODO | Implement freshness/timeout health transitions and source diagnostics | A silent source becomes stale; unaffected sources continue. |
 | M5.03 | TODO | Expose per-observation innovation statistics from compatible backends | NIS uses predicted uncertainty and actual measurement dimension; unsupported statistics explicit. |
 | M5.04 | TODO | Implement robust innovation gate with configurable thresholds and reason counters | Extreme outlier rejected atomically; no change to estimator on rejection. |
-| M5.05 | TODO | Implement bounded adaptive covariance scaling with hysteresis and recovery | Trust decreases on quality/consistency evidence and recovers gradually; no arbitrary overconfidence. |
+| M5.05 | TODO | Implement bounded adaptive covariance scaling with hysteresis and recovery | Intrinsic quality and innovation-based gating/scaling initially; independent-reference attribution follows provenance in M5.08a–c. Innovation against fused prior alone is not independent fault attribution. |
 | M5.06 | TODO | Implement ambiguous-disagreement handling and independent evidence policy | Two disagreeing sensors cannot identify culprit without independent evidence; expose ambiguity. |
 | M5.07 | TODO | Add source provenance and dependency/correlation groups | AHRS/gyro, VIO/IMU and shared hardware failure groups represented separately from topic IDs. |
 | M5.08 | TODO | Reject known duplicate evidence and unsupported correlations conservatively | Tests use shared provenance; no independent fusion of known duplicated data. |
+| M5.08a | TODO | Define independent-reference cross-validation contract and trust evidence provenance | Exclude tested source, its historical contributions or dependent streams; compare only common observable components at same time; no confidence update when evidence insufficient. |
+| M5.08b | TODO | Implement bounded lightweight cross-source consistency check | Use independent comparable observations or verified independent reference; account for covariances and shared evidence; no default N full estimators; conflicting references expose ambiguity. |
+| M5.08c | TODO | Implement configurable cross-validation trust update and recovery | Use prior trust of independent peers, intrinsic quality and evidence strength; asymmetric hysteresis, bounded scaling, minimum independent support, no self-confirmation or majority-vote guarantee; replay deterministic. |
+| M5.08d | TODO | Define optional source-local belief/odometry provider contract | Sources may supply timestamped Gaussian or multimodal beliefs with frame, observed subspace, provenance and uncertainty propagation; partial sensors not forced to produce full pose. |
+| M5.08e | TODO | Implement per-source diagnostic uncertainty and context hook | Expose native measurement uncertainty, effective covariance, trust/reasons and optional aligned predicted belief; test geometry/height-dependent noise using synthetic context; no fake pose or independent probability. |
+| M5.08f | TODO | Implement correlation-aware Gaussian track-fusion candidate evaluation | Review Covariance Intersection or other suitable upstream implementation, applicability and common-prior handling; optional track fusion only; no naive multiplication of correlated posteriors. |
 | M5.09 | TODO | Implement planar observed-subspace/axis validity and uncertainty tracking | Use recent information and motion-model assumptions; no false full validity from gyro-only or stale predictions. |
 | M5.10 | TODO | Handle no-source prediction, bounded outage and recovery without deadlocking at max_time_gap | Explicit degraded/invalid status, uncertainty growth, controlled resume/reanchor contract. |
 | M5.11 | TODO | Add wheel-only and complete camera-twist-only cold start and continuous replay | Use current generic metric planar twist observation for wheel/camera fixtures; no dependence on M6 image adapters. Each sufficient source works without IMU; partial flow or gyro reports only observed components. |
 | M5.12 | TODO | Add systematic dropout/reconnect matrix across supported source combinations | Disable all but one then recover; shared camera+IMU outage; no unannounced reset. |
 | M5.13 | TODO | Add plausible biased wheel/slip and low-texture camera-quality scenarios | Compare adaptive vs fixed-trust and wheel-only baselines; record when fault attribution is impossible. |
+| M5.13a | TODO | Replay leave-one-out fault attribution, contradictory peers and recovery | Wheel slip against independent metric camera and LiDAR evidence; shared camera/IMU or duplicated streams cannot count twice; low-reference confidence freezes attribution; confidence recovers after agreement. |
 | M5.14 | TODO | Add low-overhead benchmark for healthy and degraded EKF/UKF paths | Report CPU/RAM, p95/p99 latency, scenario rates and machine; do not invent target thresholds. |
-| M5.15 | TODO | Close fault-tolerance acceptance and review remaining safety limitations | Evidence links, known failure modes; navigation policy belongs to application. |
+| M5.15 | TODO | Close fault-tolerance acceptance and review remaining safety limitations | Evidence links, known failure modes, independent-reference trust and diagnostic uncertainty; navigation policy belongs to application. |
 
 ### M6 — Extended sensor and motion models
 Milestone acceptance: Camera/relative odometry, pose/range/bearing models and independent sensor instances.
@@ -121,7 +134,9 @@ Milestone acceptance: Camera/relative odometry, pose/range/bearing models and in
 | M6.08 | TODO | Add bearing and absolute position models with angular residuals | Degenerate geometry explicitly handled; no forced triangulation. |
 | M6.09 | TODO | Add dynamic mount model requirements and one supported velocity case | Endpoint transforms and relative mount twist where needed; reject unavailable motion information. |
 | M6.10 | TODO | Add additional planar motion models: omnidirectional and Ackermann, with configurable uncertainty | Model selection independent of sensor type; tests with slip and compatible state layout. |
-| M6.11 | TODO | Run heterogeneous replay with multiple same-type sensors and landmark/range updates | Check geometry, epochs and supported capabilities; close M6. |
+| M6.11 | TODO | Run heterogeneous replay with multiple same-type sensors and landmark/range updates | Check geometry, epochs and supported capabilities; final M6 acceptance after M6.11a–b. |
+| M6.11a | TODO | Review model-specific trust evidence after extended sensors are implemented | Document wheel slip, LiDAR dynamic clutter/static geometry, optical height/texture, inertial saturation/vibration, VIO track quality, UWB NLOS; external context typed, no perception algorithms in core. |
+| M6.11b | TODO | Implement selected model-specific quality policies in bounded child steps | Split by source/model before implementation; each policy has explicit validity, calibration assumptions, missing-context behavior and synthetic replay; no unverified universal thresholds; close M6 after model-specific acceptance. |
 
 ### M7 — Optional advanced Gaussian and graph backend modules
 Milestone acceptance: Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy.
@@ -165,6 +180,10 @@ Milestone acceptance: Particle/mixture output, radio fingerprints and explicit g
 | M8.06 | TODO | Implement fingerprint likelihood ingestion and global hypothesis update | Ambiguous rooms retained; provenance and bounded memory. |
 | M8.07 | TODO | Implement confidence-gated map alignment selection and relocalization | No unjustified global jump; local odom independent. |
 | M8.08 | TODO | Evaluate optional Gaussian-mixture representation and reusable library | Record go/no-go; if approved, split into concrete integration steps. |
+| M8.08a | TODO | Define Gaussian mixture / particle / likelihood output and diagnostic density projection | Distinguish calibrated posterior, source likelihood and reliability-weighted support score; preserve distinct peaks, weights, frames/time and observable subspace; bounded visualization on demand. |
+| M8.08b | TODO | Evaluate and integrate suitable optional Gaussian Sum Filter backend in bounded child steps | Review existing implementations, license, mixture reduction and resource bounds; use upstream numerical algorithm; preserve incompatible hypotheses without forcing mean. |
+| M8.08c | TODO | Implement optional robust fault-hypothesis likelihood combination for supported multimodal backend | Calibrated good/fault mixture or justified alternative; independent likelihoods multiply with prior once, competing hypotheses sum; known correlated evidence handled conservatively. |
+| M8.08d | TODO | Add diagnostic probability/support heatmap sampler | Evaluate aligned source and fused density on demand; peaks and gradients, labeled normalization and uncertainty; no required raster per tick; distinguish support-score heatmap from posterior. |
 | M8.09 | TODO | Validate ambiguous/global recovery replay and resource limits | Compare particle and available Gaussian/global modes; close M8. |
 
 ### M9 — ROS 2 and deployment integration
@@ -207,3 +226,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 - 2026-11-29: M0.03 PASS; documentation site CI 46204417442 green. M0 closed; M2.05 next.
 
 - 2026-11-29: M2.05 WAIT CI, [e9f9c89](https://github.com/ARDev1161/libodom/commit/e9f9c89c4b057bef0bf97a3f0e0aef36f4653088), [CI 46205179835](https://github.com/ARDev1161/libodom/actions/runs/46205179835) in_progress. No new motion algorithms; existing default math unchanged, custom injection tested by shared scenario. Next check this CI.
+
+- 2026-11-29: M2.05 PASS, CI 46205179835 success and site CI 46205223453 success. Owner approved source-owned data acquisition, source-specific uncertainty, independent peer-based adaptive trust and multimodal probability diagnostics. New bounded substeps inserted without renumbering prior IDs. No implementation change; current next M2.06.

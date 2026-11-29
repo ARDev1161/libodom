@@ -4,3 +4,5 @@ Configuration changes are transactions: validate entire candidate (unique IDs, f
 Health states disabled, initializing, healthy, degraded, rejected, recovering; timeout/quality/innovation monitoring, hysteresis, bounded adaptive noise. Report last stamp, rate, accepted/rejected counts and reasons, residual/NIS, current noise scale, config revision, local/global validity. Unobservable axes and stale outputs must be explicit. No autonomous motion decision inside library.
 
 Current implementation supports individual add/remove/enable operations with generation changes and fixed noise_scale. Transactions, per-source timeout/health, reorder and replay are target features, not yet implemented. See [baseline audit](baseline_audit.md).
+
+Target per-source configuration adds optional data-source lifecycle, uncertainty model, independent-reference trust policy, evidence groups, configurable hysteresis and recovery, and typed timestamped context. No fixed universal fault thresholds; see [probabilistic fusion](probabilistic_fusion.md).

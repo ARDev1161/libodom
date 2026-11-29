@@ -12,7 +12,7 @@ libodom prioritizes continuity of usable odometry under sensor degradation and f
 
 - **No mandatory sensor:** no IMU, wheel encoder, camera or other specific sensor is required by the core architecture. Any compatible source or combination of sources may initialize and sustain the observable components of odometry.
 - **Graceful degradation:** tolerate loss, timeout, corruption or degradation of individual sources without restarting the estimator. Continue with the remaining informative measurements, including a single sufficiently informative odometry source.
-- **Uncertainty and adaptive trust:** keep measurement covariance, source health and runtime trust distinct. Use quality indicators, freshness, innovation consistency and provenance to adjust effective uncertainty or reject invalid measurements. Disagreement alone does not identify the faulty source.
+- **Uncertainty and adaptive trust:** keep measurement covariance, source health and runtime trust distinct. Use quality indicators, freshness, innovation consistency and independent leave-one-source-out cross-validation with provenance to adjust effective uncertainty or reject invalid measurements. Support optional source-local beliefs and multimodal backends; see [probabilistic fusion](probabilistic_fusion.md). Disagreement alone does not identify the faulty source.
 - **Explicit observability:** never invent unmeasured motion or claim full odometry when only partial motion is observable. Report uncertainty, freshness and component validity; the application decides whether continued motion is safe.
 - **Runtime reconfiguration:** add, disable, remove and recover compatible sensor instances while preserving local pose continuity, subject to backend capabilities and valid time/frame alignment.
 - **Low overhead:** prefer small state vectors, bounded history and predictable processing; avoid mandatory graph optimization, GPU, or sensor-specific SDKs. Reuse existing numerical filters behind interchangeable backend interfaces rather than reimplementing them.
@@ -34,6 +34,7 @@ These are design targets, not claims of implemented or validated behavior. Accep
 architecture
 backends
 measurements
+probabilistic_fusion
 runtime_configuration
 roadmap
 execution_plan
