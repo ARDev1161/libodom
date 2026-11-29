@@ -117,4 +117,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M6.09a/b optional encoder and IMU numerical processors: [3cd4321](https://github.com/ARDev1161/libodom/commit/3cd432108542ff9439361b30c634e8180225a087); [CI 46264296604](https://github.com/ARDev1161/libodom/actions/runs/46264296604) success (all nine jobs).
 
-- M6.10 additional planar motion models: [ab3f98c](https://github.com/ARDev1161/libodom/commit/ab3f98c86e54d10ee05b3eb1afcd6957b5a0f951); [CI 46264589603](https://github.com/ARDev1161/libodom/actions/runs/46264589603) pending. M6.11 after green.
+- M6.10 additional planar motion models: [ab3f98c](https://github.com/ARDev1161/libodom/commit/ab3f98c86e54d10ee05b3eb1afcd6957b5a0f951); [CI 46264589603](https://github.com/ARDev1161/libodom/actions/runs/46264589603) success (all nine jobs).
+
+- M6.11 heterogeneous replay [ff7d75e](https://github.com/ARDev1161/libodom/commit/ff7d75ec8fa05cad3467df0ac5b32e5f8b069b69); [CI 46264822446](https://github.com/ARDev1161/libodom/actions/runs/46264822446) pending. M6.11a [model quality review](model_quality_profiles.md) and planned profile children M6.11b1–b4 pending site CI.

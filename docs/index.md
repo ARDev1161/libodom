@@ -40,6 +40,7 @@ probabilistic_fusion
 track_fusion_review
 lidar_odometry_review
 sensor_producer_contract
+model_quality_profiles
 runtime_configuration
 roadmap
 execution_plan
