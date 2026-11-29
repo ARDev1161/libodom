@@ -81,4 +81,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M5.05 verified. M5.06/07/08 provenance admission, evidence ledger and ambiguous pair comparison verified. [214d157](https://github.com/ARDev1161/libodom/commit/214d15711d99ae8538233950beb600f5750396fe); [CI 46217916315](https://github.com/ARDev1161/libodom/actions/runs/46217916315) success (all five jobs).
 
-- M5.08a/b/c independent reference and bounded cross-validation trust implementation pending CI. [1d4bf31](https://github.com/ARDev1161/libodom/commit/1d4bf31d9521a5c7546e55d4b59aa9d2347f6710); [CI 46255893491](https://github.com/ARDev1161/libodom/actions/runs/46255893491) queued at recording.
+- M5.08a/b/c independent reference and bounded cross-validation trust verified. [1d4bf31](https://github.com/ARDev1161/libodom/commit/1d4bf31d9521a5c7546e55d4b59aa9d2347f6710); [CI 46255893491](https://github.com/ARDev1161/libodom/actions/runs/46255893491) success (all five jobs).
+
+- M5.08d/e optional source-local belief and contextual observation covariance diagnostics implemented, pending CI. [be6fbdb](https://github.com/ARDev1161/libodom/commit/be6fbdb181b86ba7ebbd255bc27e6dc19146c751); [CI 46256223230](https://github.com/ARDev1161/libodom/actions/runs/46256223230) in progress.
