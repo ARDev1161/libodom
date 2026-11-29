@@ -6,9 +6,9 @@ bool likelihood_ok(double v){return std::isfinite(v)&&v>0&&v<=1;}
 bool finite(const std::array<double,2>& p){return std::isfinite(p[0])&&std::isfinite(p[1]);}
 }
 Status validate_radio_fingerprint(const RadioFingerprintObservation& o){
-    if(o.map_frame.empty()||o.base_frame.empty()||o.map_frame==o.base_frame||o.calibration_revision.empty())
+    if(o.map_frame.empty()||o.base_frame.empty()||o.map_frame==o.base_frame||o.calibration_revision.empty()||o.calibration_revision.size()>128)
         return Status::invalid_configuration;
-    if(o.evidence.stream.empty()||!finite(o.base_receiver_xy)||!likelihood_ok(o.outside_likelihood)||o.regions.empty())
+    if((o.evidence.stream.empty()||o.evidence.stream.size()>128)||!finite(o.base_receiver_xy)||!likelihood_ok(o.outside_likelihood)||o.regions.empty())
         return Status::invalid_measurement;
     if(o.technology!=RadioTechnology::wifi&&o.technology!=RadioTechnology::ble&&o.technology!=RadioTechnology::jointly_calibrated)
         return Status::invalid_measurement;

@@ -105,7 +105,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variant: [IEKF, EKF]
+        variant: [IEKF, EKF, PARTICLES]
     name: mrpt (${{ matrix.variant }}-only)
     steps:
       - uses: actions/checkout@v4
@@ -149,7 +149,7 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/mrpt-install" -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_MHERB_UKF=OFF -DLIBODOM_WITH_MRPT_${{ matrix.variant }}=ON
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure
-          ctest --test-dir build -V -R 'mrpt_gaussian|heterogeneous_replay|fault_replay'
+          ctest --test-dir build -V -R 'mrpt_gaussian|mrpt_particles|heterogeneous_replay|fault_replay'
 
   gtsam:
     name: gtsam (dependency-only)
