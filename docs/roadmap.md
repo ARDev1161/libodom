@@ -12,8 +12,8 @@
 | M3 | Runtime configuration, chronology and bounded recovery | Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability | PASS |
 | M4 | Local/global estimator composition | Independent global alignment, map correction, uncertainty and one continuous odom output | PASS |
 | M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | PASS |
-| M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | IN PROGRESS |
-| M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | PLANNED |
+| M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PASS |
+| M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | IN PROGRESS |
 | M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PLANNED |
 | M9 | ROS 2 and deployment integration | Separate odom_ros2 integration, TF ownership, hardware replay and Yocto deployment readiness | PLANNED |
 | M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | PLANNED |
@@ -121,4 +121,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M6.11 heterogeneous replay [ff7d75e](https://github.com/ARDev1161/libodom/commit/ff7d75ec8fa05cad3467df0ac5b32e5f8b069b69); [CI 46264822446](https://github.com/ARDev1161/libodom/actions/runs/46264822446) success (all nine jobs). M6.11a [model quality review](model_quality_profiles.md) [site CI 46264980392](https://github.com/ARDev1161/libodom/actions/runs/46264980392) success.
 
-- M6.11b1–b4 implementation: seven calibrated profiles and combined replay, [0cffc63](https://github.com/ARDev1161/libodom/commit/0cffc631137259dfe4cb5396fdf235e61221d82b); [CI 46265203668](https://github.com/ARDev1161/libodom/actions/runs/46265203668) pending. M6 remains in progress.
+- M6.11b1–b4 implementation: seven calibrated profiles and combined replay, [0cffc63](https://github.com/ARDev1161/libodom/commit/0cffc631137259dfe4cb5396fdf235e61221d82b); [CI 46265203668](https://github.com/ARDev1161/libodom/actions/runs/46265203668) success (all nine jobs). M6 PASS; M7.01 next.
+
+- M6 closed: [0cffc63](https://github.com/ARDev1161/libodom/commit/0cffc631137259dfe4cb5396fdf235e61221d82b), [CI 46265203668](https://github.com/ARDev1161/libodom/actions/runs/46265203668) all nine jobs, GCC/Clang 43/43 tests each. Seven calibrated quality profiles and ideal heterogeneous replay verified. M7 active; target hardware and calibration remain manual.

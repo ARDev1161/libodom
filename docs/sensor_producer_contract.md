@@ -93,4 +93,4 @@ M6.09a/b verified: independent optional `LIBODOM_WITH_ENCODER` and `LIBODOM_WITH
 
 M6.11a model-specific quality review: see [model quality profiles](model_quality_profiles.md) for schema semantics, producer boundaries, selected calibrated intrinsic-noise profiles, and independent trust limitations. No default thresholds; review is not runtime implementation.
 
-M6.11b1–b4 implementation (WAIT CI): see [model quality profiles](model_quality_profiles.md). Seven optional calibrated profiles configure the existing bounded intrinsic-noise adaptation, not independent trust. [0cffc63](https://github.com/ARDev1161/libodom/commit/0cffc631137259dfe4cb5396fdf235e61221d82b); [CI 46265203668](https://github.com/ARDev1161/libodom/actions/runs/46265203668) pending.
+M6.11b1–b4 verified: see [model quality profiles](model_quality_profiles.md). Seven optional calibrated profiles configure the existing bounded intrinsic-noise adaptation, not independent trust. [0cffc63](https://github.com/ARDev1161/libodom/commit/0cffc631137259dfe4cb5396fdf235e61221d82b); [CI 46265203668](https://github.com/ARDev1161/libodom/actions/runs/46265203668) success (all nine jobs).
