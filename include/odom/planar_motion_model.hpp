@@ -43,8 +43,23 @@ private:
     struct Entry {MotionModelInfo info;MotionModelFactory factory;};
     std::map<std::string,Entry> entries_;
 };
+// Independent body-axis white acceleration densities. All positive, SI.
+struct PlanarMotionNoise {
+    double longitudinal{.3},lateral{.3},angular{.3};
+};
+struct AckermannMotionOptions {
+    double wheelbase_m{}; // required calibrated geometry
+    double rear_axle_distance_m{}; // rear axle at x=-distance in the base frame
+    double max_steer_rad{};
+    double lateral_relaxation_s{.5},yaw_relaxation_s{.5};
+    PlanarMotionNoise noise;
+};
+// No steering input/state: soft kinematic prediction, not steering control.
+// Lateral and yaw slip remain finite states, with nonzero process uncertainty.
+std::unique_ptr<const IMotionModel> make_omnidirectional_model(PlanarMotionNoise={});
+std::unique_ptr<const IMotionModel> make_ackermann_model(AckermannMotionOptions);
 MotionModelRegistry default_motion_models(double linear_accel_noise=0.3,
-    double angular_accel_noise=0.3);
+    double angular_accel_noise=0.3,std::optional<AckermannMotionOptions> ackermann={});
 // Midpoint integration of constant body-frame planar velocity / yaw rate;
 // white linear and angular acceleration noise densities (existing semantics).
 std::unique_ptr<const IMotionModel> make_constant_body_velocity_model(

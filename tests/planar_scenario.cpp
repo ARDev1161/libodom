@@ -35,7 +35,8 @@ void custom_motion_scenario(){
     check(registry.add({"wrong","other6"},[]{return std::make_unique<WrongLayout>();})==Status::ok);
     check(registry.add({"misdeclared",planar_state_layout},[]{return std::make_unique<WrongLayout>();})==Status::ok);
     check(!registry.create("wrong")&&!registry.create("misdeclared")&&!registry.create("unknown"));
-    check(registry.available().size()==4);
+    check(registry.available().size()==5);
+    check(bool(registry.create("planar.omnidirectional"))&&!registry.create("planar.ackermann"));
     bool rejected=false;
     try{
 #ifdef TEST_UKF
@@ -55,6 +56,24 @@ void custom_motion_scenario(){
     auto e=estimator.snapshot();
     check(std::abs(e.odom_from_base.translation[0]-.1)<.001);
     check(std::abs(e.body_twist[0]-.5)<.001);
+    // Inject either new motion model without changing sensor contracts.
+    AckermannMotionOptions a;a.wheelbase_m=.6;a.rear_axle_distance_m=.3;a.max_steer_rad=.5;
+    auto catalog=default_motion_models(.3,.3,a);
+    for(const auto* id:{"planar.omnidirectional","planar.ackermann"}){
+#ifdef TEST_UKF
+        auto numeric=make_mherb_ukf();
+#else
+        auto numeric=make_mherb_ekf();
+#endif
+        PlanarEstimator est(std::move(numeric),{},default_planar_models(),catalog.create(id));
+        m.measurement.value={1.,.25,.2};m.measurement.stamp=0;
+        check(est.update(m)==Status::ok);
+        check(est.advance(100000000LL)==Status::ok);
+        const auto state=est.snapshot();
+        check(state.local_valid&&state.body_twist[1]>.1);
+        if(std::string(id)=="planar.ackermann")check(state.body_twist[1]<.25);
+        else check(std::abs(state.body_twist[1]-.25)<.001);
+    }
 }
 struct HeightNoise final:IUncertaintyModel{
     double variance;
