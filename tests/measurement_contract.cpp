@@ -34,4 +34,6 @@ int main(){
     require(ap&&am&&std::abs((am->residual(0)-ap->residual(0))/2e-6-a->jacobian(0,2))<1e-8);
     m.measurement.covariance={1.,0.,0.,1.};require(!linearize_observation(angle,m,x));
     angle.descriptor.periodic_rows={1};require(!valid_planar_model(angle));
+    require(models.at("nonholonomic_lateral").descriptor.pseudo_observation);
+    require(!models.at("wheel_twist").descriptor.pseudo_observation);
 }

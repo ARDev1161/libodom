@@ -3,7 +3,7 @@
 #include <cmath>
 namespace odom {
 namespace {
-enum class Kind {wheel,twist,gyro_z,gyro_xyz,flow,heading};
+enum class Kind {wheel,twist,gyro_z,gyro_xyz,flow,heading,lateral_constraint};
 std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasurement& m,const PlanarState& x) {
     if(m.measurement.start_stamp || !m.config.rigid_mount) return std::nullopt;
     const auto& t=m.base_from_sensor;
@@ -26,6 +26,7 @@ std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasuremen
     case Kind::gyro_z:o.jacobian=w.row(2);break;
     case Kind::gyro_xyz:o.jacobian=w;break;
     case Kind::flow:o.jacobian=v.topRows(2);break;
+    case Kind::lateral_constraint:o.jacobian=v.row(1);break;
     case Kind::heading:
         if(m.measurement.value.size()!=1 || b.col(0).head<2>().norm()<1e-6) return std::nullopt;
         o.jacobian=Eigen::MatrixXd::Zero(1,6);o.jacobian(0,2)=1.;
@@ -75,6 +76,14 @@ PlanarModelRegistry default_planar_models() {
     add("gyro_xyz",Kind::gyro_xyz,{C::angular_x,C::angular_y,C::angular_z});
     add("flow_xy",Kind::flow,{C::velocity_x,C::velocity_y});
     add("ahrs_yaw",Kind::heading,{C::heading},{0},ObservationFrame::aligned_reference);
+    // Opt-in source at the axle/control frame: finite variance, never a hard zero.
+    add("nonholonomic_lateral",Kind::lateral_constraint,{C::velocity_y});
+    auto& constraint=r.at("nonholonomic_lateral");
+    constraint.descriptor.pseudo_observation=true;
+    constraint.residual=[](const Measurement& m,const Eigen::VectorXd& prediction)->std::optional<Eigen::VectorXd>{
+        if(m.value.size()!=1||m.value[0]!=0.)return std::nullopt;
+        return Eigen::VectorXd(-prediction);
+    };
     return r;
 }
 }

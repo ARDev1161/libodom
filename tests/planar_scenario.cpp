@@ -1,5 +1,6 @@
 #include "odom/backends/mherb.hpp"
 #include <cmath>
+#include <Eigen/Cholesky>
 #include <stdexcept>
 using namespace odom;
 void check(bool b){if(!b)throw std::runtime_error("planar scenario failure");}
@@ -101,8 +102,92 @@ void measurement_policy_scenario(){
     m.base_from_sensor.translation[2]=-1.;m.measurement.stamp=1;
     check(high.update(m)==Status::invalid_measurement&&high.snapshot().stamp==0);
 }
+std::unique_ptr<const IPlanarFilter> selected_filter(){
+#ifdef TEST_UKF
+    return make_mherb_ukf();
+#else
+    return make_mherb_ekf();
+#endif
+}
+void lateral_constraint_scenario(){
+    Fusion constrained("base",std::make_unique<PlanarEstimator>(selected_filter()),std::make_shared<TF>());
+    Fusion free("base",std::make_unique<PlanarEstimator>(selected_filter()),std::make_shared<TF>());
+    for(auto* f:{&constrained,&free})
+        check(f->add_source({"twist","wheel_planar_twist","base","odom"})==Status::ok);
+    check(constrained.add_source({"constraint","nonholonomic_lateral","base","odom"})==Status::ok);
+    // Constraint alone does not establish freshness of physical observations.
+    check(constrained.submit({*constrained.source("constraint"),0,{},0,{0.},{.01}})==Status::ok);
+    check(!constrained.snapshot().local_valid);
+    for(auto* f:{&constrained,&free})
+        check(f->submit({*f->source("twist"),0,{},0,{.5,.3,0.},{.01,0.,0.,0.,.01,0.,0.,0.,.01}})==Status::ok);
+    check(constrained.submit({*constrained.source("constraint"),0,{},1,{0.},{.01}})==Status::ok);
+    check(free.snapshot().body_twist[1]>.29);
+    check(constrained.snapshot().body_twist[1]>0.05&&constrained.snapshot().body_twist[1]<.2);
+    // Disable the assumption: real lateral movement becomes visible again.
+    check(constrained.set_enabled("constraint",false)==Status::ok);
+    for(int i=1;i<=40;++i)
+        check(constrained.submit({*constrained.source("twist"),i*10000000LL,{},static_cast<unsigned>(i),{.5,.3,0.},{.01,0.,0.,0.,.01,0.,0.,0.,.01}})==Status::ok);
+    check(constrained.snapshot().body_twist[1]>.28);
+    check(constrained.set_enabled("constraint",true)==Status::ok);
+    check(constrained.submit({*constrained.source("constraint"),1000000000LL,{},0,{0.},{.01}})==Status::ok);
+    check(!constrained.snapshot().local_valid);
+}
+void nominal_replay(double vx,double vy,double w){
+    PlanarEstimator e(selected_filter());
+    const double angle=.4,rx=.12,ry=-.23,dt=.02;
+    Transform mount;mount.translation={rx,ry,0.};mount.rotation_xyzw={0.,0.,std::sin(angle/2),std::cos(angle/2)};
+    SourceConfig twist{"t","wheel_planar_twist","sensor","odom"};
+    SourceConfig heading{"h","ahrs_yaw","base","odom"};
+    const double sx=std::cos(angle)*(vx-w*ry)+std::sin(angle)*(vy+w*rx);
+    const double sy=-std::sin(angle)*(vx-w*ry)+std::cos(angle)*(vy+w*rx);
+    for(int i=0;i<=200;++i){
+        Stamp stamp=i*20000000LL;
+        ResolvedMeasurement a{{{"t",1},stamp,{},static_cast<unsigned>(i),{sx,sy,w},{1e-4,0.,0.,0.,1e-4,0.,0.,0.,1e-4}},twist,mount,{}};
+        ResolvedMeasurement b{{{"h",2},stamp,{},static_cast<unsigned>(i),{std::remainder(w*i*dt,2.*std::acos(-1.))},{1e-4}},heading,{},{}};
+        check(e.update(a)==Status::ok);check(e.update(b)==Status::ok);
+    }
+    auto a=e.snapshot();
+    const double t=200*dt,theta=w*t;
+    const double x=std::abs(w)<1e-9?vx*t:(vx*std::sin(theta)+vy*(std::cos(theta)-1.))/w;
+    const double y=std::abs(w)<1e-9?vy*t:(vx*(1.-std::cos(theta))+vy*std::sin(theta))/w;
+    check(std::hypot(a.odom_from_base.translation[0]-x,a.odom_from_base.translation[1]-y)<.025);
+    const auto& q=a.odom_from_base.rotation_xyzw;
+    check(std::abs(std::remainder(2.*std::atan2(q[2],q[3])-theta,2.*std::acos(-1.)))<.005);
+    check(std::abs(a.body_twist[0]-vx)<.003&&std::abs(a.body_twist[1]-vy)<.003&&std::abs(a.body_twist[5]-w)<.003);
+    check(a.local_valid&&a.pose_covariance&&a.twist_covariance);
+    for(const auto& cov:{*a.pose_covariance,*a.twist_covariance}){
+        Eigen::Matrix3d p;const int axes[]={0,1,5};
+        for(int i=0;i<3;++i)for(int j=0;j<3;++j)p(i,j)=cov[axes[i]*6+axes[j]];
+        Eigen::LLT<Eigen::Matrix3d> llt(p);check(p.allFinite()&&p.isApprox(p.transpose(),1e-10)&&llt.info()==Eigen::Success);
+    }
+}
+struct BadProcessNoise final:IMotionModel{
+    MotionPrediction transition(const PlanarState& x,double)const override{return {x,PlanarCovariance::Identity()};}
+    PlanarCovariance process_noise(const PlanarState&,double)const override{
+        PlanarCovariance q=PlanarCovariance::Identity()*.001;q(0,1)=q(1,0)=.01;return q;
+    }
+};
+void conditioning_scenario(){
+    PlanarEstimator bad(selected_filter(),{},default_planar_models(),std::make_unique<BadProcessNoise>());
+    SourceConfig cfg{"g","gyro_z","base","odom"};
+    ResolvedMeasurement m{{{"g",1},0,{},0,{.2},{.01}},cfg,{},{}};
+    check(bad.update(m)==Status::ok);
+    check(bad.advance(10000000LL)==Status::numerical_failure);
+    check(bad.snapshot().stamp==0);
+    PlanarEstimator good(selected_filter());
+    check(good.update(m)==Status::ok);
+    m.measurement.sequence=1;m.measurement.value={.3};check(good.update(m)==Status::ok);
+    check(good.advance(6000000000LL)==Status::time_gap&&good.snapshot().stamp==0);
+    check(good.advance(10000000LL)==Status::ok);
+}
 int main(){
     measurement_policy_scenario();
+    lateral_constraint_scenario();
+    nominal_replay(0.,0.,0.);
+    nominal_replay(.5,.15,0.);
+    nominal_replay(0.,0.,1.);
+    nominal_replay(.4,.1,.7);
+    conditioning_scenario();
     custom_motion_scenario();
     BackendRegistry registry;
 #ifdef TEST_UKF

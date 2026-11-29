@@ -33,6 +33,7 @@ Status PlanarEstimator::predict(Stamp target,PlanarState& x,PlanarCovariance& p)
     if(!stamp_)return Status::ok;
     if(target<*stamp_)return Status::out_of_order;
     double elapsed=seconds(target,*stamp_);
+    if(elapsed==0.)return Status::ok;
     if(elapsed>options_.max_time_gap)return Status::time_gap;
     int n=std::max(1,int(std::ceil(elapsed/.05)));
     double dt=elapsed/n;
@@ -42,6 +43,8 @@ Status PlanarEstimator::predict(Stamp target,PlanarState& x,PlanarCovariance& p)
         };
         const PlanarCovariance q=motion_->process_noise(x,dt);
         if(!q.allFinite()||!q.isApprox(q.transpose(),1e-10))return Status::numerical_failure;
+        Eigen::LDLT<PlanarCovariance> decomposition(q);
+        if(decomposition.info()!=Eigen::Success||!decomposition.isPositive())return Status::numerical_failure;
         auto result=filter_->predict(x,p,motion,q);
         if(result!=Status::ok)return result;
         x(2)=std::remainder(x(2),2.*std::acos(-1.));
@@ -75,7 +78,9 @@ Status PlanarEstimator::update(const ResolvedMeasurement& m){
     status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return status;
     x(2)=std::remainder(x(2),2.*std::acos(-1.));
     if(!finite(x,p))return Status::numerical_failure;
-    x_=x;p_=p;stamp_=last_update_=m.measurement.stamp;return Status::ok;
+    x_=x;p_=p;stamp_=m.measurement.stamp;
+    if(!model.descriptor.pseudo_observation)last_update_=m.measurement.stamp;
+    return Status::ok;
 }
 Status PlanarEstimator::advance(Stamp t){
     PlanarState x=x_;PlanarCovariance p=p_;auto s=predict(t,x,p);
