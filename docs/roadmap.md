@@ -189,3 +189,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - 30fec05 corrected inertial replay, isolated 19/19, noisy final error 8.6mm vs raw 5.656m in fixed synthetic fixture. 4eb0ec6 common Fusion inertial process-interval adapter pending CI; Holistic Fusion transaction blocker confirmed. No M10 acceptance or merge.
 
 - Inertial Fusion adapter 4eb0ec6 isolated 20/20, ARM64 planar/spatial regression 2/2. Full facade trajectory equivalence a5604cc pending; no M10 merge or acceptance.
+
+- Full facade inertial replay a5604cc isolated 20/20, native GTSAM AArch64 CI submitted 0161988; M10 draft not merged.
