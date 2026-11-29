@@ -28,7 +28,7 @@ libodom is a library for building an application from independently selected mod
 | gtsam.batch | Batch factor graph | GTSAM | Offline reference | Candidate |
 | gaussian_sum | Gaussian Sum Filter | External implementation TBD | Optional bounded mixture, competing fault/pose hypotheses | Planned evaluation/integration in M8 |
 | mrpt.particle | Particle filter | MRPT | Ambiguous global localization / radio hypotheses | Planned |
-| holistic.fusion | Complete external engine | Holistic Fusion + GTSAM | IMU-centric advanced SE(3) configuration | Reviewed, blocked pending M10 and transactional/temporal compatibility; must not be default |
+| Holistic Fusion (rejected candidate) | Complete external engine | Holistic Fusion + GTSAM | IMU-centric advanced SE(3) configuration | NO-GO; owner-approved removal from integration scope, no registered ID or target |
 | ceres.window | Nonlinear least squares | Ceres | Alternative window optimizer | Candidate; marginalization and uncertainty contract needed |
 
 Candidate names are not registered factories or a promise of availability. Do not ship a stub as a supported backend. Evaluate dependency licenses, version pinning, cross-compilation, fault behavior and numeric stability before promoting a candidate. Prefer existing math, not homegrown filter recursions. KF is only meaningful for linear compatible state/observation models; IEKF here means iterated, not invariant EKF. Higher computation does not guarantee higher accuracy.
@@ -106,3 +106,7 @@ M7.18 verified [CI 46293959159](https://github.com/ARDev1161/libodom/actions/run
 M7.21/22 accepted [CI 46304695763](https://github.com/ARDev1161/libodom/actions/runs/46304695763), M7.23 accepted [comparison](backend_comparison.md), [CI 46304999046](https://github.com/ARDev1161/libodom/actions/runs/46304999046). M7.20 remains blocked; no Holistic Fusion factory or unsupported global/graph conversion.
 
 M8 verified [global recovery comparison](global_recovery_comparison.md): MRPT bounded mixture and particles supported as separate global providers, not arbitrary local strategy switches. M9 CMake packaging exports selected targets only. [Spatial contract draft](spatial_contract_draft.md) identifies conditional geometry candidate; no spatial or inertial backend yet.
+
+## M7 closure (2026-11-30)
+
+Owner approved M7.20 NOT APPLICABLE (NO-GO). Historical blocked references above record prior decisions, not current status. No Holistic Fusion integration, fork or advertised backend. Existing verified GTSAM and Ceres planar graph backends remain available. Spatial Gaussian and inertial GTSAM prototypes are separate M10 draft work; spatial graph expansion is not implemented or automatically added to scope. See [final review](holistic_fusion_review.md).

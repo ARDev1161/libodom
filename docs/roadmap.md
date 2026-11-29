@@ -13,7 +13,7 @@
 | M4 | Local/global estimator composition | Independent global alignment, map correction, uncertainty and one continuous odom output | PASS |
 | M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | PASS |
 | M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PASS |
-| M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | IN PROGRESS |
+| M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | PASS |
 | M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PASS |
 | M9 | ROS 2 and deployment integration | Separate odom_ros2 integration, TF ownership, hardware replay and Yocto deployment readiness | IN PROGRESS |
 | M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | PLANNED |
@@ -197,3 +197,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Native AArch64 baseline 0161988 CI 46323638202 25/25 incl installed consumer, comparison published in spatial_contract_draft.md. Both extrinsics extensions isolated 20/20, latest full checks pending; M10 draft not merged.
 
 - Latest 018fd3a native AArch64 25/25, QEMU 2/2, x86 23/23 green; none remaining. M10 code remains draft; execution gates unchanged.
+
+- 2026-11-30: M7 closed after explicit owner approval of M7.20 NOT APPLICABLE / NO-GO; all retained tasks have verified evidence. Holistic Fusion is not planned for integration; no fork or registered backend. See [final decision](holistic_fusion_review.md). M9 remains active.
