@@ -195,6 +195,8 @@ jobs:
         shell: bash
         run: |
           du -sh "$RUNNER_TEMP/gtsam-install"
+          export LD_LIBRARY_PATH="$RUNNER_TEMP/gtsam-install/lib:$RUNNER_TEMP/gtsam-install/lib64:${LD_LIBRARY_PATH:-}"
+          find "$RUNNER_TEMP/gtsam-install" -name "libcephes-gtsam.so*"
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/gtsam-install" -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_GTSAM=ON
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure
