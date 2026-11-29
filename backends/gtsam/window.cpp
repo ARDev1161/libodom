@@ -7,6 +7,9 @@
 #include <limits>
 #include <map>
 #include <stdexcept>
+#ifdef LIBODOM_GRAPH_TEST_DIAGNOSTICS
+#include <iostream>
+#endif
 namespace odom::graph {
 namespace {
 constexpr double pi=3.14159265358979323846;
@@ -115,7 +118,12 @@ Status Window::initialize(Stamp stamp,const PlanarState& x,const PlanarCovarianc
         next->keys.emplace(stamp,0);next->next_key=1;
         auto status=next->refresh(stamp,options_);if(status!=Status::ok)return status;
         data_=std::move(next);return Status::ok;
-    }catch(const std::exception&){return Status::numerical_failure;}
+    }catch(const std::exception& e){
+#ifdef LIBODOM_GRAPH_TEST_DIAGNOSTICS
+        std::cerr<<"GTSAM transaction exception: "<<e.what()<<'\n';
+#endif
+        return Status::numerical_failure;
+    }
 }
 Status Window::append(Stamp stamp){
     if(!data_)return Status::uninitialized;
@@ -150,7 +158,12 @@ Status Window::append(Stamp stamp){
             auto status=next->refresh(t,options_);if(status!=Status::ok)return status;
         }
         data_=std::move(next);return Status::ok;
-    }catch(const std::exception&){return Status::numerical_failure;}
+    }catch(const std::exception& e){
+#ifdef LIBODOM_GRAPH_TEST_DIAGNOSTICS
+        std::cerr<<"GTSAM transaction exception: "<<e.what()<<'\n';
+#endif
+        return Status::numerical_failure;
+    }
 }
 Status Window::observe(Stamp stamp,ObservationFunction fn,const Eigen::MatrixXd& r){
     if(!data_)return Status::uninitialized;
@@ -168,7 +181,12 @@ Status Window::observe(Stamp stamp,ObservationFunction fn,const Eigen::MatrixXd&
         next->smoother.update(factors);
         auto status=next->refresh(stamp,options_);if(status!=Status::ok)return status;
         data_=std::move(next);return Status::ok;
-    }catch(const std::exception&){return Status::numerical_failure;}
+    }catch(const std::exception& e){
+#ifdef LIBODOM_GRAPH_TEST_DIAGNOSTICS
+        std::cerr<<"GTSAM transaction exception: "<<e.what()<<'\n';
+#endif
+        return Status::numerical_failure;
+    }
 }
 Query Window::at(Stamp t)const{
     if(!data_)return {};

@@ -28,7 +28,9 @@ int main(){
     check(f.configure_sources({w,g,fl})==Status::ok);
     auto send=[&](const char* id,Stamp t,unsigned seq,std::vector<double> z){
         std::vector<double> r(z.size()*z.size());for(std::size_t i=0;i<z.size();++i)r[i*z.size()+i]=.0001;
-        return f.submit({*f.source(id),t,{},seq,std::move(z),std::move(r)});
+        const auto s=f.submit({*f.source(id),t,{},seq,std::move(z),std::move(r)});
+        if(s!=Status::ok)std::cerr<<"GTSAM submit "<<id<<" stamp="<<t<<" seq="<<seq<<" status="<<static_cast<int>(s)<<" live="<<f.snapshot().stamp<<'\n';
+        return s;
     };
     check(send("g",0,0,{.5})==Status::ok&&!f.snapshot().local_valid);
     check(send("w",0,0,{.6,.5})==Status::ok&&!f.snapshot().local_valid);
