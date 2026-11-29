@@ -10,12 +10,19 @@ endfunction()
 run("@CMAKE_COMMAND@" --install "@CMAKE_CURRENT_BINARY_DIR@" --prefix "${root}/original" --config "${config}")
 file(RENAME "${root}/original" "${root}/relocated")
 set(prefix "${root}/relocated;@CMAKE_PREFIX_PATH@")
+set(toolchain_args)
+if(NOT "@CMAKE_TOOLCHAIN_FILE@" STREQUAL "")
+  list(APPEND toolchain_args "-DCMAKE_TOOLCHAIN_FILE=@CMAKE_TOOLCHAIN_FILE@")
+endif()
+if(NOT "@Eigen3_DIR@" STREQUAL "")
+  list(APPEND toolchain_args "-DEigen3_DIR=@Eigen3_DIR@")
+endif()
 # Build from an independent source tree, with the installed package as the only libodom.
 file(COPY "@CMAKE_CURRENT_SOURCE_DIR@/tests/installed_consumer/" DESTINATION "${root}/src")
 execute_process(COMMAND "@CMAKE_COMMAND@" -S "${root}/src" -B "${root}/build"
   "-DCMAKE_PREFIX_PATH=${prefix}" "-Dlibodom_DIR=${root}/relocated/@ODOM_CONFIG_DIR@"
   "-DCMAKE_CXX_COMPILER=@CMAKE_CXX_COMPILER@" "-DCMAKE_BUILD_TYPE=${config}"
-  "-DEXPECTED_COMPONENTS=@ODOM_INSTALLED_COMPONENTS@" RESULT_VARIABLE result)
+  "-DEXPECTED_COMPONENTS=@ODOM_INSTALLED_COMPONENTS@" ${toolchain_args} RESULT_VARIABLE result)
 if(NOT result EQUAL 0)
   message(FATAL_ERROR "External configure failed")
 endif()
