@@ -2,13 +2,13 @@
 
 ## Current position — update on every run
 
-- Active milestone: **M8 — multi-hypothesis global localization** (M7.20 remains blocked).
-- Current substep: **M8.09 — WAIT INTEGRATION CI; M9.01/02/11 — WAIT CI; M9.03 — BLOCKED (owner authorization); M7.20 — BLOCKED**
-- Next permitted action: verify integrated particle/mixture recovery CI and package export PR #12; check ROS contract and validation protocol documentation CI. M9.03 requires an owner-authorized repository; do not create one without approval. M7.20 remains blocked until M10.
-- Last verified implementation: cf44719 (dev CI [46307919502](https://github.com/ARDev1161/libodom/actions/runs/46307919502) 19/19); PR #10 20/20 and #11 19/19 merged, integration CI pending.
-- Pending CI for current step: dev [46311908158](https://github.com/ARDev1161/libodom/actions/runs/46311908158), export [PR #12](https://github.com/ARDev1161/libodom/pull/12) [46312046197](https://github.com/ARDev1161/libodom/actions/runs/46312046197), current docs site.
+- Active milestone: **M9 — ROS 2 and deployment integration** (M7.20 remains blocked).
+- Current substep: **M9.03 — BLOCKED; M9.02 (PASS); M9.09b — WAIT CI; M7.20 — BLOCKED**
+- Next permitted action: verify dev export and PR #14 native/ARM64 CI, repair failures and merge on green. Owner authorization needed for M9.03; M9.04–08 depend on authorized ROS repository. Independent spatial contract draft recorded for future M10; do not bypass execution gates.
+- Last verified implementation: f15711e (combined M8 [CI 46311908158](https://github.com/ARDev1161/libodom/actions/runs/46311908158) 20/20); #12 export PR 20/20 merged 312fce4, #13 ARM64 PR 52/52 target tests and 20/20 native jobs merged 15508d9.
+- Pending CI for current step: dev 312fce4 [CI 46312635043](https://github.com/ARDev1161/libodom/actions/runs/46312635043) 20/20; PR #14 bb04ec0 CI: [CI 46312874677](https://github.com/ARDev1161/libodom/actions/runs/46312874677); ARM64 offline build: [CI 46312874629](https://github.com/ARDev1161/libodom/actions/runs/46312874629); documentation site for this update.
 - Blockers: M7.20 requires M10 spatial/inertial and transactional upstream contract. M9.03: ARDev1161/odom_ros2 lookup returned 404 (absent or inaccessible); owner must authorize creation or provide existing authorized repo. M9.04–08 depend on the repository; no fake ROS integration.
-- Last update: 2026-11-29, M8.08b/c PASS; M8.09 pending integrated comparison; M9 independent preparation active, hourly task paused.
+- Last update: 2026-11-29, M8 PASS; M9.01/11 PASS, M9.02 PR accepted, M9.03 BLOCKED, M9.09a PASS and b WAIT CI; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -207,15 +207,15 @@ Milestone acceptance: Particle/mixture output, radio fingerprints and explicit g
 | M8.08b | PASS | Evaluate and integrate suitable optional Gaussian Sum Filter backend in bounded child steps | [PR #10](https://github.com/ARDev1161/libodom/pull/10) b77e8d9, [CI 46308111167](https://github.com/ARDev1161/libodom/actions/runs/46308111167) 20/20, merged 398e49e; bounded local-chart mixture, no automatic pruning or selection. Integrated comparison pending M8.09. |
 | M8.08c | PASS | Implement optional robust fault-hypothesis likelihood combination for supported multimodal backend | PR #9 and dev [CI 46307919502](https://github.com/ARDev1161/libodom/actions/runs/46307919502) 19/19; calibrated range/radio good/fault likelihood and atomic known upstream evidence ledger. |
 | M8.08d | PASS | Add diagnostic probability/support heatmap sampler | Same PR #8 exact and dev CI as M8.08a. Bounded aligned on-demand sampling (16384 cells, 2e6 evaluations), gradients and peaks, no raster per tick. Support score is not a posterior. |
-| M8.09 | WAIT CI | Validate ambiguous/global recovery replay and resource limits | [PR #11](https://github.com/ARDev1161/libodom/pull/11) 05f69bd, [CI 46308260461](https://github.com/ARDev1161/libodom/actions/runs/46308260461) 19/19; particle 16 trials, recovered mass 1, mean X error .00829361 m, worst .0253124 m, 1.49713 ms/replay, RSS 7956 KiB. Merged f15711e; [integration CI 46311908158](https://github.com/ARDev1161/libodom/actions/runs/46311908158) pending mixture comparison. |
+| M8.09 | PASS | Validate ambiguous/global recovery replay and resource limits | [PR #11](https://github.com/ARDev1161/libodom/pull/11) 05f69bd, [CI 46308260461](https://github.com/ARDev1161/libodom/actions/runs/46308260461) 19/19, merge f15711e; integrated [CI 46311908158](https://github.com/ARDev1161/libodom/actions/runs/46311908158) 20/20, MRPT particle and mixture each 15/15. [Recovery comparison](global_recovery_comparison.md), 16 trials, both preserve ambiguity and recover correct room in fixture. No hardware claim. |
 
 ### M9 — ROS 2 and deployment integration
 Milestone acceptance: Separate odom_ros2 integration, TF ownership, replay and Yocto deployment preparation. Physical benchmarks and release acceptance deferred to M12; M9 automatic implementation completion does not require physical tests.
 
 | ID | Status | Deliverable | Acceptance / evidence |
 |---|---|---|---|
-| M9.01 | WAIT CI | Define ROS 2 integration package/API and parameters from stable core contracts | [ROS 2 integration contract](ros2_integration.md) prepared; initial Jazzy proposed, no ROS implementation claim; site CI pending. |
-| M9.02 | WAIT CI | Prepare core CMake install/export and external consumer smoke | [PR #12](https://github.com/ARDev1161/libodom/pull/12) 1d2fe0e, [CI 46312046197](https://github.com/ARDev1161/libodom/actions/runs/46312046197); component install/export and relocated external consumer. |
+| M9.01 | PASS | Define ROS 2 integration package/API and parameters from stable core contracts | [ROS 2 integration contract](ros2_integration.md), site [CI 46312268355](https://github.com/ARDev1161/libodom/actions/runs/46312268355) 2/2. Jazzy proposed initial CI; no ROS implementation claim. |
+| M9.02 | PASS | Prepare core CMake install/export and external consumer smoke | [PR #12](https://github.com/ARDev1161/libodom/pull/12) 1d2fe0e, [CI 46312046197](https://github.com/ARDev1161/libodom/actions/runs/46312046197) 20/20, merged 312fce4; integration [CI 46312635043](https://github.com/ARDev1161/libodom/actions/runs/46312635043) 20/20 green at check. Selected targets and relocated external consumer. |
 | M9.03 | BLOCKED | Create odom_ros2 repository/package only with owner approval or use existing authorized repo | Repository lookup returned 404. Owner approval to create or provide authorized existing repo required. |
 | M9.04 | TODO | Implement TF2 provider and normalized timestamp handling | Correct frames and timestamps; missing TF explicit. |
 | M9.05 | TODO | Implement configurable subscriptions for multiple odometry/twist/IMU sources | Dynamic instances, no fixed mandatory topic. |
@@ -224,9 +224,11 @@ Milestone acceptance: Separate odom_ros2 integration, TF ownership, replay and Y
 | M9.06 | TODO | Publish odometry, covariance, validity and source diagnostics | One owner per TF edge; no duplicate map/odom broadcaster. |
 | M9.07 | TODO | Connect runtime lifecycle/configuration and backend choices to ROS 2 | Atomic updates or explicit rejection, no silent switching. |
 | M9.08 | TODO | Add ROS 2 bag replay fixture and launch smoke | Recorded inputs, correct time semantics; no live robot commands. |
-| M9.09 | TODO | Prepare offline Yocto recipe/toolchain build on arm64 | Pinned sources, optional dependencies, reproducible build evidence. |
+| M9.09 | IN PROGRESS | Prepare offline Yocto recipe/toolchain build on arm64 | Split M9.09a/b. ARM64 GNU/QEMU smoke accepted on PR; pinned BitBake recipe and cross installed consumer pending. Actual owner SDK/BitBake QA unverified. |
+| M9.09a | PASS | Offline ARM64 cross-build and target functional replay | [PR #13](https://github.com/ARDev1161/libodom/pull/13) 7b4098c, [CI 46312416320](https://github.com/ARDev1161/libodom/actions/runs/46312416320) 20/20, [CI 46312416289](https://github.com/ARDev1161/libodom/actions/runs/46312416289) ARM64 1/1, 52/52 target tests via QEMU; merge 15508d9. No real SDK/hardware claim. |
+| M9.09b | WAIT CI | Pinned BitBake recipe and relocated cross consumer | [PR #14](https://github.com/ARDev1161/libodom/pull/14) bb04ec0, CI: [CI 46312874677](https://github.com/ARDev1161/libodom/actions/runs/46312874677); ARM64 offline build: [CI 46312874629](https://github.com/ARDev1161/libodom/actions/runs/46312874629). Explicit exact SRCREV and license hashes; actual target BitBake build/QA requires SDK. |
 | M9.10 | TODO | Benchmark QCM6490/RB3 hardware using owner-provided logs or approved access | MANUAL ONLY, deferred to M12.05; no invented device results. |
-| M9.11 | WAIT CI | Prepare operator-supervised real robot validation protocol | [Operator validation protocol](operator_validation.md) prepared; site CI pending. No live tests. |
+| M9.11 | PASS | Prepare operator-supervised real robot validation protocol | [Operator validation protocol](operator_validation.md), site [CI 46312268355](https://github.com/ARDev1161/libodom/actions/runs/46312268355) 2/2. No live tests. |
 | M9.12 | TODO | Record owner-approved hardware results and release readiness review | MANUAL ONLY, deferred to M12.06; hardware evidence required; main merge and release need explicit approval. |
 
 ### M10 — SE(3) and additional advanced motion models
@@ -427,3 +429,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: PR #6 and #7 exact dev acceptance green (46307264800 and 46307146617). #8 diagnostic density/support PR 46307394003 19/19 and dev 46307912889 19/19, #9 robust likelihood/upstream IDs PR 46307552947 19/19, dev 46307919502 pending at 17/19. #10 bounded MRPT Gaussian primitive adapter b77e8d9, CI 46308111167; #11 independent common recovery replay 05f69bd, CI 46308260461; both pending. No direct upstream SOG weighting, no automatic mode reduction, no physical robot claim.
 
 - 2026-11-29: #10 20/20 and #11 19/19 passed, merged 398e49e and f15711e. Dev #9 19/19 green. Integrated recovery CI 46311908158 running; independent package export #12 and ROS API/operator protocol prepared. M9.03 blocked on explicit owner approval/access, no repository created.
+
+- 2026-11-29: M8 integrated f15711e CI 46311908158 20/20 green; both global profiles recovered in common fixture, comparison published. M9.01/11 site 46312268355 2/2. #12 native export 20/20, merged 312fce4; #13 native 20/20 and ARM64 52/52, merged 15508d9. #14 recipe/cross consumer bb04ec0 pending. Independent [spatial design and dependency review](spatial_contract_draft.md) is a draft only; M10 rows remain TODO. M9.03 owner authorization remains required.
