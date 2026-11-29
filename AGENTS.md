@@ -8,3 +8,5 @@ Sensor producer boundary: no raw CV, scan matching, device-specific signal proce
 LiDAR processing scope: evaluate lightweight planar scan-to-scan odometry only, no SLAM, scan-to-map or loop closure in libodom. RF2O is a candidate, not a selected implementation. Maintain lineage for shared scans/priors.
 
 Resource policy: prefer the default lightweight RK3588 A55 profile and bounded workloads; measure before performance claims. RF2O GPLv3 code must not be vendored or linked without owner license approval; external process evaluation and permissive alternatives only for now.
+
+Owner-approved CPU budget <=50% of one A55 average for enabled lightweight pipeline; optimize toward <=10%, stretch <=5%. RF2O integration is optional separate executable via future odom_ros2 build profile, default OFF, never link GPL code into libodom. Do not add a no-op option or assign a project license without owner confirmation.

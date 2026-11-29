@@ -44,3 +44,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - LiDAR refinement: M6.05b evaluates lightweight scan-to-scan relative planar odometry (RF2O first candidate), not map registration or SLAM. See [sensor producer contract](sensor_producer_contract.md). No backend selection or implementation claimed.
 
 - RK3588 lightweight profile: [validation and CPU budget](validation.md). RF2O upstream GPLv3, external ROS 2 process candidate only pending licensing review; preserve permissive in-process options. No measured target-platform performance yet.
+
+- Owner accepted RK3588 50% of one A55 budget, with 10% optimization goal and 5% stretch. M9.05b adds optional external RF2O CMake profile, default OFF. Apache-2.0 is recommended for core pending owner confirmation; no source license or integration changed yet.

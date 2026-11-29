@@ -40,3 +40,5 @@ Upstream nodes or optional stock ISourceProcessor modules produce physical obser
 Optional local LiDAR processor estimates relative motion from consecutive scans only. External SLAM owns map-based localization, map construction and loop closure. Shared scans and fused motion priors must be reflected in provenance; do not feed dependent SLAM corrections back as independent local measurements.
 
 Default resource profile targets a fraction of one RK3588 Cortex-A55 core; bounded workloads, no compulsory heavy backend, density raster or per-source full estimator. See [validation](validation.md) for provisional CPU budget and measurements.
+
+Owner accepts up to 50% of one A55 for default enabled odometry pipeline; optimize toward 10%. Optional RF2O is a separate ROS 2 process selected by a future build profile, not a linked core backend.
