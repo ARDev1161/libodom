@@ -8,8 +8,8 @@
 |---|---|---|---|
 | M0 | Architecture and execution baseline | Approved project direction; documented API, safety, backend and milestone contracts; explicit unresolved decisions | PASS |
 | M1 | Core facade and registry foundation | Compilable facade, independent same-type sources, generations, time/TF validation, injectable estimator, compiler CI | PASS |
-| M2 | Lightweight recursive estimator and composable model foundation | EKF/UKF from upstream, independent optional build targets, interchangeable motion/model contracts, numerical and nominal trajectory checks | IN PROGRESS |
-| M3 | Runtime configuration, chronology and bounded recovery | Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability | PLANNED |
+| M2 | Lightweight recursive estimator and composable model foundation | EKF/UKF from upstream, independent optional build targets, interchangeable motion/model contracts, numerical and nominal trajectory checks | PASS |
+| M3 | Runtime configuration, chronology and bounded recovery | Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability | IN PROGRESS |
 | M4 | Local/global estimator composition | Independent global alignment, map correction, uncertainty and one continuous odom output | PLANNED |
 | M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | PLANNED |
 | M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PLANNED |
@@ -62,3 +62,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M2.09/10/11: optional finite-noise lateral constraint, nominal rotated/offset trajectory acceptance and process-noise PSD checks. [ce64e26](https://github.com/ARDev1161/libodom/commit/ce64e263e368223c2c29e42f706b4fe994162dff); [CI 46210294008](https://github.com/ARDev1161/libodom/actions/runs/46210294008) queued at recording. M2 remains in progress.
 
 - Verified M2.09/10/11 all five CI jobs green (46210294008). M2.12/M3.01/02 runnable example, atomic source configuration and epoch reset implemented. [214c24d](https://github.com/ARDev1161/libodom/commit/214c24d7d483e8521a92396bdcbe5b9b5b0c37d7); [CI 46211803887](https://github.com/ARDev1161/libodom/actions/runs/46211803887) in progress.
+
+- M2 closed after CI 46211803887 (five jobs), runnable synthetic example; M3.01/02 verified. M3.02a/b/c source lifecycle and typed numeric processor handoff awaiting CI. [442cc26](https://github.com/ARDev1161/libodom/commit/442cc2629e505da7e0fb3dc278afda81137954d6); [CI 46212048212](https://github.com/ARDev1161/libodom/actions/runs/46212048212) queued at recording.

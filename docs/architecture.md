@@ -42,3 +42,5 @@ Optional local LiDAR processor estimates relative motion from consecutive scans 
 Default resource profile targets a fraction of one RK3588 Cortex-A55 core; bounded workloads, no compulsory heavy backend, density raster or per-source full estimator. See [validation](validation.md) for provisional CPU budget and measurements.
 
 Owner accepts up to 50% of one A55 for default enabled odometry pipeline; optimize toward 10%. Optional RF2O is a separate ROS 2 process selected by a future build profile, not a linked core backend.
+
+M3.02a/b/c pending CI: SensorInstance now owns IDataSource and optional ISourceProcessor; callbacks use a weak mailbox, bounded event count and generation checks. Fusion drains on serialized caller thread. Direct submit remains. Raw NumericSample and separate QualityEvidence are accepted transport envelopes; evidence currently returned, not fused. [442cc26](https://github.com/ARDev1161/libodom/commit/442cc2629e505da7e0fb3dc278afda81137954d6); [CI 46212048212](https://github.com/ARDev1161/libodom/actions/runs/46212048212) queued at recording.
