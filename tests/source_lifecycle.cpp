@@ -25,7 +25,7 @@ struct Scale final:ISourceProcessor{
         if(n.schema!="test.rate"||n.value.size()!=1||n.covariance.size()!=1)return std::nullopt;
         ProcessedSample p;
         p.observation=Measurement{n.source,n.stamp,n.start_stamp,n.sequence,{n.value[0]*2},{n.covariance[0]*4}};
-        QualityEvidence q;q.source=n.source;q.stamp=n.stamp;q.sequence=n.sequence;q.producer="scale";q.metric="test.valid";q.value=true;p.evidence.push_back(q);
+        QualityEvidence q;q.source=n.source;q.stamp=n.stamp;q.sequence=n.sequence;q.producer="scale";q.metric="test.valid";q.unit="1";q.value=true;p.evidence.push_back(q);
         return p;
     }
     void reset()noexcept override{}
@@ -39,7 +39,7 @@ int main(){
     auto a=std::make_shared<State>();check(f.attach_source("s",std::make_unique<MemorySource>(a),2,std::make_unique<Scale>())==Status::ok);
     std::thread producer([&]{
         check(a->sink(NumericSample{a->h,10,{},0,"test.rate",{.5},{.01}})==Status::ok);
-        QualityEvidence q;q.source=a->h;q.stamp=10;q.metric="test.context";q.value=2.;
+        QualityEvidence q;q.source=a->h;q.stamp=10;q.metric="test.context";q.producer="memory";q.unit="1";q.value=2.;
         check(a->sink(q)==Status::ok);
         check(a->sink(Measurement{a->h,11,{},1,{2.},{.1}})==Status::queue_overflow);
     });producer.join();

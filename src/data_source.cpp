@@ -34,6 +34,7 @@ Status SensorInstance::start(){
     try{
         result=source_->start(handle_,[weak,h](SourceEvent e){
             if(!same(handle(e),h))return Status::stale_generation;
+            if(auto q=std::get_if<QualityEvidence>(&e);q&&!valid_evidence_envelope(*q))return Status::invalid_measurement;
             auto m=weak.lock();if(!m)return Status::stale_generation;
             std::lock_guard<std::mutex> lock(m->mutex);
             if(!m->open)return Status::stale_generation;
@@ -76,7 +77,7 @@ SourceDrain SensorInstance::drain(std::size_t budget){
                     const auto& m=*result->observation;
                     valid=same(m.source,handle_)&&m.stamp==sample.stamp&&m.start_stamp==sample.start_stamp&&m.sequence==sample.sequence;
                 }
-                for(const auto& q:result->evidence)valid=valid&&same(q.source,handle_);
+                for(const auto& q:result->evidence)valid=valid&&same(q.source,handle_)&&valid_evidence_envelope(q);
                 if(!valid)d.status=Status::invalid_measurement;
                 else {d.observation=std::move(result->observation);if(d.observation)d.observation->arrival_stamp=sample.arrival_stamp;d.evidence=std::move(result->evidence);}
             }

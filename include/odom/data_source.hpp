@@ -1,5 +1,6 @@
 #pragma once
 #include "odom/types.hpp"
+#include "odom/quality.hpp"
 #include <functional>
 #include <variant>
 #include <cstddef>
@@ -16,19 +17,6 @@ struct NumericSample {
     std::vector<double> value;
     std::vector<double> covariance;
     std::optional<Stamp> arrival_stamp;
-};
-enum class EvidenceKind { quality, context };
-// Preliminary transport envelope. M5 defines semantic schema validation and
-// trust consumption. Merely receiving evidence does not change the estimator.
-struct QualityEvidence {
-    SourceHandle source;
-    Stamp stamp{};
-    std::optional<std::uint64_t> sequence;
-    std::optional<Stamp> valid_for;
-    std::string producer, metric, unit;
-    std::uint32_t schema_version{1};
-    EvidenceKind kind{EvidenceKind::quality};
-    std::variant<double,bool,std::int64_t,std::string> value{0.};
 };
 using SourceEvent=std::variant<Measurement,NumericSample,QualityEvidence>;
 using SourceSink=std::function<Status(SourceEvent)>;
@@ -58,6 +46,7 @@ struct SourceDispatch {
     Status status{Status::ok};
     std::optional<Measurement> observation;
     std::vector<QualityEvidence> evidence;
+    std::vector<Status> evidence_status;
 };
 struct SourceDrain {
     Status status{Status::ok};

@@ -21,6 +21,7 @@ enum class Status {
     invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements, history_unavailable, uninitialized
 };
 class IUncertaintyModel;
+struct SourceHealthPolicy;
 struct SourceConfig {
     SourceId id;
     std::string model;
@@ -32,6 +33,7 @@ struct SourceConfig {
     bool rigid_mount{true};
     std::shared_ptr<const IUncertaintyModel> uncertainty; // optional immutable configuration, native covariance if absent
     std::optional<Stamp> freshness_timeout_ns; // caller clock; no implicit threshold
+    std::shared_ptr<const SourceHealthPolicy> health_policy;
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct Measurement {
@@ -69,6 +71,8 @@ struct TrajectoryQuery {
     std::vector<Estimate> estimates;
 };
 enum class Freshness { unknown, disabled, fresh, stale, future_stamp };
+enum class SourceHealth { disabled, initializing, healthy, degraded, rejected, recovering };
+enum class HealthReason { none, disabled, awaiting_observation, rejected_input, recovering, timeout, clock_anomaly, required_evidence };
 struct SourceDiagnostics {
     SourceHandle source;
     bool enabled{};
@@ -80,5 +84,11 @@ struct SourceDiagnostics {
     std::uint64_t arrival_clock_regressions{}, acquisition_after_arrival{}, queued_discarded{};
     Freshness freshness{Freshness::unknown};
     std::optional<double> accepted_age_s, arrival_age_s; // signed seconds, negative means future
+    SourceHealth health{SourceHealth::initializing};
+    HealthReason health_reason{HealthReason::awaiting_observation};
+    unsigned consecutive_rejections{}, recovery_accepts{};
+    std::uint64_t evidence_accepted{}, evidence_rejected{};
+    Status last_evidence_status{Status::ok};
+    double configured_noise_scale{1.};
 };
 } // namespace odom

@@ -37,12 +37,12 @@ bool valid_measurement(const Measurement& m, const std::optional<MeasurementDesc
 }
 bool valid_config(const SourceConfig& c) {
     return !c.id.empty()&&!c.model.empty()&&!c.sensor_frame.empty()&&!c.reference_frame.empty()&&
-        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0);
+        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy));
 }
 bool same_config(const SourceConfig& a,const SourceConfig& b){
     return a.id==b.id&&a.model==b.model&&a.sensor_frame==b.sensor_frame&&a.reference_frame==b.reference_frame&&
         a.target==b.target&&a.enabled==b.enabled&&a.noise_scale==b.noise_scale&&
-        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns;
+        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy;
 }
 bool valid_transform(const Transform& t) {
     double norm=0;
@@ -73,7 +73,8 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
         if(old!=sources_.end()){
             d.accepted=old->second.diag.accepted;d.rejected=old->second.diag.rejected;
         }
-        candidate.emplace(c.id,Entry{c,d,std::nullopt});changed=true;
+        auto added=candidate.emplace(c.id,Entry{c,d,std::nullopt,{}});
+        initialize_health(added.first->second);changed=true;
     }
     if(!changed)return Status::ok;
     if(config_revision_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
@@ -108,6 +109,7 @@ Status Fusion::reset_source(const SourceId& id){
     e.diag.source.generation=next_generation_++;
     e.last_sequence.reset();e.diag.last_accepted_stamp.reset();e.diag.last_status=Status::ok;
     e.diag.last_received_stamp.reset();e.diag.latest_acquisition_stamp.reset();e.diag.last_arrival_stamp.reset();
+    initialize_health(e);e.evidence.clear();
     ++config_revision_;
     invalidate_history();
     return Status::ok;
@@ -122,7 +124,7 @@ Status Fusion::reset_timeline(ResetMode mode){
     for(auto& item:candidate){
         auto& e=item.second;
         SourceDiagnostics d;d.source={item.first,generation++};d.enabled=e.config.enabled;
-        e.diag=std::move(d);e.last_sequence.reset();
+        e.diag=std::move(d);e.last_sequence.reset();e.evidence.clear();initialize_health(e);
     }
     auto s=backend_->reset(mode);
     if(s!=Status::ok)return s;
@@ -151,8 +153,10 @@ SourceDrain Fusion::drain_source(const SourceId& id,std::size_t max_events){
     auto it=attached_.find(id);
     if(it==attached_.end())return {sources_.count(id)?Status::disabled:Status::unknown_source,{}};
     auto batch=it->second->drain(max_events);
-    for(auto& event:batch.events)if(event.status==Status::ok&&event.observation)
-        event.status=ingest(*event.observation);
+    for(auto& event:batch.events)if(event.status==Status::ok){
+        for(const auto& q:event.evidence)event.evidence_status.push_back(submit_evidence(q));
+        if(event.observation)event.status=ingest(*event.observation);
+    }
     return batch;
 }
 Status Fusion::add_source(const SourceConfig& c){
@@ -183,6 +187,80 @@ std::optional<SourceHandle> Fusion::source(const SourceId& id) const {
     if(it==sources_.end()) return std::nullopt;
     return it->second.diag.source;
 }
+void Fusion::initialize_health(Entry& e){
+    auto& d=e.diag;
+    d.health=e.config.enabled?SourceHealth::initializing:SourceHealth::disabled;
+    d.health_reason=e.config.enabled?HealthReason::awaiting_observation:HealthReason::disabled;
+    d.consecutive_rejections=d.recovery_accepts=0;
+    d.evidence_accepted=d.evidence_rejected=0;d.last_evidence_status=Status::ok;
+    d.configured_noise_scale=e.config.noise_scale;
+}
+Status Fusion::reject_input(Entry& e,Status s){
+    auto& d=e.diag;++d.rejected;d.last_status=s;
+    // Transport ordering, stale handles, and disabled inputs do not demonstrate
+    // a fault in the current source generation. No trust update here.
+    if(s==Status::invalid_measurement||s==Status::missing_transform||s==Status::numerical_failure||s==Status::unsupported){
+        const unsigned limit=e.config.health_policy?e.config.health_policy->reject_after:3;
+        if(d.consecutive_rejections<limit)++d.consecutive_rejections;
+        d.recovery_accepts=0;
+        d.health=d.consecutive_rejections>=limit?SourceHealth::rejected:SourceHealth::degraded;
+        d.health_reason=HealthReason::rejected_input;
+    }
+    return s;
+}
+void Fusion::accept_health(Entry& e,Stamp stamp,std::optional<Stamp> previous){
+    auto& d=e.diag;
+    // A historic correction cannot recover an already-newer source.
+    if(previous&&stamp<*previous)return;
+    const bool timeout=previous&&e.config.freshness_timeout_ns&&
+        static_cast<long double>(stamp)-*previous>*e.config.freshness_timeout_ns;
+    d.consecutive_rejections=0;
+    if(timeout||d.health==SourceHealth::degraded||d.health==SourceHealth::rejected||d.health==SourceHealth::recovering){
+        if(timeout)d.recovery_accepts=0;
+        const unsigned need=e.config.health_policy?e.config.health_policy->recover_after:2;
+        if(d.recovery_accepts<need)++d.recovery_accepts;
+        d.health=d.recovery_accepts>=need?SourceHealth::healthy:SourceHealth::recovering;
+        d.health_reason=d.health==SourceHealth::healthy?HealthReason::none:HealthReason::recovering;
+    }else{d.health=SourceHealth::healthy;d.health_reason=HealthReason::none;}
+}
+Status Fusion::submit_evidence(const QualityEvidence& q){
+    auto it=sources_.find(q.source.id);
+    if(it==sources_.end())return Status::unknown_source;
+    auto& e=it->second;auto& d=e.diag;
+    auto reject=[&](Status s){++d.evidence_rejected;d.last_evidence_status=s;return s;};
+    if(q.source.generation!=d.source.generation)return reject(Status::stale_generation);
+    if(!e.config.enabled)return reject(Status::disabled);
+    if(!valid_evidence_envelope(q))return reject(Status::invalid_measurement);
+    if(!e.config.health_policy)return reject(Status::unsupported);
+    const auto& schemas=e.config.health_policy->schemas;
+    auto schema=std::find_if(schemas.begin(),schemas.end(),[&](const auto& s){return s.metric==q.metric;});
+    if(schema==schemas.end())return reject(Status::unsupported);
+    if(!matches_schema(q,*schema))return reject(Status::invalid_measurement);
+    auto old=e.evidence.find(q.metric);
+    if(old!=e.evidence.end()){
+        if(q.stamp<old->second.stamp)return reject(Status::out_of_order);
+        if(q.stamp==old->second.stamp&&q.sequence==old->second.sequence)return reject(Status::duplicate);
+        if(q.stamp==old->second.stamp&&q.sequence&&old->second.sequence&&*q.sequence<*old->second.sequence)return reject(Status::out_of_order);
+    }
+    e.evidence.insert_or_assign(q.metric,q);
+    ++d.evidence_accepted;d.last_evidence_status=Status::ok;return Status::ok;
+}
+std::vector<EvidenceDiagnostic> Fusion::evidence_at(const SourceId& id,Stamp now)const{
+    std::vector<EvidenceDiagnostic> out;
+    auto it=sources_.find(id);
+    if(it==sources_.end()||!it->second.config.health_policy)return out;
+    const auto& e=it->second;
+    for(const auto& schema:e.config.health_policy->schemas){
+        EvidenceDiagnostic d{schema.metric,EvidenceState::missing,schema.required,{}};
+        auto q=e.evidence.find(schema.metric);
+        if(q!=e.evidence.end()){
+            d.state=evidence_state(q->second,schema,now,e.last_sequence,e.diag.last_accepted_stamp);
+            d.evidence=q->second;
+        }
+        out.push_back(std::move(d));
+    }
+    return out;
+}
 void Fusion::note_receipt(Entry& e,const Measurement& m){
     auto& d=e.diag;
     d.last_received_stamp=m.stamp;
@@ -205,7 +283,7 @@ Status Fusion::ingest(const Measurement& m){
     auto it=sources_.find(m.source.id);
     if(it==sources_.end())return Status::unknown_source;
     auto& e=it->second;
-    auto reject=[&](Status s){++e.diag.rejected;e.diag.last_status=s;return s;};
+    auto reject=[&](Status s){return reject_input(e,s);};
     if(m.source.generation!=e.diag.source.generation)return reject(Status::stale_generation);
     if(!e.config.enabled)return reject(Status::disabled);
     note_receipt(e,m);
@@ -237,11 +315,12 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
     auto it=sources_.find(m.source.id);
     if(it==sources_.end()) return Status::unknown_source;
     auto& e=it->second;
-    auto reject=[&](Status s){++e.diag.rejected; e.diag.last_status=s; return s;};
+    auto reject=[&](Status s){return reject_input(e,s);};
     if(m.source.generation!=e.diag.source.generation) return reject(Status::stale_generation);
     if(!e.config.enabled) return reject(Status::disabled);
     if(record_receipt)note_receipt(e,m);
     if(!valid_measurement(m,backend_->descriptor(e.config))) return reject(Status::invalid_measurement);
+    const auto previous=e.diag.last_accepted_stamp;
     const bool late=cursor_&&m.stamp<*cursor_;
     if((!late||!replay_enabled())&&e.last_sequence&&m.sequence<=*e.last_sequence)return reject(Status::duplicate);
     if(late&&!replay_enabled())return reject(Status::out_of_order);
@@ -266,7 +345,7 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         cursor_=m.stamp;e.last_sequence=m.sequence;e.diag.last_accepted_stamp=m.stamp;
         if(before){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}
     }
-    ++e.diag.accepted;e.diag.last_status=Status::ok;return Status::ok;
+    ++e.diag.accepted;e.diag.last_status=Status::ok;accept_health(e,m.stamp,previous);return Status::ok;
 }
 Status Fusion::advance(Stamp stamp) {
     if(!temporal_.empty())return Status::pending_measurements;
@@ -356,6 +435,12 @@ std::vector<SourceDiagnostics> Fusion::diagnostics_at(Stamp now)const{
         else if(now<*d.last_accepted_stamp)d.freshness=Freshness::future_stamp;
         else if(e.config.freshness_timeout_ns)
             d.freshness=(static_cast<long double>(now)-*d.last_accepted_stamp>*e.config.freshness_timeout_ns)?Freshness::stale:Freshness::fresh;
+        if(d.freshness==Freshness::stale&&d.health!=SourceHealth::rejected){d.health=SourceHealth::degraded;d.health_reason=HealthReason::timeout;}
+        if(d.freshness==Freshness::future_stamp&&d.health!=SourceHealth::rejected){d.health=SourceHealth::degraded;d.health_reason=HealthReason::clock_anomaly;}
+        if(d.enabled&&d.health==SourceHealth::healthy&&e.config.health_policy){
+            for(const auto& q:evidence_at(entry.first,now))
+                if(q.required&&q.state!=EvidenceState::valid){d.health=SourceHealth::degraded;d.health_reason=HealthReason::required_evidence;break;}
+        }
         out.push_back(std::move(d));
     }
     return out;

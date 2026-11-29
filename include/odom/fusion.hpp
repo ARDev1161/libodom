@@ -56,7 +56,8 @@ public:
                          std::unique_ptr<ISourceProcessor> = {});
     Status detach_source(const SourceId&);
     // Serialized consumer; accepted observations pass through ordinary submit.
-    // Evidence is returned to caller until M5 policy integration.
+    // Evidence is schema-validated independently; invalid optional evidence
+    // never silently modifies motion observations or estimator trust.
     SourceDrain drain_source(const SourceId&,std::size_t max_events=64);
     std::uint64_t config_revision() const noexcept {return config_revision_;}
     Status add_source(const SourceConfig&);
@@ -64,6 +65,8 @@ public:
     Status set_enabled(const SourceId&, bool);
     std::optional<SourceHandle> source(const SourceId&) const;
     Status submit(const Measurement&);
+    Status submit_evidence(const QualityEvidence&);
+    std::vector<EvidenceDiagnostic> evidence_at(const SourceId&,Stamp now)const;
     Status configure_temporal(const TemporalOptions&);
     // In reject_late mode ingest corrects immediately. In reorder mode a queued
     // status is NOT a successful estimator update. Drain at explicit/ready watermark.
@@ -84,8 +87,12 @@ private:
         SourceConfig config;
         SourceDiagnostics diag;
         std::optional<std::uint64_t> last_sequence;
+        std::map<std::string,QualityEvidence> evidence;
     };
     static void note_receipt(Entry&,const Measurement&);
+    static Status reject_input(Entry&,Status);
+    static void accept_health(Entry&,Stamp,std::optional<Stamp> previous);
+    static void initialize_health(Entry&);
     struct HistoryEvent {
         Stamp stamp{};
         std::optional<ResolvedMeasurement> observation;
