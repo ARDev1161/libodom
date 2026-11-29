@@ -73,4 +73,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M3.08/09 explicit clock epoch reset and recovery scenarios verified. [1e4aa69](https://github.com/ARDev1161/libodom/commit/1e4aa69400d0ca378eb1d625585a9bd88d4c798f); [CI 46216834041](https://github.com/ARDev1161/libodom/actions/runs/46216834041) success (five jobs).
 
-- M3 closed with timeline reset and recovery CI 46216834041 green. M5.01/01a/02 health and quality diagnostics implementation awaiting CI. [9bdab5f](https://github.com/ARDev1161/libodom/commit/9bdab5f782a3613ab475d34771d52ef54032aae2); [CI 46217081042](https://github.com/ARDev1161/libodom/actions/runs/46217081042) queued at recording.
+- M3 closed with timeline reset and recovery CI 46216834041 green. M5.01/01a/02 health and quality diagnostics implementation awaiting CI. [9bdab5f](https://github.com/ARDev1161/libodom/commit/9bdab5f782a3613ab475d34771d52ef54032aae2); [CI 46217081042](https://github.com/ARDev1161/libodom/actions/runs/46217081042) success (five jobs).
+
+- M5.01/01a/02 verified; M5.03/04 opt-in innovation statistics and NIS gate pending CI. [4dd20e4](https://github.com/ARDev1161/libodom/commit/4dd20e425981f65749b62c26b8f810d4c747ba12); [CI 46217359665](https://github.com/ARDev1161/libodom/actions/runs/46217359665) queued at recording.
