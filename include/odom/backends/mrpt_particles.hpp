@@ -1,5 +1,6 @@
 #pragma once
 #include "odom/global_hypotheses.hpp"
+#include "odom/global_observation.hpp"
 #include "odom/radio_fingerprint.hpp"
 namespace odom {
 struct GlobalParticleOptions {
@@ -8,26 +9,7 @@ struct GlobalParticleOptions {
     double resample_ess_fraction{0.5};
     std::uint32_t seed{1729};
 };
-// All inputs must be conditionally independent of previously admitted evidence
-// given the state, with calibrated noise. Evidence IDs prevent exact reuse,
-// not arbitrary correlation. Motion covariance is interval uncertainty, not
-// the difference of two marginal pose covariances.
-struct GlobalParticleMotion {
-    Stamp start{},end{};
-    std::uint64_t timeline_epoch{};
-    FrameId base_frame;
-    EvidenceId evidence;
-    std::array<double,3> delta{}; // additive x/y/yaw in start base frame
-    std::array<double,9> covariance{};
-    std::vector<EvidenceId> upstream_evidence;
-};
-struct GlobalObservationKey {
-    Stamp stamp{};
-    std::uint64_t timeline_epoch{};
-    FrameId map_frame,base_frame;
-    EvidenceId evidence;
-    std::vector<EvidenceId> upstream_evidence;
-};
+using GlobalParticleMotion=GlobalRelativeMotion;
 // Calibrated Gaussian good/fault measurement model (on R, metres).
 // Bias is additive to predicted range in the fault branch; both component
 // PDFs include their own normalization. Caller owns calibration.
