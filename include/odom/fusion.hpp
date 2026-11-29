@@ -2,6 +2,7 @@
 #include "odom/types.hpp"
 #include "odom/measurement_descriptor.hpp"
 #include "odom/data_source.hpp"
+#include "odom/temporal_coordinator.hpp"
 #include <map>
 #include <memory>
 
@@ -22,6 +23,7 @@ public:
     virtual Status update(const ResolvedMeasurement&) = 0;
     virtual Status advance(Stamp) = 0;
     virtual Estimate snapshot() const = 0;
+    virtual TemporalCapabilities temporal_capabilities()const noexcept{return {};}
 };
 class Fusion {
 public:
@@ -46,20 +48,31 @@ public:
     Status set_enabled(const SourceId&, bool);
     std::optional<SourceHandle> source(const SourceId&) const;
     Status submit(const Measurement&);
+    Status configure_temporal(const TemporalOptions&);
+    // In reject_late mode ingest corrects immediately. In reorder mode a queued
+    // status is NOT a successful estimator update. Drain at explicit/ready watermark.
+    Status ingest(const Measurement&);
+    TemporalDrain flush_until(Stamp);
+    TemporalDrain flush_ready();
+    std::size_t pending_measurements()const noexcept{return temporal_.size();}
+    std::vector<SourceDiagnostics> diagnostics_at(Stamp now)const;
     Status advance(Stamp);
     Estimate snapshot() const;
     std::vector<SourceDiagnostics> diagnostics() const;
 private:
+    Status submit_impl(const Measurement&,bool record_receipt);
     struct Entry {
         SourceConfig config;
         SourceDiagnostics diag;
         std::optional<std::uint64_t> last_sequence;
     };
+    static void note_receipt(Entry&,const Measurement&);
     FrameId base_;
     std::unique_ptr<IEstimatorBackend> backend_;
     std::shared_ptr<const ITransformProvider> transforms_;
     std::map<SourceId, Entry> sources_;
     std::map<SourceId,std::unique_ptr<SensorInstance>> attached_;
+    TemporalCoordinator temporal_;
     std::uint64_t next_generation_{1};
     std::uint64_t config_revision_{0};
     std::optional<Stamp> cursor_;

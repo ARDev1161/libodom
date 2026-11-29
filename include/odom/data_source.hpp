@@ -15,6 +15,7 @@ struct NumericSample {
     std::string schema;
     std::vector<double> value;
     std::vector<double> covariance;
+    std::optional<Stamp> arrival_stamp;
 };
 enum class EvidenceKind { quality, context };
 // Preliminary transport envelope. M5 defines semantic schema validation and

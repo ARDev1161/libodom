@@ -17,7 +17,7 @@ struct Transform {
 enum class Target { local, global, relocalization };
 enum class Status {
     ok, invalid_configuration, unknown_source, disabled, stale_generation,
-    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow
+    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements
 };
 class IUncertaintyModel;
 struct SourceConfig {
@@ -30,6 +30,7 @@ struct SourceConfig {
     double noise_scale{1.0};
     bool rigid_mount{true};
     std::shared_ptr<const IUncertaintyModel> uncertainty; // optional immutable configuration, native covariance if absent
+    std::optional<Stamp> freshness_timeout_ns; // caller clock; no implicit threshold
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct Measurement {
@@ -39,6 +40,7 @@ struct Measurement {
     std::uint64_t sequence{};
     std::vector<double> value;
     std::vector<double> covariance; // row-major; model defines dimensions and tangent space
+    std::optional<Stamp> arrival_stamp; // same application clock as acquisition, optional
 };
 struct ResolvedMeasurement {
     Measurement measurement;
@@ -56,6 +58,7 @@ struct Estimate {
     bool local_valid{false};
     bool global_valid{false};
 };
+enum class Freshness { unknown, disabled, fresh, stale, future_stamp };
 struct SourceDiagnostics {
     SourceHandle source;
     bool enabled{};
@@ -63,5 +66,9 @@ struct SourceDiagnostics {
     std::uint64_t rejected{};
     std::optional<Stamp> last_accepted_stamp;
     Status last_status{Status::ok};
+    std::optional<Stamp> last_received_stamp, latest_acquisition_stamp, last_arrival_stamp;
+    std::uint64_t arrival_clock_regressions{}, acquisition_after_arrival{}, queued_discarded{};
+    Freshness freshness{Freshness::unknown};
+    std::optional<double> accepted_age_s, arrival_age_s; // signed seconds, negative means future
 };
 } // namespace odom

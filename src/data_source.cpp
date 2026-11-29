@@ -78,7 +78,7 @@ SourceDrain SensorInstance::drain(std::size_t budget){
                 }
                 for(const auto& q:result->evidence)valid=valid&&same(q.source,handle_);
                 if(!valid)d.status=Status::invalid_measurement;
-                else {d.observation=std::move(result->observation);d.evidence=std::move(result->evidence);}
+                else {d.observation=std::move(result->observation);if(d.observation)d.observation->arrival_stamp=sample.arrival_stamp;d.evidence=std::move(result->evidence);}
             }
         }
         out.events.push_back(std::move(d));
