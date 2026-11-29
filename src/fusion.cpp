@@ -14,7 +14,7 @@ bool valid_measurement(const Measurement& m, const std::optional<MeasurementDesc
     const auto n = d?d->residual_dimension:m.value.size();
     if(d&&!matches_descriptor(m,*d))return false;
     if (m.value.empty() || m.value.size()>64 || !n || n > 64 || m.covariance.size() != n*n ||
-        !finite(m.value) || !finite(m.covariance) ||
+        !finite(m.value) || !finite(m.covariance) || !valid_evidence_ids(m.evidence_ids) ||
         (m.start_stamp && *m.start_stamp > m.stamp)) return false;
     // Cholesky: M1 accepts positive definite observation noise only.
     std::vector<double> l(n*n,0.0);
@@ -37,12 +37,12 @@ bool valid_measurement(const Measurement& m, const std::optional<MeasurementDesc
 }
 bool valid_config(const SourceConfig& c) {
     return !c.id.empty()&&!c.model.empty()&&!c.sensor_frame.empty()&&!c.reference_frame.empty()&&
-        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.))&&valid_adaptive_noise(c);
+        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.))&&valid_adaptive_noise(c)&&valid_provenance(c);
 }
 bool same_config(const SourceConfig& a,const SourceConfig& b){
     return a.id==b.id&&a.model==b.model&&a.sensor_frame==b.sensor_frame&&a.reference_frame==b.reference_frame&&
         a.target==b.target&&a.enabled==b.enabled&&a.noise_scale==b.noise_scale&&
-        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise;
+        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise&&a.provenance==b.provenance;
 }
 bool valid_transform(const Transform& t) {
     double norm=0;
@@ -76,7 +76,19 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
         auto added=candidate.emplace(c.id,Entry{c,d,std::nullopt,{}});
         initialize_health(added.first->second);changed=true;
     }
+    for(auto& item:candidate){
+        auto expanded=expand_provenance(item.second.config,configs);
+        if(!expanded)return Status::invalid_configuration;
+        item.second.lineage=std::move(*expanded);
+    }
+    for(auto a=candidate.begin();a!=candidate.end();++a)if(a->second.config.enabled){
+        auto b=a;++b;
+        for(;b!=candidate.end();++b)if(b->second.config.enabled&&
+            provenance_relation(a->first,a->second.lineage,b->first,b->second.lineage)==ProvenanceRelation::correlated)
+            return Status::correlated_evidence;
+    }
     if(!changed)return Status::ok;
+    for(auto& item:candidate)item.second.latest_comparable.reset();
     if(config_revision_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
     // Stop old-generation producers before publishing the new configuration.
     // No user callbacks under a mailbox lock, and no backend state is reset.
@@ -196,10 +208,11 @@ void Fusion::initialize_health(Entry& e){
     d.configured_noise_scale=e.config.noise_scale;
     d.last_innovation={};d.last_innovation_stamp.reset();d.last_innovation_sequence.reset();d.innovation_rejections=0;
     d.adaptive_noise_scale=1.;d.last_applied_noise_scale=e.config.noise_scale;d.noise_bad_streak=d.noise_good_streak=0;d.noise_signal=NoiseSignal::neutral;d.last_baseline_innovation={};
-    e.last_noise_evidence.reset();e.last_noise_sequence.reset();
+    e.last_noise_evidence.reset();e.last_noise_sequence.reset();e.latest_comparable.reset();d.correlation_rejections=0;
 }
 Status Fusion::reject_input(Entry& e,Status s){
     auto& d=e.diag;++d.rejected;d.last_status=s;
+    if(s==Status::correlated_evidence)++d.correlation_rejections;
     // Transport ordering, stale handles, and disabled inputs do not demonstrate
     // a fault in the current source generation. No trust update here.
     if(s==Status::invalid_measurement||s==Status::missing_transform||s==Status::numerical_failure||s==Status::unsupported||s==Status::outlier){
@@ -359,6 +372,15 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
     if(!e.config.enabled) return reject(Status::disabled);
     if(record_receipt)note_receipt(e,m);
     if(!valid_measurement(m,backend_->descriptor(e.config))) return reject(Status::invalid_measurement);
+    auto evidence_status=evidence_ledger_.check(m);
+    if(evidence_status!=Status::ok)return reject(evidence_status);
+    for(const auto& id:m.evidence_ids){
+        auto owner=evidence_ledger_.owner(id.stream);
+        if(owner&&*owner!=m.source.id){
+            auto active=sources_.find(*owner);
+            if(active!=sources_.end()&&active->second.config.enabled)return reject(Status::correlated_evidence);
+        }
+    }
     const auto previous=e.diag.last_accepted_stamp;
     const bool late=cursor_&&m.stamp<*cursor_;
     if((!late||!replay_enabled())&&e.last_sequence&&m.sequence<=*e.last_sequence)return reject(Status::duplicate);
@@ -382,6 +404,7 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         const auto s=replay_late(resolved,report);
         record_innovation();
         if(s!=Status::ok)return reject(s);
+        if(!e.latest_comparable||m.stamp>=e.latest_comparable->measurement.stamp)e.latest_comparable=resolved;
         if(!e.last_sequence||m.sequence>*e.last_sequence)e.last_sequence=m.sequence;
         if(!e.diag.last_accepted_stamp||m.stamp>*e.diag.last_accepted_stamp)e.diag.last_accepted_stamp=m.stamp;
     }else{
@@ -389,10 +412,12 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         if(replay_enabled()){before=backend_->checkpoint();if(!before)return reject(Status::unsupported);}
         report=backend_->update_report(resolved);record_innovation();
         update_adaptive_noise(e,m,report);
+        if(report.status==Status::ok||report.status==Status::outlier)e.latest_comparable=resolved;
         if(report.status!=Status::ok)return reject(report.status);
         cursor_=m.stamp;e.last_sequence=m.sequence;e.diag.last_accepted_stamp=m.stamp;
         if(before){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}
     }
+    evidence_ledger_.commit(m);
     ++e.diag.accepted;e.diag.last_status=Status::ok;accept_health(e,m.stamp,previous);return Status::ok;
 }
 Status Fusion::advance(Stamp stamp) {
@@ -464,6 +489,21 @@ Status Fusion::replay_late(const ResolvedMeasurement& resolved,UpdateReport& rep
         }
     }catch(...){rollback(Status::numerical_failure);throw;}
     history_.swap(candidate);trim_history();return Status::ok;
+}
+ProvenanceRelation Fusion::relation(const SourceId& a,const SourceId& b)const{
+    auto x=sources_.find(a),y=sources_.find(b);
+    if(x==sources_.end()||y==sources_.end())return ProvenanceRelation::unknown;
+    return provenance_relation(a,x->second.lineage,b,y->second.lineage);
+}
+PairConsistency Fusion::compare_sources(const SourceId& a,const SourceId& b,double threshold)const{
+    PairConsistency out;out.relation=relation(a,b);
+    auto x=sources_.find(a),y=sources_.find(b);
+    if(x==sources_.end()||y==sources_.end()||!x->second.config.enabled||!y->second.config.enabled)return out;
+    if(out.relation!=ProvenanceRelation::declared_independent){out.state=PairState::not_independent;return out;}
+    if(!x->second.latest_comparable||!y->second.latest_comparable)return out;
+    auto ad=backend_->descriptor(x->second.config),bd=backend_->descriptor(y->second.config);
+    if(!ad||!bd){out.state=PairState::incompatible;return out;}
+    return compare_pair(*x->second.latest_comparable,*ad,*y->second.latest_comparable,*bd,out.relation,threshold);
 }
 Estimate Fusion::snapshot() const {auto e=backend_->snapshot();e.timeline_epoch=timeline_epoch_;return e;}
 EstimateQuery Fusion::predict_at(Stamp stamp)const{auto q=backend_->predict_at(stamp);if(q.estimate)q.estimate->timeline_epoch=timeline_epoch_;return q;}

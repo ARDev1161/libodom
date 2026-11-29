@@ -68,6 +68,7 @@ PlanarModelRegistry default_planar_models() {
                  std::vector<std::size_t> periodic={},ObservationFrame frame=ObservationFrame::sensor){
         const auto n=components.size();
         MeasurementDescriptor d{n,n,std::move(periodic),frame,ObservationTime::instantaneous,std::move(components),planar_state_layout};
+        d.direct_component_payload=true;
         r.emplace(name,PlanarModel{std::move(d),[k](const ResolvedMeasurement& m,const PlanarState& x){return evaluate(k,m,x);},{}});
     };
     add("wheel_twist",Kind::wheel,{C::velocity_x,C::angular_z});
@@ -79,7 +80,7 @@ PlanarModelRegistry default_planar_models() {
     // Opt-in source at the axle/control frame: finite variance, never a hard zero.
     add("nonholonomic_lateral",Kind::lateral_constraint,{C::velocity_y});
     auto& constraint=r.at("nonholonomic_lateral");
-    constraint.descriptor.pseudo_observation=true;
+    constraint.descriptor.pseudo_observation=true;constraint.descriptor.direct_component_payload=false;
     constraint.residual=[](const Measurement& m,const Eigen::VectorXd& prediction)->std::optional<Eigen::VectorXd>{
         if(m.value.size()!=1||m.value[0]!=0.)return std::nullopt;
         return Eigen::VectorXd(-prediction);

@@ -18,11 +18,12 @@ enum class Target { local, global, relocalization };
 enum class ResetMode { preserve_local_pose, reset_local_origin };
 enum class Status {
     ok, invalid_configuration, unknown_source, disabled, stale_generation,
-    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements, history_unavailable, uninitialized, outlier
+    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow, queued, pending_measurements, history_unavailable, uninitialized, outlier, correlated_evidence
 };
 class IUncertaintyModel;
 struct SourceHealthPolicy;
 struct AdaptiveNoisePolicy;
+struct SourceProvenance;
 struct SourceConfig {
     SourceId id;
     std::string model;
@@ -38,8 +39,13 @@ struct SourceConfig {
     bool report_innovation{false};
     std::optional<double> innovation_gate_nis; // explicit threshold in residual dimension, no automatic universal gate
     std::shared_ptr<const AdaptiveNoisePolicy> adaptive_noise;
+    std::shared_ptr<const SourceProvenance> provenance;
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
+struct EvidenceId {
+    std::string stream; // stable upstream evidence stream, not transport topic
+    std::uint64_t epoch{},sequence{};
+};
 struct Measurement {
     SourceHandle source;
     Stamp stamp{};
@@ -48,6 +54,7 @@ struct Measurement {
     std::vector<double> value;
     std::vector<double> covariance; // row-major; model defines dimensions and tangent space
     std::optional<Stamp> arrival_stamp; // same application clock as acquisition, optional
+    std::vector<EvidenceId> evidence_ids; // explicit upstream identities, optional
 };
 struct ResolvedMeasurement {
     Measurement measurement;
@@ -117,6 +124,7 @@ struct SourceDiagnostics {
     std::optional<Stamp> last_innovation_stamp;
     std::optional<std::uint64_t> last_innovation_sequence;
     std::uint64_t innovation_rejections{};
+    std::uint64_t correlation_rejections{};
     double adaptive_noise_scale{1.}; // next observation, not trust
     double last_applied_noise_scale{1.}; // last attempted correction, configured times adaptive
     unsigned noise_bad_streak{},noise_good_streak{};

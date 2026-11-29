@@ -15,6 +15,7 @@ struct MeasurementDescriptor {
     std::vector<ObservationComponent> components; // residual-row semantics, not a claim of base-state observability
     std::string state_layout;
     bool pseudo_observation{false}; // configured model constraint, not independent sensor evidence
+    bool direct_component_payload{false}; // raw values in stated component order and frame; opt in for cross-source comparison
 };
 inline bool valid_descriptor(const MeasurementDescriptor& d) {
     if(!d.payload_dimension||d.payload_dimension>64||!d.residual_dimension||d.residual_dimension>64||

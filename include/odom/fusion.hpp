@@ -4,6 +4,7 @@
 #include "odom/data_source.hpp"
 #include "odom/temporal_coordinator.hpp"
 #include "odom/adaptive_noise.hpp"
+#include "odom/provenance.hpp"
 #include <map>
 #include <memory>
 
@@ -88,6 +89,8 @@ public:
     TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const;
     std::size_t replay_history_size()const noexcept{return history_.size();}
     std::vector<SourceDiagnostics> diagnostics() const;
+    ProvenanceRelation relation(const SourceId&,const SourceId&)const;
+    PairConsistency compare_sources(const SourceId&,const SourceId&,double nis_threshold)const;
 private:
     Status submit_impl(const Measurement&,bool record_receipt);
     struct Entry {
@@ -97,6 +100,8 @@ private:
         std::map<std::string,QualityEvidence> evidence;
         std::optional<std::pair<Stamp,std::optional<std::uint64_t>>> last_noise_evidence;
         std::optional<std::uint64_t> last_noise_sequence;
+        SourceProvenance lineage;
+        std::optional<ResolvedMeasurement> latest_comparable;
     };
     static void note_receipt(Entry&,const Measurement&);
     static Status reject_input(Entry&,Status);
@@ -121,6 +126,7 @@ private:
     std::map<SourceId, Entry> sources_;
     std::map<SourceId,std::unique_ptr<SensorInstance>> attached_;
     TemporalCoordinator temporal_;
+    EvidenceLedger evidence_ledger_;
     std::uint64_t next_generation_{1};
     std::uint64_t config_revision_{0};
     std::uint64_t timeline_epoch_{0};
