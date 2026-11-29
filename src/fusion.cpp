@@ -65,8 +65,8 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
     for(const auto& c:configs){
         if(!valid_config(c)||candidate.count(c.id))return Status::invalid_configuration;
         if(!backend_->supports(c)||((c.adaptive_noise||c.cross_validation)&&!backend_->supports_adaptive_noise()))return Status::unsupported;
-        auto d=backend_->descriptor(c);
-        if(d&&(!valid_descriptor(*d)||(d->time==ObservationTime::interval&&!backend_->temporal_capabilities().joint_intervals)))return Status::unsupported;
+        auto descriptor=backend_->descriptor(c);
+        if(descriptor&&(!valid_descriptor(*descriptor)||(descriptor->time==ObservationTime::interval&&!backend_->temporal_capabilities().joint_intervals)))return Status::unsupported;
         auto old=sources_.find(c.id);
         if(old!=sources_.end()&&same_config(c,old->second.config)){
             candidate.emplace(c.id,old->second);
