@@ -6,8 +6,8 @@
 - Current substep: **M6.09 — WAIT CI**
 - Next permitted action: verify/fix M6.09 exact CI; then M6.09a encoder/joint and M6.09b IMU numeric processors.
 - Last verified implementation: [67a0962](https://github.com/ARDev1161/libodom/commit/67a0962e38f7f488ba6b9ac24b10567918f83628); [CI 46262623839](https://github.com/ARDev1161/libodom/actions/runs/46262623839) success (all seven jobs).
-- Pending CI for current step: [15fc512](https://github.com/ARDev1161/libodom/commit/15fc512498a11824c8aecbf3671806d02b6c9e50); [CI 46263030745](https://github.com/ARDev1161/libodom/actions/runs/46263030745) in progress.
-- Blockers: none known; implementation gaps are mapped in the baseline audit.
+- Pending CI for current step: [15fc512](https://github.com/ARDev1161/libodom/commit/15fc512498a11824c8aecbf3671806d02b6c9e50); [CI 46263030745](https://github.com/ARDev1161/libodom/actions/runs/46263030745) in progress; ekf-only failed during upstream clone HTTP 403, retry rejected while run active.
+- Blockers: M6.09 exact CI ekf-only failed before compilation on upstream clone HTTP 403; rerun once the workflow finishes. Implementation gaps are mapped in the baseline audit.
 - Last update: 2026-11-29, M6.08a PASS; M6.09 WAIT CI; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
@@ -354,3 +354,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: continued same interactive run after M6.06–08 exact green CI. M6.08a implemented in [67a0962](https://github.com/ARDev1161/libodom/commit/67a0962e38f7f488ba6b9ac24b10567918f83628); [CI 46262623839](https://github.com/ARDev1161/libodom/actions/runs/46262623839) queued at recording (new gnss-only profile). No new dependency: closed-form WGS84 ECEF/ENU coordinate conversion with Eigen; known full ENU-at-fix covariance required for position. Caller must match datum frame and local gauge; no geoid conversion, datum auto-initialization, global feedback or calibrated GNSS trust. M6.09 next after green.
 
 - 2026-11-29: M6.08a exact CI 46262623839 all seven jobs green; standalone gnss-only 8/8 tests; site CI 46262690588 build/publish green. Continued to M6.09 [15fc512](https://github.com/ARDev1161/libodom/commit/15fc512498a11824c8aecbf3671806d02b6c9e50); [CI 46263030745](https://github.com/ARDev1161/libodom/actions/runs/46263030745) in progress. Relative sensor origin velocity and orientation rate explicitly supplied at acquisition, conditional on known mount motion. First push attempt disconnected; branch was inspected and retry succeeded without force-push. No general dynamic pose, uncertain extrinsics or physical hardware validation.
+
+- 2026-11-29: M6.09 CI 46263030745 ekf-only failed during CMake FetchContent clone of pinned mherb/kalman (HTTP 403; three clone attempts), not a compile/test failure. Retrying that job while workflow active returned 403 (run already running). Core-only, UKF-only, LiDAR-only and GNSS-only passed; GCC/Clang still running at recording. No dependency/version change, no PASS until exact CI is green. Recheck and rerun failed job after run completes.
