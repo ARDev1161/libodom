@@ -195,3 +195,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - 0161988 full native and QEMU regression green; 3f183c0 external rigid mount isolated 20/20, 018fd3a rotated core IMU and native ARM64 CI pending. M10 still draft.
 
 - Native AArch64 baseline 0161988 CI 46323638202 25/25 incl installed consumer, comparison published in spatial_contract_draft.md. Both extrinsics extensions isolated 20/20, latest full checks pending; M10 draft not merged.
+
+- Latest 018fd3a native AArch64 25/25, QEMU 2/2, x86 23/23 green; none remaining. M10 code remains draft; execution gates unchanged.
