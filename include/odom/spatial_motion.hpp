@@ -18,6 +18,10 @@ struct SpatialStateQuery {Status status{Status::unsupported};std::optional<Spati
 struct SpatialErrorQuery {Status status{Status::unsupported};std::optional<SpatialError> error;};
 SpatialStateQuery spatial_boxplus(const SpatialState&,const SpatialError&);
 SpatialErrorQuery spatial_boxminus(const SpatialState& value,const SpatialState& reference);
+// Jacobian transporting covariance from old additive tangent centred at
+// correction to the new right tangent after injecting that correction.
+struct SpatialResetJacobianQuery {Status status{Status::unsupported};std::optional<SpatialCovariance> jacobian;};
+SpatialResetJacobianQuery spatial_reset_jacobian(const SpatialError& correction);
 struct SpatialMotionNoise {
     Eigen::Matrix<double,6,1> acceleration_density{Eigen::Matrix<double,6,1>::Constant(.3)};
     // Continuous white acceleration standard deviation density in body axes.

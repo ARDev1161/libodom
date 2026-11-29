@@ -55,6 +55,14 @@ SpatialErrorQuery spatial_boxminus(const SpatialState& value,const SpatialState&
     if(!bounded(e))return {Status::numerical_failure,{}};
     return {Status::ok,e};
 }
+SpatialResetJacobianQuery spatial_reset_jacobian(const SpatialError& d){
+    if(!bounded(d))return {Status::invalid_measurement,{}};
+    if(d.segment<3>(3).norm()>=pi-1e-6)return {Status::unsupported,{}};
+    SpatialCovariance g=SpatialCovariance::Identity();
+    g.topLeftCorner<6,6>()=Group::leftJacobian(-d.head<6>());
+    if(!g.allFinite())return {Status::numerical_failure,{}};
+    return {Status::ok,g};
+}
 SpatialMotionQuery predict_spatial_constant_twist(const SpatialState& s,double dt,SpatialMotionNoise noise){
     if(!valid(s)||!std::isfinite(dt)||dt<0||!bounded(noise.acceleration_density)||
        (noise.acceleration_density.array()<0).any())return {Status::invalid_measurement,{}};
