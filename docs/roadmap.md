@@ -60,3 +60,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M2.07/08/08a implementation batch: measurement metadata, common prediction/residual linearizer and optional per-source observation covariance hook. [5a4a740](https://github.com/ARDev1161/libodom/commit/5a4a740486db1f1ef296312df3ad760c1ce185d3); [CI 46210100844](https://github.com/ARDev1161/libodom/actions/runs/46210100844) success (all five jobs). M2 remains in progress.
 
 - M2.09/10/11: optional finite-noise lateral constraint, nominal rotated/offset trajectory acceptance and process-noise PSD checks. [ce64e26](https://github.com/ARDev1161/libodom/commit/ce64e263e368223c2c29e42f706b4fe994162dff); [CI 46210294008](https://github.com/ARDev1161/libodom/actions/runs/46210294008) queued at recording. M2 remains in progress.
+
+- Verified M2.09/10/11 all five CI jobs green (46210294008). M2.12/M3.01/02 runnable example, atomic source configuration and epoch reset implemented. [214c24d](https://github.com/ARDev1161/libodom/commit/214c24d7d483e8521a92396bdcbe5b9b5b0c37d7); [CI 46211803887](https://github.com/ARDev1161/libodom/actions/runs/46211803887) in progress.
