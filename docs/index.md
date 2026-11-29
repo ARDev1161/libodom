@@ -37,6 +37,7 @@ architecture
 backends
 mrpt_backend_review
 mrpt_particles_review
+gaussian_sum_review
 linear_ckf_review
 imm_backend_review
 gtsam_backend_review

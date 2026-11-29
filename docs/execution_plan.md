@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M7 — additional estimation backends**
-- Current substep: **M7.20 — BLOCKED; M8.02 — WAIT CI; M8.03–04 — WAIT CI**
-- Next permitted action: verify MRPT review site CI and PR #5 exact code CI, repair any failures, merge into dev only after green. Prepare independent M8.05 fingerprint contract while waiting. M7.20 remains blocked until M10.
+- Current substep: **M7.20 — BLOCKED; M8.05–06 — WAIT CI; M8.08 — IN PROGRESS**
+- Next permitted action: verify PR #6 and dev integration CI for M8.07, complete bounded density/robust likelihood and Gaussian Sum candidate review; do not claim a Gaussian Sum backend without tested suitable upstream primitives. M7.20 remains blocked until M10.
 - Last verified implementation: [b2237cc](https://github.com/ARDev1161/libodom/commit/b2237cc8b26702ab538d01609590e9766931dd78); [CI 46285574084](https://github.com/ARDev1161/libodom/actions/runs/46285574084) all seventeen jobs green.
 - Pending CI for current step: [f245308](https://github.com/ARDev1161/libodom/commit/f245308460722a307d2fb70db133dfb981bff3b7); [CI 46286437671](https://github.com/ARDev1161/libodom/actions/runs/46286437671) queued.
 - Blockers: first pinned Ceres dependency build and QR smoke acceptance pending.
-- Last update: 2026-11-29, M8.01 PASS; M8.02–04 WAIT CI; hourly task paused.
+- Last update: 2026-11-29, M8.01–04/07 PASS, M8.05–06 WAIT CI, M8.08 active; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -196,13 +196,13 @@ Milestone acceptance: Particle/mixture output, radio fingerprints and explicit g
 | ID | Status | Deliverable | Acceptance / evidence |
 |---|---|---|---|
 | M8.01 | PASS | Define global multi-hypothesis posterior and bounded hypothesis output API | [PR #4](https://github.com/ARDev1161/libodom/pull/4), 3a03a9fdcb6a1458e180feecd9c2f7a0c65e0507, [CI 46305306460](https://github.com/ARDev1161/libodom/actions/runs/46305306460) 18/18; merge 650b06b8561d8cee692f391c4a01af14a8ce650a, [dev CI 46305669041](https://github.com/ARDev1161/libodom/actions/runs/46305669041) 18/18. |
-| M8.02 | WAIT CI | Review and pin MRPT particle filter dependency and observation interfaces | [Review](mrpt_particles_review.md); same pinned 3.6.2 Bayes module, no new dependency. Site CI pending. |
-| M8.03 | WAIT CI | Implement particle global estimator adapter with motion propagation | [PR #5](https://github.com/ARDev1161/libodom/pull/5), a9ce74abf9e8f3bafcd2da2ff9abddc3ea838c5f, [CI 46306117479](https://github.com/ARDev1161/libodom/actions/runs/46306117479) queued. Bounded, seeded upstream SIR. |
-| M8.04 | WAIT CI | Add landmark/range likelihood adapter for particle estimator | Same PR #5 and exact CI; conditional fixed geometry, ambiguous association marginalized, no global transform publication. |
-| M8.05 | TODO | Define radio fingerprint input, location hypotheses and calibrated likelihood contract | Wi-Fi/BLE observations treated as uncertain, not exact pose. |
-| M8.06 | TODO | Implement fingerprint likelihood ingestion and global hypothesis update | Ambiguous rooms retained; provenance and bounded memory. |
-| M8.07 | TODO | Implement confidence-gated map alignment selection and relocalization | No unjustified global jump; local odom independent. |
-| M8.08 | TODO | Evaluate optional Gaussian-mixture representation and reusable library | Record go/no-go; if approved, split into concrete integration steps. |
+| M8.02 | PASS | Review and pin MRPT particle filter dependency and observation interfaces | [Review](mrpt_particles_review.md), [site CI 46306194416](https://github.com/ARDev1161/libodom/actions/runs/46306194416) green; same exact 3.6.2 Bayes module. |
+| M8.03 | PASS | Implement particle global estimator adapter with motion propagation | [PR #5](https://github.com/ARDev1161/libodom/pull/5), a9ce74abf9e8f3bafcd2da2ff9abddc3ea838c5f, [CI 46306117479](https://github.com/ARDev1161/libodom/actions/runs/46306117479) 19/19, particle-only 12/12; merge b0dcefba11d355488f205db64512c99e62cca16c and [dev CI 46306532977](https://github.com/ARDev1161/libodom/actions/runs/46306532977) 19/19. |
+| M8.04 | PASS | Add landmark/range likelihood adapter for particle estimator | Same PR #5/CI and dev CI as M8.03. Ambiguous associations marginalized, conditional fixed geometry. |
+| M8.05 | WAIT CI | Define radio fingerprint input, location hypotheses and calibrated likelihood contract | [PR #6](https://github.com/ARDev1161/libodom/pull/6), ca398d39ee402fc454d193126ab3cbb180ec88c6, [CI 46306704241](https://github.com/ARDev1161/libodom/actions/runs/46306704241). Disjoint calibrated regions; no classifier posterior as likelihood. |
+| M8.06 | WAIT CI | Implement fingerprint likelihood ingestion and global hypothesis update | Same PR #6 exact commit/CI. Exact-time, evidence ledger, bounded regions and no invented yaw. |
+| M8.07 | PASS | Implement confidence-gated map alignment selection and relocalization | [PR #7](https://github.com/ARDev1161/libodom/pull/7), fb55c4f3bdc97f8ce1242cfaca299d771fdaae35, [CI 46306647061](https://github.com/ARDev1161/libodom/actions/runs/46306647061) 19/19, merge 9d62ad6c87a3d0be6634555e8a72fb5def58dbe6. Explicit calibrated gates, no local feedback, particle selection only. Dev CI pending. |
+| M8.08 | IN PROGRESS | Evaluate optional Gaussian-mixture representation and reusable library | [Candidate review](gaussian_sum_review.md) records no-go for direct MRPT SOG recursion, bounded upstream primitive composition candidate. Complete child tasks separately. |
 | M8.08a | TODO | Define Gaussian mixture / particle / likelihood output and diagnostic density projection | Distinguish calibrated posterior, source likelihood and reliability-weighted support score; preserve distinct peaks, weights, frames/time and observable subspace; bounded visualization on demand. |
 | M8.08b | TODO | Evaluate and integrate suitable optional Gaussian Sum Filter backend in bounded child steps | Review existing implementations, license, mixture reduction and resource bounds; use upstream numerical algorithm; preserve incompatible hypotheses without forcing mean. |
 | M8.08c | TODO | Implement optional robust fault-hypothesis likelihood combination for supported multimodal backend | Calibrated good/fault mixture or justified alternative; independent likelihoods multiply with prior once, competing hypotheses sum; known correlated evidence handled conservatively. |
@@ -421,3 +421,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: M7.19 documentation site 46304787034 failed missing Sphinx toctree entry, fixed 835bb901 and site 46305075427 green. M7.21/22 PR #2 CI 46304695763 18/18 green, merged b3f3e027. M7.23 PR #3 CI 46304999046 18/18 green, all 11 backend profiles nominal/dropout valid, metrics in backend_comparison.md, merged d66c7673. M7.20 still BLOCKED, all other M7 rows accepted. Independent M8.01 contract prepared draft PR #4, exact SHA 3a03a9fdcb6a1458e180feecd9c2f7a0c65e0507, CI 46305306460 in progress.
 
 - 2026-11-29: M8.01 PR #4 and merged dev CI both 18/18 green. M7.23 merged dev CI 46305338737 green. M8.02 pinned-source review completed; M8.03–04 implemented in PR #5, exact a9ce74abf9e8f3bafcd2da2ff9abddc3ea838c5f, CI 46306117479 queued. Explicit evidence identities prevent reuse in a bounded ledger but callers must ensure conditional independence; no inference of full global observability from range, no map alignment or local feedback. Await exact CI. Hourly task paused.
+
+- 2026-11-29: M8.02 review site CI 46306194416 green. M8.03–04 PR #5 19/19, independent MRPT particle profile 12/12; merged b0dcefba, exact dev CI 46306532977 19/19. M8.05/06 PR #6 rebased by merge without force after CMake conflict, combined head ca398d39ee402fc454d193126ab3cbb180ec88c6, CI 46306704241 pending. M8.07 independently passed PR #7 CI 46306647061 19/19, merged 9d62ad6c87a3d0be6634555e8a72fb5def58dbe6; exact integration CI pending. Gaussian Sum upstream source review: direct SOG correction is unsafe across yaw seam because component correction wraps angles but canonical weight constants use raw means. No new GSF implementation claimed.
