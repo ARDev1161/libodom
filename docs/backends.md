@@ -24,7 +24,7 @@ libodom is a library for building an application from independently selected mod
 | cubature.ckf | Cubature KF | mherb/kalman | Spherical-radial cubature weights | Implemented; CI passed |
 | error_state.ekf | Error-state KF | External library TBD | SE(3), manifold and bias estimation | Candidate |
 | imm.boxplus | Interacting multiple model | Boxplus-IMM | Mode changes with separate motion hypotheses | Implemented; full CI passed |
-| gtsam.fixed_lag | Incremental fixed-lag smoother / iSAM2 | GTSAM 4.3.0 | Sensor-agnostic temporal factors, delayed data | Instantaneous graph adapter WAIT CI; native delay/interval next |
+| gtsam.fixed_lag | Incremental fixed-lag smoother / iSAM2 | GTSAM 4.3.0 | Sensor-agnostic temporal factors, delayed data | Instantaneous graph adapter accepted; native delay/interval next |
 | gtsam.batch | Batch factor graph | GTSAM | Offline reference | Candidate |
 | gaussian_sum | Gaussian Sum Filter | External implementation TBD | Optional bounded mixture, competing fault/pose hypotheses | Planned evaluation/integration in M8 |
 | mrpt.particle | Particle filter | MRPT | Ambiguous global localization / radio hypotheses | Planned |
@@ -95,3 +95,4 @@ M7.13 [CI 46283246324](https://github.com/ARDev1161/libodom/actions/runs/4628324
 M7.14 build fixed [859295e](https://github.com/ARDev1161/libodom/commit/859295e182599a54b651bcdce1f8672e06e4cbe0); long sensor trajectory currently fails at update, diagnostic retry [CI 46283953393](https://github.com/ARDev1161/libodom/actions/runs/46283953393); not accepted. M7.15 native admission draft not pushed.
 
 M7.14 factor sign corrected [a722e75](https://github.com/ARDev1161/libodom/commit/a722e75b0e0bb0d583e64eba1f6cdbdb4ad6f6b7); [CI 46284143344](https://github.com/ARDev1161/libodom/actions/runs/46284143344) pending. No graph sensor acceptance before exact green.
+M7.14 accepted [CI 46284143344](https://github.com/ARDev1161/libodom/actions/runs/46284143344) 17/17, GTSAM 13/13. Use LIBODOM_WITH_GTSAM=ON, link odom::gtsam_graph, explicitly register_gtsam_fixed_lag(registry,window_options,planar_options). Current accepted graph has internal fixed window but does not advertise delayed or joint interval Fusion policy. M7.15a native dispatch [94111c6](https://github.com/ARDev1161/libodom/commit/94111c6895160ef142eaf9fb5f2c2325fa9e1b31); [CI 46284508048](https://github.com/ARDev1161/libodom/actions/runs/46284508048) pending; real graph historical/absolute and relative factors still pending.
