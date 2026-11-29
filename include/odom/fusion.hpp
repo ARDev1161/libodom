@@ -1,5 +1,6 @@
 #pragma once
 #include "odom/types.hpp"
+#include "odom/measurement_descriptor.hpp"
 #include <map>
 #include <memory>
 
@@ -14,6 +15,8 @@ class IEstimatorBackend {
 public:
     virtual ~IEstimatorBackend() = default;
     virtual bool supports(const SourceConfig&) const = 0;
+    // Legacy backends may omit descriptors: payload and covariance dimensions then coincide.
+    virtual std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const {return std::nullopt;}
     // A failed update must leave the estimator unchanged.
     virtual Status update(const ResolvedMeasurement&) = 0;
     virtual Status advance(Stamp) = 0;

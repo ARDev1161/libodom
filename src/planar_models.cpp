@@ -4,7 +4,7 @@
 namespace odom {
 namespace {
 enum class Kind {wheel,twist,gyro_z,gyro_xyz,flow,heading};
-std::optional<LinearizedObservation> evaluate(Kind kind,const ResolvedMeasurement& m,const PlanarState& x) {
+std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasurement& m,const PlanarState& x) {
     if(m.measurement.start_stamp || !m.config.rigid_mount) return std::nullopt;
     const auto& t=m.base_from_sensor;
     Eigen::Quaterniond q(t.rotation_xyzw[3],t.rotation_xyzw[0],t.rotation_xyzw[1],t.rotation_xyzw[2]);
@@ -17,7 +17,7 @@ std::optional<LinearizedObservation> evaluate(Kind kind,const ResolvedMeasuremen
     v=(a*v).eval();
     Eigen::Matrix<double,3,6> w=Eigen::Matrix<double,3,6>::Zero();
     w.col(5)=a.col(2);
-    LinearizedObservation o;
+    ObservationPrediction o;
     switch(kind) {
     case Kind::wheel:
         o.jacobian.resize(2,6);o.jacobian.row(0)=v.row(0);o.jacobian.row(1)=w.row(2);break;
@@ -28,23 +28,53 @@ std::optional<LinearizedObservation> evaluate(Kind kind,const ResolvedMeasuremen
     case Kind::flow:o.jacobian=v.topRows(2);break;
     case Kind::heading:
         if(m.measurement.value.size()!=1 || b.col(0).head<2>().norm()<1e-6) return std::nullopt;
-        o.periodic_rows={0};
         o.jacobian=Eigen::MatrixXd::Zero(1,6);o.jacobian(0,2)=1.;
-        o.residual=Eigen::VectorXd::Constant(1,std::remainder(m.measurement.value[0]-x(2)-
-            std::atan2(b(1,0),b(0,0)),2.*std::acos(-1.)));
+        o.value=Eigen::VectorXd::Constant(1,x(2)+std::atan2(b(1,0),b(0,0)));
         return o;
     }
     if(static_cast<std::size_t>(o.jacobian.rows())!=m.measurement.value.size()) return std::nullopt;
-    o.residual=Eigen::Map<const Eigen::VectorXd>(m.measurement.value.data(),o.jacobian.rows())-o.jacobian*x;
+    o.value=o.jacobian*x;
     return o;
 }
 }
+bool valid_planar_model(const PlanarModel& model){
+    const auto& d=model.descriptor;
+    return valid_descriptor(d)&&d.state_layout==planar_state_layout&&bool(model.predict)&&
+        (d.payload_dimension==d.residual_dimension||bool(model.residual));
+}
+std::optional<LinearizedObservation> linearize_observation(
+        const PlanarModel& model,const ResolvedMeasurement& m,const PlanarState& x){
+    const auto& d=model.descriptor;
+    if(!valid_planar_model(model)||!matches_descriptor(m.measurement,d)||!x.allFinite())return std::nullopt;
+    auto pred=model.predict(m,x);
+    if(!pred||pred->value.size()!=Eigen::Index(d.payload_dimension)||
+       pred->jacobian.rows()!=Eigen::Index(d.residual_dimension)||pred->jacobian.cols()!=6||
+       !pred->value.allFinite()||!pred->jacobian.allFinite())return std::nullopt;
+    Eigen::VectorXd residual;
+    if(model.residual){
+        auto r=model.residual(m.measurement,pred->value);if(!r)return std::nullopt;residual=std::move(*r);
+    }else{
+        residual=Eigen::Map<const Eigen::VectorXd>(m.measurement.value.data(),Eigen::Index(d.payload_dimension))-pred->value;
+    }
+    if(residual.size()!=Eigen::Index(d.residual_dimension)||!residual.allFinite())return std::nullopt;
+    for(auto row:d.periodic_rows)residual(row)=std::remainder(residual(row),2.*std::acos(-1.));
+    return LinearizedObservation{std::move(residual),std::move(pred->jacobian),d.periodic_rows};
+}
 PlanarModelRegistry default_planar_models() {
     PlanarModelRegistry r;
-    auto add=[&](const char* name,Kind k){r.emplace(name,[k](const ResolvedMeasurement& m,const PlanarState& x){return evaluate(k,m,x);});};
-    add("wheel_twist",Kind::wheel);add("wheel_planar_twist",Kind::twist);
-    add("gyro_z",Kind::gyro_z);add("gyro_xyz",Kind::gyro_xyz);
-    add("flow_xy",Kind::flow);add("ahrs_yaw",Kind::heading);
+    using C=ObservationComponent;
+    auto add=[&](const char* name,Kind k,std::vector<C> components,
+                 std::vector<std::size_t> periodic={},ObservationFrame frame=ObservationFrame::sensor){
+        const auto n=components.size();
+        MeasurementDescriptor d{n,n,std::move(periodic),frame,ObservationTime::instantaneous,std::move(components),planar_state_layout};
+        r.emplace(name,PlanarModel{std::move(d),[k](const ResolvedMeasurement& m,const PlanarState& x){return evaluate(k,m,x);},{}});
+    };
+    add("wheel_twist",Kind::wheel,{C::velocity_x,C::angular_z});
+    add("wheel_planar_twist",Kind::twist,{C::velocity_x,C::velocity_y,C::angular_z});
+    add("gyro_z",Kind::gyro_z,{C::angular_z});
+    add("gyro_xyz",Kind::gyro_xyz,{C::angular_x,C::angular_y,C::angular_z});
+    add("flow_xy",Kind::flow,{C::velocity_x,C::velocity_y});
+    add("ahrs_yaw",Kind::heading,{C::heading},{0},ObservationFrame::aligned_reference);
     return r;
 }
 }

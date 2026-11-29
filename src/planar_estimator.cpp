@@ -22,7 +22,12 @@ PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,Pla
 }
 bool PlanarEstimator::supports(const SourceConfig& c)const{
     auto i=models_.find(c.model);
-    return c.target==Target::local&&c.rigid_mount&&c.reference_frame==options_.reference_frame&&i!=models_.end()&&bool(i->second);
+    return c.target==Target::local&&c.rigid_mount&&c.reference_frame==options_.reference_frame&&i!=models_.end()&&valid_planar_model(i->second)&&
+        i->second.descriptor.time==ObservationTime::instantaneous&&filter_->supports_dimension(i->second.descriptor.residual_dimension);
+}
+std::optional<MeasurementDescriptor> PlanarEstimator::descriptor(const SourceConfig& c)const{
+    if(!supports(c))return std::nullopt;
+    return models_.at(c.model).descriptor;
 }
 Status PlanarEstimator::predict(Stamp target,PlanarState& x,PlanarCovariance& p)const{
     if(!stamp_)return Status::ok;
@@ -46,18 +51,27 @@ Status PlanarEstimator::predict(Stamp target,PlanarState& x,PlanarCovariance& p)
 }
 Status PlanarEstimator::update(const ResolvedMeasurement& m){
     if(!supports(m.config)||m.measurement.start_stamp)return Status::unsupported;
-    const auto n=m.measurement.value.size();
-    if(!n||n>64||m.measurement.covariance.size()!=n*n||!positive(m.config.noise_scale))return Status::invalid_measurement;
+    const auto& model=models_.at(m.config.model);
+    const auto n=model.descriptor.residual_dimension;
+    if(!matches_descriptor(m.measurement,model.descriptor)||!positive(m.config.noise_scale))return Status::invalid_measurement;
     if(!filter_->supports_dimension(n))return Status::unsupported;
     PlanarState x=x_;PlanarCovariance p=p_;
     auto status=predict(m.measurement.stamp,x,p);if(status!=Status::ok)return status;
-    auto o=models_.at(m.config.model)(m,x);
+    auto o=linearize_observation(model,m,x);
     if(!o||o->residual.size()!=Eigen::Index(n)||o->jacobian.rows()!=Eigen::Index(n)||o->jacobian.cols()!=6)return Status::unsupported;
     using RowMatrix=Eigen::Matrix<double,Eigen::Dynamic,Eigen::Dynamic,Eigen::RowMajor>;
-    Eigen::MatrixXd r=Eigen::Map<const RowMatrix>(m.measurement.covariance.data(),n,n)*m.config.noise_scale;
+    Eigen::MatrixXd native=Eigen::Map<const RowMatrix>(m.measurement.covariance.data(),n,n);
+    if(!native.allFinite()||!native.isApprox(native.transpose(),1e-10)||Eigen::LLT<Eigen::MatrixXd>(native).info()!=Eigen::Success)return Status::invalid_measurement;
+    std::optional<std::vector<double>> effective;
+    if(m.config.uncertainty){
+        effective=m.config.uncertainty->observation_covariance(m);
+        if(!effective||effective->size()!=n*n)return Status::invalid_measurement;
+    }
+    Eigen::MatrixXd r=effective?Eigen::MatrixXd(Eigen::Map<const RowMatrix>(effective->data(),n,n)):native;
+    r*=m.config.noise_scale;
     if(!r.allFinite()||!r.isApprox(r.transpose(),1e-10)||!o->residual.allFinite()||!o->jacobian.allFinite())return Status::invalid_measurement;
     Eigen::LLT<Eigen::MatrixXd> noise(r);if(noise.info()!=Eigen::Success)return Status::invalid_measurement;
-    ObservationFunction observe=[&](const PlanarState& candidate){return models_.at(m.config.model)(m,candidate);};
+    ObservationFunction observe=[&](const PlanarState& candidate){return linearize_observation(model,m,candidate);};
     status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return status;
     x(2)=std::remainder(x(2),2.*std::acos(-1.));
     if(!finite(x,p))return Status::numerical_failure;

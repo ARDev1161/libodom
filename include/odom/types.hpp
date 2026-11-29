@@ -2,6 +2,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@ enum class Status {
     ok, invalid_configuration, unknown_source, disabled, stale_generation,
     invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure
 };
+class IUncertaintyModel;
 struct SourceConfig {
     SourceId id;
     std::string model;
@@ -27,6 +29,7 @@ struct SourceConfig {
     bool enabled{true};
     double noise_scale{1.0};
     bool rigid_mount{true};
+    std::shared_ptr<const IUncertaintyModel> uncertainty; // optional immutable configuration, native covariance if absent
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct Measurement {

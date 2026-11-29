@@ -1,6 +1,7 @@
 #pragma once
 #include "odom/fusion.hpp"
 #include "odom/planar_motion_model.hpp"
+#include "odom/uncertainty_model.hpp"
 #include <functional>
 namespace odom {
 struct LinearizedObservation {
@@ -8,8 +9,22 @@ struct LinearizedObservation {
     Eigen::MatrixXd jacobian; // derivative of prediction
     std::vector<std::size_t> periodic_rows; // angle innovations in radians, modulo 2*pi
 };
-using PlanarModel=std::function<std::optional<LinearizedObservation>(
+struct ObservationPrediction {
+    Eigen::VectorXd value; // predicted payload
+    Eigen::MatrixXd jacobian; // prediction derivative in residual tangent
+};
+using PredictionFunction=std::function<std::optional<ObservationPrediction>(
     const ResolvedMeasurement&,const PlanarState&)>;
+using ResidualFunction=std::function<std::optional<Eigen::VectorXd>(
+    const Measurement&,const Eigen::VectorXd&)>;
+struct PlanarModel {
+    MeasurementDescriptor descriptor;
+    PredictionFunction predict;
+    ResidualFunction residual; // optional custom tangent residual; default z-h
+};
+std::optional<LinearizedObservation> linearize_observation(
+    const PlanarModel&,const ResolvedMeasurement&,const PlanarState&);
+bool valid_planar_model(const PlanarModel&);
 using PlanarModelRegistry=std::map<std::string,PlanarModel>;
 PlanarModelRegistry default_planar_models();
 struct PlanarOptions {
@@ -46,6 +61,7 @@ public:
         PlanarModelRegistry=default_planar_models(),std::unique_ptr<const IMotionModel> motion=nullptr);
     const char* filter_name() const noexcept {return filter_->name();}
     bool supports(const SourceConfig&) const override;
+    std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const override;
     Status update(const ResolvedMeasurement&) override;
     Status advance(Stamp) override;
     Estimate snapshot() const override;

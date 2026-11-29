@@ -10,9 +10,10 @@ namespace {
 bool finite(const std::vector<double>& v) {
     return std::all_of(v.begin(), v.end(), [](double x){return std::isfinite(x);});
 }
-bool valid_measurement(const Measurement& m) {
-    const auto n = m.value.size();
-    if (!n || n > 64 || m.covariance.size() != n*n ||
+bool valid_measurement(const Measurement& m, const std::optional<MeasurementDescriptor>& d) {
+    const auto n = d?d->residual_dimension:m.value.size();
+    if(d&&!matches_descriptor(m,*d))return false;
+    if (m.value.empty() || m.value.size()>64 || !n || n > 64 || m.covariance.size() != n*n ||
         !finite(m.value) || !finite(m.covariance) ||
         (m.start_stamp && *m.start_stamp > m.stamp)) return false;
     // Cholesky: M1 accepts positive definite observation noise only.
@@ -85,7 +86,7 @@ Status Fusion::submit(const Measurement& m) {
     auto reject=[&](Status s){++e.diag.rejected; e.diag.last_status=s; return s;};
     if(m.source.generation!=e.diag.source.generation) return reject(Status::stale_generation);
     if(!e.config.enabled) return reject(Status::disabled);
-    if(!valid_measurement(m)) return reject(Status::invalid_measurement);
+    if(!valid_measurement(m,backend_->descriptor(e.config))) return reject(Status::invalid_measurement);
     if(e.last_sequence && m.sequence<=*e.last_sequence) return reject(Status::duplicate);
     if(cursor_ && m.stamp<*cursor_) return reject(Status::out_of_order);
     auto tf=transforms_->lookup(base_,e.config.sensor_frame,m.stamp);

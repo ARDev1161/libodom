@@ -1,0 +1,32 @@
+#pragma once
+#include "odom/types.hpp"
+#include <algorithm>
+#include <cmath>
+namespace odom {
+enum class ObservationComponent { position_x, position_y, heading, velocity_x, velocity_y, velocity_z, angular_x, angular_y, angular_z };
+enum class ObservationFrame { sensor, aligned_reference };
+enum class ObservationTime { instantaneous, interval };
+struct MeasurementDescriptor {
+    std::size_t payload_dimension{};
+    std::size_t residual_dimension{};
+    std::vector<std::size_t> periodic_rows;
+    ObservationFrame frame{ObservationFrame::sensor};
+    ObservationTime time{ObservationTime::instantaneous};
+    std::vector<ObservationComponent> components; // residual-row semantics, not a claim of base-state observability
+    std::string state_layout;
+};
+inline bool valid_descriptor(const MeasurementDescriptor& d) {
+    if(!d.payload_dimension||d.payload_dimension>64||!d.residual_dimension||d.residual_dimension>64||
+       d.components.size()!=d.residual_dimension||d.state_layout.empty())return false;
+    for(std::size_t i=0;i<d.periodic_rows.size();++i){
+        const auto row=d.periodic_rows[i];
+        if(row>=d.residual_dimension||std::find(d.periodic_rows.begin(),d.periodic_rows.begin()+i,row)!=d.periodic_rows.begin()+i)return false;
+    }
+    return true;
+}
+inline bool matches_descriptor(const Measurement& m,const MeasurementDescriptor& d){
+    return valid_descriptor(d)&&m.value.size()==d.payload_dimension&&
+        m.covariance.size()==d.residual_dimension*d.residual_dimension&&
+        (d.time==ObservationTime::interval?bool(m.start_stamp)&&*m.start_stamp<m.stamp:!m.start_stamp);
+}
+}

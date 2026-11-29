@@ -54,7 +54,55 @@ void custom_motion_scenario(){
     check(std::abs(e.odom_from_base.translation[0]-.1)<.001);
     check(std::abs(e.body_twist[0]-.5)<.001);
 }
+struct HeightNoise final:IUncertaintyModel{
+    double variance;
+    explicit HeightNoise(double v):variance(v){}
+    std::optional<std::vector<double>> observation_covariance(const ResolvedMeasurement& m)const override{
+        if(m.base_from_sensor.translation[2]<0)return std::nullopt;
+        return std::vector<double>{variance*(1.+m.base_from_sensor.translation[2])};
+    }
+};
+void measurement_policy_scenario(){
+#ifdef TEST_UKF
+    auto make=[](){return make_mherb_ukf();};
+#else
+    auto make=[](){return make_mherb_ekf();};
+#endif
+    auto models=default_planar_models();
+    PlanarModel custom;
+    custom.descriptor={2,1,{},ObservationFrame::sensor,ObservationTime::instantaneous,{ObservationComponent::angular_z},planar_state_layout};
+    custom.predict=[](const ResolvedMeasurement&,const PlanarState& x){
+        ObservationPrediction p;p.value=Eigen::Vector2d(x(5),2*x(5));p.jacobian=Eigen::MatrixXd::Zero(1,6);p.jacobian(0,5)=1.;
+        return std::optional<ObservationPrediction>(p);
+    };
+    custom.residual=[](const Measurement& z,const Eigen::VectorXd& p){
+        return std::optional<Eigen::VectorXd>(Eigen::VectorXd::Constant(1,z.value[1]/2-p(1)/2));
+    };
+    models.emplace("custom",custom);
+    Fusion f("base",std::make_unique<PlanarEstimator>(make(),PlanarOptions{},models),std::make_shared<TF>());
+    SourceConfig c{"c","custom","base","odom"};
+    check(f.add_source(c)==Status::ok);
+    auto h=*f.source("c");
+    check(f.submit({h,0,{},0,{1.,2.},{.01}})==Status::ok);
+    check(f.submit({h,1,{},1,{1.},{.01}})==Status::invalid_measurement);
+    check(f.submit({h,1,{},1,{1.,2.},{1.,0.,0.,1.}})==Status::invalid_measurement);
+    check(f.snapshot().stamp==0);
+    check(std::abs(f.snapshot().body_twist[5]-1.)<.002);
+    PlanarEstimator low(make()),high(make());
+    SourceConfig gyro{"g","gyro_z","base","odom"};
+    ResolvedMeasurement m{{{"g",1},0,{},0,{1.},{.01}},gyro,{},{}};
+    m.config.uncertainty=std::make_shared<HeightNoise>(.01);
+    check(low.update(m)==Status::ok);
+    m.config.uncertainty=std::make_shared<HeightNoise>(10.);
+    m.base_from_sensor.translation[2]=1.;
+    check(high.update(m)==Status::ok);
+    check(low.snapshot().body_twist[5]>high.snapshot().body_twist[5]+.5);
+    check((*low.snapshot().twist_covariance)[35]<(*high.snapshot().twist_covariance)[35]);
+    m.base_from_sensor.translation[2]=-1.;m.measurement.stamp=1;
+    check(high.update(m)==Status::invalid_measurement&&high.snapshot().stamp==0);
+}
 int main(){
+    measurement_policy_scenario();
     custom_motion_scenario();
     BackendRegistry registry;
 #ifdef TEST_UKF
