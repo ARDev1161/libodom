@@ -54,3 +54,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M2.06 WAIT CI: [497de7c](https://github.com/ARDev1161/libodom/commit/497de7c26560f59ed60e5be07973394809b82d88); [CI 46209091483](https://github.com/ARDev1161/libodom/actions/runs/46209091483) in_progress/pending. Registry checks declared and actual semantic layout, custom model replay on EKF/UKF; construction-time only. Unknown selection returns null; caller must check before passing to constructor (null intentionally defaults).
 
 **Manual handoff:** hourly implementation ends after M10 (M9.10/M9.12 physical validation and release readiness are deferred to M12, not waived). M11 and M12 begin only in an interactive owner-led session. No automatic release.
+
+**Accelerated prototype delivery:** owner targets implementation through M10 within 72 hours (2026-12-02). Each hourly run verifies/fixes preceding CI and continues compatible implementation immediately; coherent multi-row batches and independent parallel work are permitted. Acceptance evidence remains mandatory, no automatic M11/M12. See execution protocol.
