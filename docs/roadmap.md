@@ -149,3 +149,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M7.11b [CI 46274444343](https://github.com/ARDev1161/libodom/actions/runs/46274444343) all sixteen jobs green, IMM standalone 11/11. M7.11c extended replay [7dddbcd](https://github.com/ARDev1161/libodom/commit/7dddbcdb52875ce4980d6950db1c9ecf7eead2a7); [CI 46274749984](https://github.com/ARDev1161/libodom/actions/runs/46274749984) pending. GTSAM next after parent acceptance.
 
 - M7.11 complete [CI 46274749984](https://github.com/ARDev1161/libodom/actions/runs/46274749984) 16/16, IMM standalone 12/12. M7.12 isolated GTSAM 4.3.0 dependency [8126026](https://github.com/ARDev1161/libodom/commit/812602620688db3a2188e56a1dd4183fa511eeb5); [CI 46275970207](https://github.com/ARDev1161/libodom/actions/runs/46275970207) pending. [Graph review](gtsam_backend_review.md).
+
+- M7.12 [CI 46275970207](https://github.com/ARDev1161/libodom/actions/runs/46275970207) 16/17 green at check, GTSAM build pending. M7.13 detached [40208e8](https://github.com/ARDev1161/libodom/commit/40208e89d6ea9413e5ba71f891d285f71e9b35bc) prepared; not on dev until prerequisite CI green.
