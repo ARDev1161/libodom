@@ -69,4 +69,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M3.03/04/05/05a verified all five CI jobs (46212312930); next M3.06. Replay and fixed lag not implemented yet. M3 remains in progress.
 
-- M3.06/07/07a/07b checkpoint, bounded rewind and read-only forecast batch awaiting CI. [77415b2](https://github.com/ARDev1161/libodom/commit/77415b2582f8e7c74a4cf6236174aac55b225252); [CI 46216652909](https://github.com/ARDev1161/libodom/actions/runs/46216652909) in progress.
+- M3.06/07/07a/07b checkpoint, bounded rewind and read-only forecast batch verified. [77415b2](https://github.com/ARDev1161/libodom/commit/77415b2582f8e7c74a4cf6236174aac55b225252); [CI 46216652909](https://github.com/ARDev1161/libodom/actions/runs/46216652909) success (five jobs).
+
+- M3.08/09 explicit clock epoch reset and recovery scenarios awaiting CI. [1e4aa69](https://github.com/ARDev1161/libodom/commit/1e4aa69400d0ca378eb1d625585a9bd88d4c798f); [CI 46216834041](https://github.com/ARDev1161/libodom/actions/runs/46216834041) in progress.
