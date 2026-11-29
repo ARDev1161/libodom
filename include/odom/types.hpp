@@ -22,6 +22,7 @@ enum class Status {
 };
 class IUncertaintyModel;
 struct SourceHealthPolicy;
+struct AdaptiveNoisePolicy;
 struct SourceConfig {
     SourceId id;
     std::string model;
@@ -36,6 +37,7 @@ struct SourceConfig {
     std::shared_ptr<const SourceHealthPolicy> health_policy;
     bool report_innovation{false};
     std::optional<double> innovation_gate_nis; // explicit threshold in residual dimension, no automatic universal gate
+    std::shared_ptr<const AdaptiveNoisePolicy> adaptive_noise;
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct Measurement {
@@ -52,6 +54,7 @@ struct ResolvedMeasurement {
     SourceConfig config;
     Transform base_from_sensor;
     std::optional<Transform> start_base_from_sensor;
+    double adaptive_noise_scale{1.}; // frozen at admission, also used for historical replay
 };
 enum class InnovationKind { linearized_gaussian, unscented_local_chart };
 struct InnovationStatistics {
@@ -68,6 +71,7 @@ struct InnovationQuery {
 struct UpdateReport {
     Status status{Status::unsupported};
     InnovationQuery innovation;
+    InnovationQuery baseline_innovation; // configured R, excluding adaptive multiplier
 };
 struct Estimate {
     Stamp stamp{};
@@ -89,6 +93,7 @@ struct TrajectoryQuery {
     std::vector<Estimate> estimates;
 };
 enum class Freshness { unknown, disabled, fresh, stale, future_stamp };
+enum class NoiseSignal { neutral, good, bad };
 enum class SourceHealth { disabled, initializing, healthy, degraded, rejected, recovering };
 enum class HealthReason { none, disabled, awaiting_observation, rejected_input, recovering, timeout, clock_anomaly, required_evidence, innovation_gate };
 struct SourceDiagnostics {
@@ -112,5 +117,10 @@ struct SourceDiagnostics {
     std::optional<Stamp> last_innovation_stamp;
     std::optional<std::uint64_t> last_innovation_sequence;
     std::uint64_t innovation_rejections{};
+    double adaptive_noise_scale{1.}; // next observation, not trust
+    double last_applied_noise_scale{1.}; // last attempted correction, configured times adaptive
+    unsigned noise_bad_streak{},noise_good_streak{};
+    NoiseSignal noise_signal{NoiseSignal::neutral};
+    InnovationQuery last_baseline_innovation;
 };
 } // namespace odom

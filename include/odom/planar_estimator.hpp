@@ -67,6 +67,7 @@ public:
         PlanarModelRegistry=default_planar_models(),std::unique_ptr<const IMotionModel> motion=nullptr);
     const char* filter_name() const noexcept {return filter_->name();}
     bool supports(const SourceConfig&) const override;
+    bool supports_adaptive_noise()const noexcept override{return true;}
     std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const override;
     Status update(const ResolvedMeasurement&) override;
     UpdateReport update_report(const ResolvedMeasurement&)override;

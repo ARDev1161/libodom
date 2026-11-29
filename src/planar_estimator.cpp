@@ -25,7 +25,8 @@ bool PlanarEstimator::supports(const SourceConfig& c)const{
     auto i=models_.find(c.model);
     return c.target==Target::local&&c.rigid_mount&&c.reference_frame==options_.reference_frame&&i!=models_.end()&&valid_planar_model(i->second)&&
         i->second.descriptor.time==ObservationTime::instantaneous&&filter_->supports_dimension(i->second.descriptor.residual_dimension)&&
-        (!c.innovation_gate_nis||(positive(*c.innovation_gate_nis)&&filter_->supports_innovation()));
+        (!c.innovation_gate_nis||(positive(*c.innovation_gate_nis)&&filter_->supports_innovation()))&&
+        valid_adaptive_noise(c)&&(!c.adaptive_noise||!c.adaptive_noise->baseline_nis||filter_->supports_innovation());
 }
 std::optional<MeasurementDescriptor> PlanarEstimator::descriptor(const SourceConfig& c)const{
     if(!supports(c))return std::nullopt;
@@ -73,7 +74,7 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     if(!supports(m.config)||m.measurement.start_stamp)return {Status::unsupported,{}};
     const auto& model=models_.at(m.config.model);
     const auto n=model.descriptor.residual_dimension;
-    if(!matches_descriptor(m.measurement,model.descriptor)||!positive(m.config.noise_scale))return {Status::invalid_measurement,{}};
+    if(!matches_descriptor(m.measurement,model.descriptor)||!positive(m.config.noise_scale)||!std::isfinite(m.adaptive_noise_scale)||m.adaptive_noise_scale<1.||(!m.config.adaptive_noise&&m.adaptive_noise_scale!=1.)||(m.config.adaptive_noise&&m.adaptive_noise_scale>m.config.adaptive_noise->max_scale))return {Status::invalid_measurement,{}};
     if(!filter_->supports_dimension(n))return {Status::unsupported,{}};
     PlanarState x=x_;PlanarCovariance p=p_;
     auto status=predict(m.measurement.stamp,x,p);if(status!=Status::ok)return {status,{}};
@@ -92,21 +93,28 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     if(!r.allFinite()||!r.isApprox(r.transpose(),1e-10)||!o->residual.allFinite()||!o->jacobian.allFinite())return {Status::invalid_measurement,{}};
     Eigen::LLT<Eigen::MatrixXd> noise(r);if(noise.info()!=Eigen::Success)return {Status::invalid_measurement,{}};
     ObservationFunction observe=[&](const PlanarState& candidate){return linearize_observation(model,m,candidate);};
-    InnovationQuery stats;
-    if(m.config.report_innovation||m.config.innovation_gate_nis){
-        stats=filter_->innovation(x,p,observe,r);
-        if(stats.status!=Status::ok&&stats.status!=Status::unsupported)return {stats.status,std::move(stats)};
+    InnovationQuery stats,baseline;
+    const bool needs_baseline=m.config.adaptive_noise&&m.config.adaptive_noise->baseline_nis;
+    if(needs_baseline){
+        baseline=filter_->innovation(x,p,observe,r);
+        if(baseline.status!=Status::ok)return {baseline.status,{},std::move(baseline)};
+    }
+    r*=m.adaptive_noise_scale;
+    if(!r.allFinite())return {Status::invalid_measurement,{},std::move(baseline)};
+    if(m.config.report_innovation||m.config.innovation_gate_nis||needs_baseline){
+        stats=needs_baseline&&m.adaptive_noise_scale==1.?baseline:filter_->innovation(x,p,observe,r);
+        if(stats.status!=Status::ok&&stats.status!=Status::unsupported)return {stats.status,std::move(stats),std::move(baseline)};
         if(m.config.innovation_gate_nis){
-            if(!stats.statistics)return {Status::unsupported,std::move(stats)};
-            if(stats.statistics->nis>*m.config.innovation_gate_nis)return {Status::outlier,std::move(stats)};
+            if(!stats.statistics)return {Status::unsupported,std::move(stats),std::move(baseline)};
+            if(stats.statistics->nis>*m.config.innovation_gate_nis)return {Status::outlier,std::move(stats),std::move(baseline)};
         }
     }
-    status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return {status,std::move(stats)};
+    status=filter_->correct(x,p,observe,r);if(status!=Status::ok)return {status,std::move(stats),std::move(baseline)};
     x(2)=std::remainder(x(2),2.*std::acos(-1.));
-    if(!finite(x,p))return {Status::numerical_failure,std::move(stats)};
+    if(!finite(x,p))return {Status::numerical_failure,std::move(stats),std::move(baseline)};
     x_=x;p_=p;stamp_=m.measurement.stamp;
     if(!model.descriptor.pseudo_observation)last_update_=m.measurement.stamp;
-    return {Status::ok,std::move(stats)};
+    return {Status::ok,std::move(stats),std::move(baseline)};
 }
 Status PlanarEstimator::advance(Stamp t){
     PlanarState x=x_;PlanarCovariance p=p_;auto s=predict(t,x,p);

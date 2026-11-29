@@ -37,12 +37,12 @@ bool valid_measurement(const Measurement& m, const std::optional<MeasurementDesc
 }
 bool valid_config(const SourceConfig& c) {
     return !c.id.empty()&&!c.model.empty()&&!c.sensor_frame.empty()&&!c.reference_frame.empty()&&
-        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.));
+        std::isfinite(c.noise_scale)&&c.noise_scale>0.&&(!c.freshness_timeout_ns||*c.freshness_timeout_ns>0)&&(!c.health_policy||valid_health_policy(*c.health_policy))&&(!c.innovation_gate_nis||(std::isfinite(*c.innovation_gate_nis)&&*c.innovation_gate_nis>0.))&&valid_adaptive_noise(c);
 }
 bool same_config(const SourceConfig& a,const SourceConfig& b){
     return a.id==b.id&&a.model==b.model&&a.sensor_frame==b.sensor_frame&&a.reference_frame==b.reference_frame&&
         a.target==b.target&&a.enabled==b.enabled&&a.noise_scale==b.noise_scale&&
-        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis;
+        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise;
 }
 bool valid_transform(const Transform& t) {
     double norm=0;
@@ -62,7 +62,7 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
     bool changed=configs.size()!=sources_.size();
     for(const auto& c:configs){
         if(!valid_config(c)||candidate.count(c.id))return Status::invalid_configuration;
-        if(!backend_->supports(c))return Status::unsupported;
+        if(!backend_->supports(c)||(c.adaptive_noise&&!backend_->supports_adaptive_noise()))return Status::unsupported;
         auto old=sources_.find(c.id);
         if(old!=sources_.end()&&same_config(c,old->second.config)){
             candidate.emplace(c.id,old->second);
@@ -195,6 +195,8 @@ void Fusion::initialize_health(Entry& e){
     d.evidence_accepted=d.evidence_rejected=0;d.last_evidence_status=Status::ok;
     d.configured_noise_scale=e.config.noise_scale;
     d.last_innovation={};d.last_innovation_stamp.reset();d.last_innovation_sequence.reset();d.innovation_rejections=0;
+    d.adaptive_noise_scale=1.;d.last_applied_noise_scale=e.config.noise_scale;d.noise_bad_streak=d.noise_good_streak=0;d.noise_signal=NoiseSignal::neutral;d.last_baseline_innovation={};
+    e.last_noise_evidence.reset();e.last_noise_sequence.reset();
 }
 Status Fusion::reject_input(Entry& e,Status s){
     auto& d=e.diag;++d.rejected;d.last_status=s;
@@ -224,6 +226,41 @@ void Fusion::accept_health(Entry& e,Stamp stamp,std::optional<Stamp> previous){
         d.health=d.recovery_accepts>=need?SourceHealth::healthy:SourceHealth::recovering;
         d.health_reason=d.health==SourceHealth::healthy?HealthReason::none:HealthReason::recovering;
     }else{d.health=SourceHealth::healthy;d.health_reason=HealthReason::none;}
+}
+void Fusion::update_adaptive_noise(Entry& e,const Measurement& m,const UpdateReport& report){
+    if(!e.config.adaptive_noise)return;
+    // Count an observation identity at most once (including gate rejections).
+    if(e.last_noise_sequence&&m.sequence<=*e.last_noise_sequence)return;
+    e.last_noise_sequence=m.sequence;
+    const auto& p=*e.config.adaptive_noise;
+    auto& d=e.diag;
+    d.last_baseline_innovation=report.baseline_innovation;
+    NoiseSignal quality=NoiseSignal::neutral,nis=NoiseSignal::neutral;
+    bool quality_fresh=false;
+    if(p.intrinsic){
+        const auto& schemas=e.config.health_policy->schemas;
+        auto s=std::find_if(schemas.begin(),schemas.end(),[&](const auto& v){return v.metric==p.intrinsic->metric;});
+        auto q=e.evidence.find(p.intrinsic->metric);
+        if(s!=schemas.end()&&q!=e.evidence.end()&&evidence_state(q->second,*s,m.stamp,m.sequence,m.stamp)==EvidenceState::valid){
+            auto key=std::make_pair(q->second.stamp,q->second.sequence);
+            if(!e.last_noise_evidence||*e.last_noise_evidence!=key){
+                e.last_noise_evidence=key;quality_fresh=true;
+                const auto& value=q->second.value;
+                const double number=std::holds_alternative<double>(value)?std::get<double>(value):static_cast<double>(std::get<std::int64_t>(value));
+                quality=classify_noise(number,p.intrinsic->thresholds);
+            }
+        }
+    }
+    if(p.baseline_nis&&report.baseline_innovation.statistics)
+        nis=classify_noise(report.baseline_innovation.statistics->nis,*p.baseline_nis);
+    NoiseSignal result=NoiseSignal::neutral;
+    if(quality==NoiseSignal::bad||nis==NoiseSignal::bad)result=NoiseSignal::bad;
+    else if(report.status==Status::ok&&(!p.intrinsic||(quality_fresh&&quality==NoiseSignal::good))&&(!p.baseline_nis||nis==NoiseSignal::good))
+        result=NoiseSignal::good;
+    // Missing/repeated evidence is not an extra vote. A pure intrinsic policy
+    // preserves its streak until the next distinct usable metric.
+    if(!p.baseline_nis&&!quality_fresh){d.noise_signal=NoiseSignal::neutral;return;}
+    adapt_noise(d,p,result);
 }
 Status Fusion::submit_evidence(const QualityEvidence& q){
     auto it=sources_.find(q.source.id);
@@ -333,10 +370,11 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         start=transforms_->lookup(base_,e.config.sensor_frame,*m.start_stamp);
         if(!start || !valid_transform(*start)) return reject(Status::missing_transform);
     }
-    ResolvedMeasurement resolved{m,e.config,*tf,start};
+    ResolvedMeasurement resolved{m,e.config,*tf,start,e.diag.adaptive_noise_scale};
+    e.diag.last_applied_noise_scale=e.config.noise_scale*resolved.adaptive_noise_scale;
     UpdateReport report;
     auto record_innovation=[&]{
-        if(e.config.report_innovation||e.config.innovation_gate_nis){
+        if(e.config.report_innovation||e.config.innovation_gate_nis||(e.config.adaptive_noise&&e.config.adaptive_noise->baseline_nis)){
             e.diag.last_innovation=report.innovation;e.diag.last_innovation_stamp=m.stamp;e.diag.last_innovation_sequence=m.sequence;
         }
     };
@@ -350,6 +388,7 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
         std::shared_ptr<const IBackendCheckpoint> before;
         if(replay_enabled()){before=backend_->checkpoint();if(!before)return reject(Status::unsupported);}
         report=backend_->update_report(resolved);record_innovation();
+        update_adaptive_noise(e,m,report);
         if(report.status!=Status::ok)return reject(report.status);
         cursor_=m.stamp;e.last_sequence=m.sequence;e.diag.last_accepted_stamp=m.stamp;
         if(before){history_.push_back({m.stamp,std::move(resolved),std::move(before)});trim_history();}

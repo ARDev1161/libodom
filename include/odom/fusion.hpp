@@ -3,6 +3,7 @@
 #include "odom/measurement_descriptor.hpp"
 #include "odom/data_source.hpp"
 #include "odom/temporal_coordinator.hpp"
+#include "odom/adaptive_noise.hpp"
 #include <map>
 #include <memory>
 
@@ -23,13 +24,14 @@ class IEstimatorBackend {
 public:
     virtual ~IEstimatorBackend() = default;
     virtual bool supports(const SourceConfig&) const = 0;
+    virtual bool supports_adaptive_noise()const noexcept{return false;}
     // Legacy backends may omit descriptors: payload and covariance dimensions then coincide.
     virtual std::optional<MeasurementDescriptor> descriptor(const SourceConfig&) const {return std::nullopt;}
     // A failed update must leave the estimator unchanged.
     virtual Status update(const ResolvedMeasurement&) = 0;
     // Optional statistics. Never silently bypass an explicitly requested gate.
     virtual UpdateReport update_report(const ResolvedMeasurement& m){
-        if(m.config.innovation_gate_nis)return {Status::unsupported,{}};
+        if(m.config.innovation_gate_nis||m.config.adaptive_noise||m.adaptive_noise_scale!=1.)return {Status::unsupported,{}};
         return {update(m),{}};
     }
     virtual Status advance(Stamp) = 0;
@@ -93,11 +95,14 @@ private:
         SourceDiagnostics diag;
         std::optional<std::uint64_t> last_sequence;
         std::map<std::string,QualityEvidence> evidence;
+        std::optional<std::pair<Stamp,std::optional<std::uint64_t>>> last_noise_evidence;
+        std::optional<std::uint64_t> last_noise_sequence;
     };
     static void note_receipt(Entry&,const Measurement&);
     static Status reject_input(Entry&,Status);
     static void accept_health(Entry&,Stamp,std::optional<Stamp> previous);
     static void initialize_health(Entry&);
+    static void update_adaptive_noise(Entry&,const Measurement&,const UpdateReport&);
     struct HistoryEvent {
         Stamp stamp{};
         std::optional<ResolvedMeasurement> observation;
