@@ -18,5 +18,31 @@ Owner requests an optional RF2O component controlled by CMake, OFF by default. I
 ## Interactive simulation and BeerBot acceptance
 See M11 and M12 in [execution plan](execution_plan.md). Select Gazebo or Isaac Sim with owner, two existing robot models, ground truth, matched sensor rates and reproducible fault scenarios. Compare individual and fused sources, accuracy, uncertainty/trust, runtime and recovery. Real BeerBot testing follows owner-approved simulation acceptance; owner operates the robot, offline replay first for fault injection, explicit safe setup and stop criteria before motion. No automation executes these milestones; deferred M9.10/M9.12 close only with approved hardware evidence. Simulation is not proof of physical safety or RK3588 CPU budget.
 
-## M5 synthetic fault replay and CPU baseline (pending CI)
-Eight enable combinations for independent wheel/camera metric twist and gyro, stale handle/timeout and shared power group; compare slip and occluded-camera biased replay against fixed and wheel-only baselines; missing, contradictory, correlated and replayed evidence must not incorrectly update trust. Benchmark targets opt-in, Release, 3000 groups after 100 warmup groups, 100 Hz synthetic timestamps, up to three 100 Hz metric twist streams, quality/cross-check and 100 Hz snapshots. Healthy and degraded profiles separate, no sleep; CPU time per simulated second, p95/p99 group wall latency, peak RSS and actual CI machine/compiler in logs. No acceptance threshold on shared runner; not RK3588, ROS, raw sensors, RF2O or concurrent SLAM. [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) pending.
+## M5 synthetic fault replay and CPU baseline (verified)
+Eight enable combinations for independent wheel/camera metric twist and gyro, stale handle/timeout and shared power group; compare slip and occluded-camera biased replay against fixed and wheel-only baselines; missing, contradictory, correlated and replayed evidence must not incorrectly update trust. Benchmark targets opt-in, Release, 3000 groups after 100 warmup groups, 100 Hz synthetic timestamps, up to three 100 Hz metric twist streams, quality/cross-check and 100 Hz snapshots. Healthy and degraded profiles separate, no sleep; CPU time per simulated second, p95/p99 group wall latency, peak RSS and actual CI machine/compiler in logs. No acceptance threshold on shared runner; not RK3588, ROS, raw sensors, RF2O or concurrent SLAM. [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) success (all five jobs).
+
+## M5 acceptance — synthetic planar prototype, 2026-11-29
+
+Code: [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) success (all five jobs). Documentation prerequisite CI 46257662054 succeeded. Existing verification includes source health/typed evidence, backend-specific innovation gates, adaptive R, provenance and independent-reference checks, source-local belief and contextual covariance diagnostics, observability and outage handling. Eight dropout combinations, wheel-only and full camera-twist-only, biased wheel and camera scenarios, contradictory/missing references, correlated/duplicate evidence, reconnect and late replay passed in EKF and UKF. Source-local beliefs are diagnostic only; M5.08f is a candidate review, not a runtime CI track fusion implementation.
+
+The synthetic fault fixture uses a 2.4 s straight path at 0.2 m/s, a +0.8 m/s bias in one source for 160 samples, and explicitly declared independent same-time, same-frame/mount references. GCC 13.3, Release, AMD EPYC 9V45, x86_64:
+
+| Backend | Fault | Wheel-only velocity MAE / final position error | Fixed three-source MAE / error | Adaptive MAE / error |
+|---|---|---|---|---|
+| EKF | wheel slip | 0.799958 m/s / 1.28 m | 0.266667 m/s / 0.426666 m | 0.0195175 m/s / 0.041262 m |
+| UKF | wheel slip | 0.799958 m/s / 1.2799 m | 0.266667 m/s / 0.426648 m | 0.0195175 m/s / 0.0412482 m |
+| EKF | camera bias + occlusion evidence | not applicable | 0.266667 m/s / 0.426666 m | 0.0123146 m/s / 0.0304664 m |
+| UKF | camera bias + occlusion evidence | not applicable | 0.266667 m/s / 0.426648 m | 0.0123146 m/s / 0.0304529 m |
+
+CPU measurement from the same GCC job (141329646749): 3000 groups at 100 Hz simulated time, three metric twist streams, one quality report and trust evaluation, one snapshot per group, 100 warmup groups. Degraded profile intentionally drops one LiDAR measurement every fifth group.
+
+| Backend/profile | CPU ms / simulated second | p95 group us | p99 group us | Peak RSS KiB |
+|---|---:|---:|---:|---:|
+| EKF healthy | 1.75313 | 17.917 | 24.437 | 4040 |
+| EKF degraded | 1.3278 | 14.572 | 19.619 | 4132 |
+| UKF healthy | 1.7032 | 17.076 | 22.694 | 4320 |
+| UKF degraded | 1.2773 | 13.83 | 19.52 | 4220 |
+
+Clang 18.1.3 independently passed and recorded CPU ms/s of 2.011, 1.488, 2.02063, 1.52867 respectively (job 141329646858). These are synthetic core-only pipeline measurements on shared CI x86 hardware, not RK3588, real sensor processing, ROS 2, RF2O or simultaneous SLAM; no target CPU-budget claim. No hard real-time or safety claim.
+
+Remaining limitations: independent checks only on compatible direct observations at exact same acquisition timestamp and resolved mount, with explicitly independent lineage; no culprit attribution from two disagreeing sources, no guarantee against common undetected bias, no calibrated probability interpretation of trust; sensor-specific evidence calibration and richer alignment remain later work. Local rank is instantaneous, not nonlinear history observability; pose over an unresolved missing interval is unknown. A recovered velocity does not establish missed pose. UKF local-angle chart and partial state limitations remain. Source-local belief diagnostics do not enter the posterior. Covariance intersection candidate review did not select a standalone dependency. No physical test, production safety certification or permission to command robot motion. Navigation decisions belong to the application. M4 global alignment follows. Manual M11/M12 and deferred M9 hardware checks remain mandatory before release.

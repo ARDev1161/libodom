@@ -90,3 +90,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M5.09/10/11 recent observability, bounded outage recovery and single-source scenarios verified. [4c47987](https://github.com/ARDev1161/libodom/commit/4c4798762226bdde5c04ac6b2547695f54ab908d); [CI 46257216599](https://github.com/ARDev1161/libodom/actions/runs/46257216599) success (all five jobs).
 
 - M5.12/13/13a/14 dropout, biased-sensor fault replay and CPU baseline awaiting CI. [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) pending.
+
+- M5.12/13/13a/14 verified all five jobs; actual fault replay and benchmark results in [validation](validation.md). M5.15 synthetic acceptance review pending site CI.
