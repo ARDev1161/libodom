@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M7 — additional estimation backends**
-- Current substep: **M7.18b/c — WAIT CI**
-- Next permitted action: verify M7.18b dev evidence and M7.18c PR #1 CI 46293959159; fix failures, merge into dev only after verification; then M7.19.
+- Current substep: **M7.19 — IN PROGRESS; M7.21 — IN PROGRESS**
+- Next permitted action: finish Holistic Fusion compatibility review (M7.19/20); independent same-layout Gaussian transfer contract M7.21 may proceed.
 - Last verified implementation: [b2237cc](https://github.com/ARDev1161/libodom/commit/b2237cc8b26702ab538d01609590e9766931dd78); [CI 46285574084](https://github.com/ARDev1161/libodom/actions/runs/46285574084) all seventeen jobs green.
 - Pending CI for current step: [f245308](https://github.com/ARDev1161/libodom/commit/f245308460722a307d2fb70db133dfb981bff3b7); [CI 46286437671](https://github.com/ARDev1161/libodom/actions/runs/46286437671) queued.
 - Blockers: first pinned Ceres dependency build and QR smoke acceptance pending.
-- Last update: 2026-11-29, M7.18a PASS; M7.18b/c WAIT CI; hourly task paused.
+- Last update: 2026-11-29, M7.18 PASS; M7.19 and M7.21 active; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -180,13 +180,13 @@ Milestone acceptance: Independent dependencies, capability negotiation, reusable
 | M7.15c | PASS | Binary relative pose factors and end-to-end joint temporal verification | Actual two-key relative SE2 factor, finite-difference Jacobian oracle, normalized endpoint extrinsics and correlated covariance, relative-only initialization without false velocity rank, exact retained keys, delay/expiry/gap/duplicate checks. [a75bb7d](https://github.com/ARDev1161/libodom/commit/a75bb7d388f334370f89724feb5e334771ad6b74); [CI 46285267117](https://github.com/ARDev1161/libodom/actions/runs/46285267117) success (17/17 jobs, GTSAM 13/13). |
 | M7.16 | PASS | Integrate GTSAM batch optimizer as offline reference module | Bounded full graph LM, same resolved observations and motion/relative factors, optional linearized marginal covariance, deterministic ordering, explicit continuous segment and frozen nominal Q. No live registration/real-time/convergence claim. [b2237cc](https://github.com/ARDev1161/libodom/commit/b2237cc8b26702ab538d01609590e9766931dd78); [CI 46285574084](https://github.com/ARDev1161/libodom/actions/runs/46285574084) success (17/17 jobs, GTSAM 14/14). |
 | M7.17 | PASS | Evaluate Ceres window optimizer and marginalization/covariance contract | [Review](ceres_backend_review.md): conditional GO official Ceres 2.2.0 plus unmodified isolated Basalt MargHelper QR, exact pins and BSD notices, no ROS/SuiteSparse, real Schur-equivalent prior; guarded full column rank and covariance, immutable snapshot. [site CI 46286278983](https://github.com/ARDev1161/libodom/actions/runs/46286278983) build/publish green. |
-| M7.18 | IN PROGRESS | Integrate approved Ceres window adapter if feasible | Parent after a–c; bounded window, full covariance, explicit failure and separate opt-in dependency. |
+| M7.18 | PASS | Integrate approved Ceres window adapter if feasible | Parent after a–c; bounded window, full covariance, explicit failure and separate opt-in dependency. |
 | M7.18a | PASS | Isolated pinned Ceres and Basalt QR dependency | Official Ceres static minimal profile, isolated unmodified MargHelper, checked full rank and dimensions, actual correlated graph marginalization preserves posterior mean and covariance. [f245308](https://github.com/ARDev1161/libodom/commit/f245308460722a307d2fb70db133dfb981bff3b7); [CI 46286437671](https://github.com/ARDev1161/libodom/actions/runs/46286437671) 18/18 green. |
-| M7.18b | WAIT CI | Bounded transactional Ceres window and shared planar factors | Real Ceres solve, upstream QR prior, retained-key expiry and joint factor correlation; checked rollback. Dev implementation 7cbfbbbcf34825b3ef11f289a8599d5bc76eaa96; exact push CI not yet verified. |
-| M7.18c | WAIT CI | Integrate graph source facade and functional replay | Reuse normalized source semantics, explicit temporal capabilities, no fake NIS, functional tests. [PR #1](https://github.com/ARDev1161/libodom/pull/1), fix 5f01455070203a4f041868b84f691a4c01494825; [CI 46293959159](https://github.com/ARDev1161/libodom/actions/runs/46293959159) queued. |
-| M7.19 | TODO | Evaluate Holistic Fusion adapter against IMU/temporal/pose contracts | Optional IMU-centric profile only; document incompatibilities and failure behavior. |
+| M7.18b | PASS | Bounded transactional Ceres window and shared planar factors | Real Ceres solve, upstream QR prior, retained-key expiry and joint factor correlation; checked rollback. Dev implementation 7cbfbbbcf34825b3ef11f289a8599d5bc76eaa96; verified at descendant PR head in CI 46293959159 (ceres_window passed). |
+| M7.18c | PASS | Integrate graph source facade and functional replay | Reuse normalized source semantics, explicit temporal capabilities, no fake NIS, functional tests. [PR #1](https://github.com/ARDev1161/libodom/pull/1), fix 5f01455070203a4f041868b84f691a4c01494825; [CI 46293959159](https://github.com/ARDev1161/libodom/actions/runs/46293959159) 18/18 green, Ceres 13/13 and GTSAM 14/14; merged d97dc8b54bc0e7a2bb865bfa83673583e9697b35. |
+| M7.19 | IN PROGRESS | Evaluate Holistic Fusion adapter against IMU/temporal/pose contracts | Optional IMU-centric profile only; document incompatibilities and failure behavior. |
 | M7.20 | TODO | Integrate approved Holistic Fusion adapter if feasible | Pin upstream, enforce its IMU requirement at profile boundary; no requirement imposed on core. |
-| M7.21 | TODO | Define compatible Gaussian posterior export/import and transactional runtime switch | Time/frame/layout checks, rollback, continuity; no lossy graph/particle conversion. |
+| M7.21 | IN PROGRESS | Define compatible Gaussian posterior export/import and transactional runtime switch | Time/frame/layout checks, rollback, continuity; no lossy graph/particle conversion. |
 | M7.22 | TODO | Implement runtime switching between compatible Gaussian modules | No pose reset; bad switch rolls back; test EKF/UKF. |
 | M7.23 | TODO | Run common replay and performance comparison across available modules | Accuracy, consistency, CPU/RAM/latency, build independence; publish evidence and close M7. |
 
@@ -413,3 +413,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: M7.16 [CI 46285574084](https://github.com/ARDev1161/libodom/actions/runs/46285574084) 17/17 green, GTSAM 14/14, site 46285676812 green. M7.17 conditional GO for official Ceres 2.2.0 and isolated Basalt QR helper, not a forked optimizer, split M7.18 a–c. Review site pending. Preliminary HF evidence noted independently; M7.19 not accepted.
 - 2026-11-29: M7.17 review [site CI 46286278983](https://github.com/ARDev1161/libodom/actions/runs/46286278983) green, conditional GO accepted. M7.18a [f245308](https://github.com/ARDev1161/libodom/commit/f245308460722a307d2fb70db133dfb981bff3b7) pushed after prerequisite; [CI 46286437671](https://github.com/ARDev1161/libodom/actions/runs/46286437671) queued. No registered Ceres estimator yet. First source build cold; cache saved before smoke when successful.
 - 2026-11-29: M7.18a CI 46286437671 verified 18/18 jobs green. M7.18b implemented on dev 7cbfbbbc; exact push CI evidence pending. M7.18c PR #1 initial CI 46293758405 failed Ceres and GTSAM compilation on dependent Eigen member templates; corrected in 5f01455070203a4f041868b84f691a4c01494825, CI 46293959159 queued. No acceptance or merge yet.
+
+- 2026-11-29: PR #1 CI 46293959159 verified 18/18 jobs, Ceres 13/13 (dependency, window and estimator) and GTSAM 14/14; merged d97dc8b54bc0e7a2bb865bfa83673583e9697b35 into dev. M7.18 PASS. M7.19 review and independent M7.21 contract work active.
