@@ -11,8 +11,8 @@ inline bool positive(double v){return std::isfinite(v)&&v>0.;}
 inline double seconds(Stamp hi,Stamp lo){return static_cast<double>((static_cast<long double>(hi)-lo)*1e-9L);}
 inline PlanarCovariance initial_cov(const PlanarOptions& o){
     PlanarCovariance p=PlanarCovariance::Zero();
-    p.topLeftCorner<3,3>().diagonal().setConstant(o.initial_pose_variance);
-    p.bottomRightCorner<3,3>().diagonal().setConstant(o.initial_velocity_variance);return p;
+    p.template topLeftCorner<3,3>().diagonal().setConstant(o.initial_pose_variance);
+    p.template bottomRightCorner<3,3>().diagonal().setConstant(o.initial_velocity_variance);return p;
 }
 inline PlanarModelRegistry graph_models(){
     auto all=default_planar_models();PlanarModelRegistry models;
@@ -196,7 +196,7 @@ public:
             return Status::invalid_configuration;
         Data next(window_options_,options_);
         if(mode==ResetMode::preserve_local_pose){
-            next.x.head<3>()=data_.x.head<3>();next.p.topLeftCorner<3,3>()=data_.p.topLeftCorner<3,3>();next.gap=data_.gap;
+            next.x.template head<3>()=data_.x.template head<3>();next.p.template topLeftCorner<3,3>()=data_.p.template topLeftCorner<3,3>();next.gap=data_.gap;
         }
         data_=std::move(next);++epoch_;return Status::ok;
     }
@@ -271,7 +271,7 @@ private:
         if(d.held||!d.last_update||seconds(t,*d.last_update)>std::min(options_.coast_timeout,options_.max_time_gap)||
            seconds(t,*d.stamp)>options_.max_time_gap){
             if(!d.held&&d.last_update)d.gap=true;
-            d.window.clear();d.held=true;d.recent.clear();d.x.tail<3>().setZero();d.p=initial_cov(options_);
+            d.window.clear();d.held=true;d.recent.clear();d.x.template tail<3>().setZero();d.p=initial_cov(options_);
             return Status::ok;
         }
         auto s=d.window.append(t);if(s!=Status::ok)return s;
