@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
-      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB_UKF=ON -DLIBODOM_BUILD_BENCHMARKS=ON -DLIBODOM_WITH_LIDAR_EVIDENCE=ON -DLIBODOM_WITH_GNSS=ON -DLIBODOM_WITH_ENCODER=ON -DLIBODOM_WITH_IMU_EVIDENCE=ON -DLIBODOM_WITH_MHERB_SR_EKF=ON -DLIBODOM_WITH_MHERB_SR_UKF=ON
+      - run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{ matrix.compiler }} -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB_UKF=ON -DLIBODOM_BUILD_BENCHMARKS=ON -DLIBODOM_WITH_LIDAR_EVIDENCE=ON -DLIBODOM_WITH_GNSS=ON -DLIBODOM_WITH_ENCODER=ON -DLIBODOM_WITH_IMU_EVIDENCE=ON -DLIBODOM_WITH_MHERB_SR_EKF=ON -DLIBODOM_WITH_MHERB_SR_UKF=ON -DLIBODOM_WITH_LINEAR_KF=ON
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
       - name: Fault replay and CPU baseline
@@ -36,6 +36,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - profile: linear-kf-only
+            ekf: 'OFF'
+            ukf: 'OFF'
+            lidar: 'OFF'
+            linear_kf: 'ON'
           - profile: core-only
             ekf: 'OFF'
             ukf: 'OFF'
@@ -81,7 +86,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB=${{ matrix.ekf }} -DLIBODOM_WITH_MHERB_UKF=${{ matrix.ukf }} -DLIBODOM_WITH_LIDAR_EVIDENCE=${{ matrix.lidar }} -DLIBODOM_WITH_GNSS=${{ matrix.gnss || 'OFF' }} -DLIBODOM_WITH_ENCODER=${{ matrix.encoder || 'OFF' }} -DLIBODOM_WITH_IMU_EVIDENCE=${{ matrix.imu || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_EKF=${{ matrix.sr_ekf || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_UKF=${{ matrix.sr_ukf || 'OFF' }}
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB=${{ matrix.ekf }} -DLIBODOM_WITH_MHERB_UKF=${{ matrix.ukf }} -DLIBODOM_WITH_LIDAR_EVIDENCE=${{ matrix.lidar }} -DLIBODOM_WITH_GNSS=${{ matrix.gnss || 'OFF' }} -DLIBODOM_WITH_ENCODER=${{ matrix.encoder || 'OFF' }} -DLIBODOM_WITH_IMU_EVIDENCE=${{ matrix.imu || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_EKF=${{ matrix.sr_ekf || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_UKF=${{ matrix.sr_ukf || 'OFF' }} -DLIBODOM_WITH_LINEAR_KF=${{ matrix.linear_kf || 'OFF' }}
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
 

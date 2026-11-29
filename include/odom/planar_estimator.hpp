@@ -23,8 +23,9 @@ struct PlanarModel {
     ResidualFunction residual; // optional custom tangent residual; default z-h
 };
 std::optional<LinearizedObservation> linearize_observation(
-    const PlanarModel&,const ResolvedMeasurement&,const PlanarState&);
-bool valid_planar_model(const PlanarModel&);
+    const PlanarModel&,const ResolvedMeasurement&,const PlanarState&,const std::string& layout=planar_state_layout);
+bool valid_planar_model(const PlanarModel&,const std::string& layout=planar_state_layout);
+inline constexpr const char* reference_linear_state_layout="planar6.reference_velocity";
 using PlanarModelRegistry=std::map<std::string,PlanarModel>;
 PlanarModelRegistry default_planar_models();
 struct PlanarOptions {
@@ -49,6 +50,7 @@ class IPlanarFilter {
 public:
     virtual ~IPlanarFilter()=default;
     virtual const char* name() const noexcept=0;
+    virtual const char* state_layout()const noexcept{return planar_state_layout;}
     virtual bool supports_dimension(std::size_t n) const noexcept=0;
     virtual bool supports_innovation()const noexcept{return false;}
     virtual InnovationQuery innovation(const PlanarState&,const PlanarCovariance&,
@@ -66,7 +68,8 @@ public:
     // Omitted/null motion model selects the existing constant-body-velocity default.
     // Custom motion owns its noise parameters; PlanarOptions noise fields configure the default only.
     explicit PlanarEstimator(std::unique_ptr<const IPlanarFilter>,PlanarOptions={},
-        PlanarModelRegistry=default_planar_models(),std::unique_ptr<const IMotionModel> motion=nullptr);
+        PlanarModelRegistry=default_planar_models(),std::unique_ptr<const IMotionModel> motion=nullptr,
+        std::optional<FrameId> reference_linear_base=std::nullopt);
     const char* filter_name() const noexcept {return filter_->name();}
     FrameId local_reference_frame()const override{return options_.reference_frame;}
     bool supports(const SourceConfig&) const override;
@@ -92,13 +95,15 @@ private:
     RecentMap recent_;
     bool held_{false},gap_{false};
     Status propagate(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&,bool&,bool&)const;
-    PlanarObservability observability(const PlanarCovariance&,std::optional<Stamp>,bool,bool)const;
+    PlanarObservability observability(const PlanarState&,const PlanarCovariance&,std::optional<Stamp>,bool,bool)const;
     Status predict_between(std::optional<Stamp>,Stamp,PlanarState&,PlanarCovariance&)const;
     Estimate make_estimate(const PlanarState&,const PlanarCovariance&,std::optional<Stamp>,bool held,bool gap)const;
     std::unique_ptr<const IPlanarFilter> filter_;
     PlanarOptions options_;
     std::unique_ptr<const IMotionModel> motion_;
     PlanarModelRegistry models_;
+    std::optional<FrameId> reference_linear_base_;
+    std::string layout_;
     PlanarState x_{PlanarState::Zero()};
     PlanarCovariance p_{PlanarCovariance::Zero()};
     std::optional<Stamp> stamp_,last_update_;

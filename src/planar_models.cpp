@@ -89,15 +89,15 @@ std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasuremen
     return o;
 }
 }
-bool valid_planar_model(const PlanarModel& model){
+bool valid_planar_model(const PlanarModel& model,const std::string& layout){
     const auto& d=model.descriptor;
-    return valid_descriptor(d)&&d.state_layout==planar_state_layout&&bool(model.predict)&&
+    return valid_descriptor(d)&&d.state_layout==layout&&bool(model.predict)&&
         (d.payload_dimension==d.residual_dimension||bool(model.residual));
 }
 std::optional<LinearizedObservation> linearize_observation(
-        const PlanarModel& model,const ResolvedMeasurement& m,const PlanarState& x){
+        const PlanarModel& model,const ResolvedMeasurement& m,const PlanarState& x,const std::string& layout){
     const auto& d=model.descriptor;
-    if(!valid_planar_model(model)||!matches_descriptor(m.measurement,d)||!x.allFinite())return std::nullopt;
+    if(!valid_planar_model(model,layout)||!matches_descriptor(m.measurement,d)||!x.allFinite())return std::nullopt;
     auto pred=model.predict(m,x);
     if(!pred||pred->value.size()!=Eigen::Index(d.payload_dimension)||
        pred->jacobian.rows()!=Eigen::Index(d.residual_dimension)||pred->jacobian.cols()!=6||
