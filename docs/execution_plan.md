@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M6 — extended sensor and motion models**
-- Current substep: **M6.08a — TODO**
-- Next permitted action: implement optional GNSS fix-to-local-position processor (M6.08a), then dynamic mount M6.09.
+- Current substep: **M6.08a — WAIT CI**
+- Next permitted action: verify/fix M6.08a exact CI, then dynamic mount M6.09.
 - Last verified implementation: [f4cc068](https://github.com/ARDev1161/libodom/commit/f4cc06879bc5edf925d4514fc99a4d07bf50f619); [CI 46262289590](https://github.com/ARDev1161/libodom/actions/runs/46262289590) success (all six jobs).
-- Pending CI for current step: none for code; site CI follows this commit.
+- Pending CI for current step: [67a0962](https://github.com/ARDev1161/libodom/commit/67a0962e38f7f488ba6b9ac24b10567918f83628); [CI 46262623839](https://github.com/ARDev1161/libodom/actions/runs/46262623839) queued at recording.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, M6.06–08 PASS; M6.08a next; hourly task paused.
+- Last update: 2026-11-29, M6.06–08 PASS; M6.08a WAIT CI; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -139,7 +139,7 @@ Milestone acceptance: Camera/relative odometry, pose/range/bearing models and in
 | M6.06 | PASS | Add known-landmark pose/ArUco observation model | Surveyed fixed-anchor relative SE(2) landmark model, conditional residual covariance, explicit ambiguous-input rejection, fixed anchor changes source generation; finite-difference and real backend tests added. Shared uncertain map geometry and raw ArUco are not implemented. [f4cc068](https://github.com/ARDev1161/libodom/commit/f4cc06879bc5edf925d4514fc99a4d07bf50f619); [CI 46262289590](https://github.com/ARDev1161/libodom/actions/runs/46262289590) success (all six jobs). |
 | M6.07 | PASS | Add UWB/range scalar nonlinear model with lever arm | Positive 3D slant range with known mounting height, rotated lever arm, nonlinear analytic Jacobian and coincident geometry rejection; finite-difference and backend tests added. [f4cc068](https://github.com/ARDev1161/libodom/commit/f4cc06879bc5edf925d4514fc99a4d07bf50f619); [CI 46262289590](https://github.com/ARDev1161/libodom/actions/runs/46262289590) success (all six jobs). |
 | M6.08 | PASS | Add bearing and absolute position models with angular residuals | Horizontal sensor-frame bearing with periodic residual and singular horizontal geometry rejection; local-reference absolute sensor position with rotated lever arm. No forced triangulation or map feedback. Finite-difference and backend tests added. [f4cc068](https://github.com/ARDev1161/libodom/commit/f4cc06879bc5edf925d4514fc99a4d07bf50f619); [CI 46262289590](https://github.com/ARDev1161/libodom/actions/runs/46262289590) success (all six jobs). |
-| M6.08a | TODO | Implement optional GNSS fix-to-local-position processor | Configured datum and local tangent frame, correct covariance convention, standard status/metadata, unknown metadata explicit; use reusable geodesy where appropriate, no RF processing. |
+| M6.08a | WAIT CI | Implement optional GNSS fix-to-local-position processor | Optional odom::gnss module with configured WGS84 ENU datum, ECEF conversion, covariance rotation from ENU-at-fix into datum ENU and horizontal marginal, no-fix and unknown covariance diagnostic-only, optional status/satellite/HDOP evidence, bounds and antimeridian/transport tests. [67a0962](https://github.com/ARDev1161/libodom/commit/67a0962e38f7f488ba6b9ac24b10567918f83628); [CI 46262623839](https://github.com/ARDev1161/libodom/actions/runs/46262623839) pending. |
 | M6.09 | TODO | Add dynamic mount model requirements and one supported velocity case | Endpoint transforms and relative mount twist where needed; reject unavailable motion information. |
 | M6.09a | TODO | Implement optional encoder/joint numeric processor | Typed tick/angle/rate inputs, wheel geometry, time and wrap/reset handling, covariance and plausibility; compare to known synthetic motion, no mandatory current/contact. |
 | M6.09b | TODO | Implement optional IMU numeric evidence processor | Bounded rolling variance/vibration indicators, known-range saturation and timestamp checks, optional bias/context; no inference of rest from acceleration alone; spatial specific-force fusion remains M10.07. |
@@ -350,3 +350,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: interactive run confirmed previous dev CI 46260071130 (all six jobs) and site CI 46260345864 (build/publish) success. M6.06–08 implemented together in [f4cc068](https://github.com/ARDev1161/libodom/commit/f4cc06879bc5edf925d4514fc99a4d07bf50f619); [CI 46262289590](https://github.com/ARDev1161/libodom/actions/runs/46262289590) in progress. Fixed surveyed anchors are per-source; changing geometry rotates generation. Covariance conditional on fixed geometry; uncertain shared anchor state and tilted raw camera detections are outside this implementation. No forced triangulation, no global feedback, no full-pose or motion validity inferred solely from one range/bearing. Next check exact code CI; M6.08a remains TODO. Main unchanged and automation remains paused.
 
 - 2026-11-29: M6.06–08 exact dev CI 46262289590 all six jobs successful; documentation CI 46262370397 build/publish successful. M6.08a next. No main change, no hardware validation.
+
+- 2026-11-29: continued same interactive run after M6.06–08 exact green CI. M6.08a implemented in [67a0962](https://github.com/ARDev1161/libodom/commit/67a0962e38f7f488ba6b9ac24b10567918f83628); [CI 46262623839](https://github.com/ARDev1161/libodom/actions/runs/46262623839) queued at recording (new gnss-only profile). No new dependency: closed-form WGS84 ECEF/ENU coordinate conversion with Eigen; known full ENU-at-fix covariance required for position. Caller must match datum frame and local gauge; no geoid conversion, datum auto-initialization, global feedback or calibrated GNSS trust. M6.09 next after green.
