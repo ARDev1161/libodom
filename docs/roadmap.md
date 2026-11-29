@@ -179,3 +179,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - #14 integrated 9b6bceb [CI 46317279114](https://github.com/ARDev1161/libodom/actions/runs/46317279114) 20/20 and [CI 46317279125](https://github.com/ARDev1161/libodom/actions/runs/46317279125) 53/53; M9.09b scoped PASS, M9.09 actual BitBake blocked. Draft #15 first spatial-only 15/15; expanded 67748674 models pending CI. No M10 acceptance before M9 gate.
 
 - Independent draft #15 67748674 [CI 46317797685](https://github.com/ARDev1161/libodom/actions/runs/46317797685) 21/21, spatial 16/16; c20289de adds 12D Joseph Gaussian numeric kernel, pending [CI 46318146579](https://github.com/ARDev1161/libodom/actions/runs/46318146579). No spatial estimator or acceptance, no M9 gate bypass.
+
+- Independent draft #15 c20289de 22/22 verified; registered spatial.gaussian 18926a5 isolated 18/18. Latest fde8c371 adds 6DoF replay and spatial ARM64 CI (pending), no M10 merge or acceptance; M9 gates unchanged.
