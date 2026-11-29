@@ -1,4 +1,4 @@
-#include "odom/inertial_motion.hpp"
+#include "odom/inertial_gaussian.hpp"
 #include <gtsam/navigation/CombinedImuFactor.h>
 #include <Eigen/Geometry>
 #include <Eigen/Cholesky>
@@ -93,6 +93,64 @@ InertialPredictionQuery predict_inertial_combined(const InertialPosterior& p,con
         auto next=with_pose(p.mean,y);next.reference_velocity=predicted.velocity();
         if(!valid(next)||!bounded(F)||!spd(Q)||!spd(cov))return {Status::numerical_failure,{}};
         return {Status::ok,InertialPrediction{{m.end,next,cov},F,Q}};
+    }catch(const std::exception&){return {Status::numerical_failure,{}};}
+}
+
+InertialResetQuery inertial_reset_jacobian(const InertialError& d){
+    if(!bounded(d))return {Status::invalid_measurement,{}};
+    if(d.head<3>().norm()>=pi-1e-6)return {Status::unsupported,{}};
+    try{
+        gtsam::Matrix6 J;
+        (void)gtsam::Pose3::ChartAtOrigin::Retract(d.head<6>(),J);
+        InertialCovariance G=InertialCovariance::Identity();G.topLeftCorner<6,6>()=J;
+        if(!bounded(G))return {Status::numerical_failure,{}};
+        return {Status::ok,G};
+    }catch(const std::exception&){return {Status::numerical_failure,{}};}
+}
+InertialObservationQuery linearize_inertial_observation(const InertialPosterior& p,const InertialObservation& o){
+    if(o.stamp!=p.stamp)return {Status::history_unavailable,{}};
+    if(!valid(p.mean)||!spd(p.covariance))return {Status::invalid_measurement,{}};
+    const bool pos=o.kind==InertialObservationKind::reference_position;
+    const bool vel=o.kind==InertialObservationKind::reference_velocity;
+    const bool rot=o.kind==InertialObservationKind::body_attitude;
+    const bool full=o.kind==InertialObservationKind::reference_pose;
+    if(!pos&&!vel&&!rot&&!full)return {Status::unsupported,{}};
+    const int dim=full?6:3,n=full?7:rot?4:3;
+    if(o.value.size()!=static_cast<std::size_t>(n)||o.covariance.size()!=static_cast<std::size_t>(dim*dim))
+        return {Status::invalid_measurement,{}};
+    Eigen::Map<const Eigen::VectorXd> z(o.value.data(),n);
+    using Row=Eigen::Matrix<double,Eigen::Dynamic,Eigen::Dynamic,Eigen::RowMajor>;
+    const Eigen::MatrixXd R=Eigen::Map<const Row>(o.covariance.data(),dim,dim);
+    if(!bounded(z)||!spd(R))return {Status::invalid_measurement,{}};
+    try{
+        InertialLinearizedObservation out;out.jacobian.resize(dim,15);out.jacobian.setZero();
+        const auto x=pose(p.mean);
+        if(pos){
+            out.residual=z-x.translation();out.jacobian.block<3,3>(0,3)=x.rotation().matrix();
+            out.covariance=R;
+        }else if(vel){
+            out.residual=z-p.mean.reference_velocity;out.jacobian.block<3,3>(0,6).setIdentity();out.covariance=R;
+        }else{
+            const Eigen::Vector4d q=z.tail<4>();
+            if(std::abs(q.squaredNorm()-1)>1e-8)return {Status::invalid_measurement,{}};
+            const Eigen::Vector4d normalized=q.normalized();
+            const auto y=gtsam::Rot3::Quaternion(normalized[3],normalized[0],normalized[1],normalized[2]);
+            if(std::abs(x.rotation().between(y).toQuaternion().w())<=std::sin(.5e-6))
+                return {Status::unsupported,{}};
+            if(rot){
+                gtsam::Matrix3 H1,H2;
+                out.residual=x.rotation().localCoordinates(y,H1,H2);
+                out.jacobian.leftCols<3>()=-H1;out.covariance=H2*R*H2.transpose();
+            }else{
+                gtsam::Matrix6 H1,H2;
+                out.residual=x.localCoordinates(gtsam::Pose3(y,z.head<3>()),H1,H2);
+                out.jacobian.leftCols<6>()=-H1;out.covariance=H2*R*H2.transpose();
+            }
+        }
+        out.covariance=(.5*(out.covariance+out.covariance.transpose())).eval();
+        if(!bounded(out.residual)||!bounded(out.jacobian)||!spd(out.covariance))
+            return {Status::numerical_failure,{}};
+        return {Status::ok,std::move(out)};
     }catch(const std::exception&){return {Status::numerical_failure,{}};}
 }
 }

@@ -11,7 +11,7 @@
 #include <odom/spatial_motion.hpp>
 #include <odom/spatial_gaussian.hpp>
 #include <odom/backends/spatial.hpp>
-#include <odom/inertial_motion.hpp>
+#include <odom/inertial_gaussian.hpp>
 #include <stdexcept>
 using namespace odom;
 void require(Status s){if(s!=Status::ok)throw std::runtime_error("installed backend registration");}
@@ -19,7 +19,10 @@ int main(){
     BackendRegistry registry;
 #ifdef HAS_inertial_motion
     InertialInterval imu{0,10000000,{0,0,9.81},{0,0,0}};
-    if(predict_inertial_combined(InertialPosterior{},imu,InertialNoise{}).status!=Status::ok)return 1;
+    auto inertial=predict_inertial_combined(InertialPosterior{},imu,InertialNoise{});
+    if(inertial.status!=Status::ok)return 1;
+    InertialObservation z{imu.end,InertialObservationKind::reference_velocity,{0,0,0},{1,0,0,0,1,0,0,0,1}};
+    if(correct_inertial_gaussian(inertial.prediction->posterior,z).status!=Status::ok)return 1;
 #endif
 #ifdef HAS_spatial_gaussian
     if(predict_spatial_gaussian(SpatialGaussianPosterior{},.1).status!=Status::ok)return 1;
