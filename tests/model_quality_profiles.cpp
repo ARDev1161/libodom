@@ -1,5 +1,5 @@
 #include "odom/model_quality_profile.hpp"
-#include "odom/backends/mherb.hpp"
+#include "filter_selection.hpp"
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -7,11 +7,7 @@ using namespace odom;
 void checked(bool b,int line){if(!b)throw std::runtime_error("model quality profiles regression at line "+std::to_string(line));}
 #define check(x) checked((x),__LINE__)
 std::unique_ptr<const IPlanarFilter> filter(){
-#ifdef TEST_UKF
-    return make_mherb_ukf();
-#else
-    return make_mherb_ekf();
-#endif
+return odom::test::make_filter();
 }
 struct TF final:ITransformProvider{
     std::optional<Transform> lookup(const FrameId&,const FrameId&,Stamp)const override{return Transform{};}

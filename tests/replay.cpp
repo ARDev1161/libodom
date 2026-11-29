@@ -1,14 +1,10 @@
-#include "odom/backends/mherb.hpp"
+#include "filter_selection.hpp"
 #include <cmath>
 #include <stdexcept>
 using namespace odom;
 void check(bool b){if(!b)throw std::runtime_error("checkpoint/replay/forecast failure");}
 std::unique_ptr<const IPlanarFilter> filter(){
-#ifdef TEST_UKF
-    return make_mherb_ukf();
-#else
-    return make_mherb_ekf();
-#endif
+return odom::test::make_filter();
 }
 struct TF final:ITransformProvider{
     std::optional<Transform> lookup(const FrameId&,const FrameId&,Stamp)const override{return Transform{};}
