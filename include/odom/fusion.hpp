@@ -1,6 +1,7 @@
 #pragma once
 #include "odom/types.hpp"
 #include "odom/measurement_descriptor.hpp"
+#include "odom/data_source.hpp"
 #include <map>
 #include <memory>
 
@@ -31,6 +32,14 @@ public:
     // identity/diagnostics; changed entries get a new generation and fresh sequence.
     Status configure_sources(const std::vector<SourceConfig>&);
     Status reset_source(const SourceId&);
+    // Attachment ownership is explicit; changed/removed/reset sources are stopped
+    // and must be reattached for their new generation. Direct submit remains valid.
+    Status attach_source(const SourceId&,std::unique_ptr<IDataSource>,std::size_t capacity=64,
+                         std::unique_ptr<ISourceProcessor> = {});
+    Status detach_source(const SourceId&);
+    // Serialized consumer; accepted observations pass through ordinary submit.
+    // Evidence is returned to caller until M5 policy integration.
+    SourceDrain drain_source(const SourceId&,std::size_t max_events=64);
     std::uint64_t config_revision() const noexcept {return config_revision_;}
     Status add_source(const SourceConfig&);
     Status remove_source(const SourceId&);
@@ -50,6 +59,7 @@ private:
     std::unique_ptr<IEstimatorBackend> backend_;
     std::shared_ptr<const ITransformProvider> transforms_;
     std::map<SourceId, Entry> sources_;
+    std::map<SourceId,std::unique_ptr<SensorInstance>> attached_;
     std::uint64_t next_generation_{1};
     std::uint64_t config_revision_{0};
     std::optional<Stamp> cursor_;

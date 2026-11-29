@@ -77,6 +77,15 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
     }
     if(!changed)return Status::ok;
     if(config_revision_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
+    // Stop old-generation producers before publishing the new configuration.
+    // No user callbacks under a mailbox lock, and no backend state is reset.
+    for(auto it=attached_.begin();it!=attached_.end();){
+        auto old=sources_.find(it->first),next=candidate.find(it->first);
+        if(old==sources_.end()||next==candidate.end()||
+           old->second.diag.source.generation!=next->second.diag.source.generation)
+            it=attached_.erase(it);
+        else ++it;
+    }
     sources_.swap(candidate);next_generation_=generation;++config_revision_;
     return Status::ok;
 }
@@ -85,11 +94,36 @@ Status Fusion::reset_source(const SourceId& id){
     if(it==sources_.end())return Status::unknown_source;
     if(next_generation_==std::numeric_limits<std::uint64_t>::max()||
        config_revision_==std::numeric_limits<std::uint64_t>::max())return Status::invalid_configuration;
+    attached_.erase(id);
     auto& e=it->second;
     e.diag.source.generation=next_generation_++;
     e.last_sequence.reset();e.diag.last_accepted_stamp.reset();e.diag.last_status=Status::ok;
     ++config_revision_;
     return Status::ok;
+}
+Status Fusion::attach_source(const SourceId& id,std::unique_ptr<IDataSource> data,
+        std::size_t capacity,std::unique_ptr<ISourceProcessor> processor){
+    auto it=sources_.find(id);
+    if(it==sources_.end())return Status::unknown_source;
+    if(!it->second.config.enabled)return Status::disabled;
+    if(!data||!capacity||capacity>4096||attached_.count(id))return Status::invalid_configuration;
+    auto instance=std::make_unique<SensorInstance>(it->second.diag.source,std::move(data),capacity,std::move(processor));
+    const auto status=instance->start();
+    if(status!=Status::ok)return status;
+    attached_.emplace(id,std::move(instance));return Status::ok;
+}
+Status Fusion::detach_source(const SourceId& id){
+    if(!sources_.count(id))return Status::unknown_source;
+    if(!attached_.count(id))return Status::invalid_configuration;
+    return reset_source(id);
+}
+SourceDrain Fusion::drain_source(const SourceId& id,std::size_t max_events){
+    auto it=attached_.find(id);
+    if(it==attached_.end())return {sources_.count(id)?Status::disabled:Status::unknown_source,{}};
+    auto batch=it->second->drain(max_events);
+    for(auto& event:batch.events)if(event.status==Status::ok&&event.observation)
+        event.status=submit(*event.observation);
+    return batch;
 }
 Status Fusion::add_source(const SourceConfig& c){
     if(sources_.count(c.id))return Status::invalid_configuration;

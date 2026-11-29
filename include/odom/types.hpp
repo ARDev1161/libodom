@@ -17,7 +17,7 @@ struct Transform {
 enum class Target { local, global, relocalization };
 enum class Status {
     ok, invalid_configuration, unknown_source, disabled, stale_generation,
-    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure
+    invalid_measurement, unsupported, missing_transform, out_of_order, duplicate, time_gap, numerical_failure, queue_overflow
 };
 class IUncertaintyModel;
 struct SourceConfig {
