@@ -75,4 +75,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M3 closed with timeline reset and recovery CI 46216834041 green. M5.01/01a/02 health and quality diagnostics implementation awaiting CI. [9bdab5f](https://github.com/ARDev1161/libodom/commit/9bdab5f782a3613ab475d34771d52ef54032aae2); [CI 46217081042](https://github.com/ARDev1161/libodom/actions/runs/46217081042) success (five jobs).
 
-- M5.01/01a/02 verified; M5.03/04 opt-in innovation statistics and NIS gate pending CI. [4dd20e4](https://github.com/ARDev1161/libodom/commit/4dd20e425981f65749b62c26b8f810d4c747ba12); [CI 46217359665](https://github.com/ARDev1161/libodom/actions/runs/46217359665) queued at recording.
+- M5.01/01a/02 verified; M5.03/04 opt-in innovation statistics and NIS gate pending CI. [4dd20e4](https://github.com/ARDev1161/libodom/commit/4dd20e425981f65749b62c26b8f810d4c747ba12); [CI 46217359665](https://github.com/ARDev1161/libodom/actions/runs/46217359665) success (five jobs).
+
+- M5.03/04 verified, M5.05 adaptive-noise implementation awaiting CI. [bc20b51](https://github.com/ARDev1161/libodom/commit/bc20b515206cb6638ce42920a7a9a81c59b9111d); [CI 46217605729](https://github.com/ARDev1161/libodom/actions/runs/46217605729) queued at recording.

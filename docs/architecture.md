@@ -53,4 +53,6 @@ M3.08/09 verified: explicit timeline_epoch in estimates, reset modes preserve lo
 
 M5.01/01a/02 verified: per-source health diagnostics and bounded schema-validated quality evidence cache in Fusion registry. Motion and evidence statuses separate; no trust/gating policy yet. [9bdab5f](https://github.com/ARDev1161/libodom/commit/9bdab5f782a3613ab475d34771d52ef54032aae2); [CI 46217081042](https://github.com/ARDev1161/libodom/actions/runs/46217081042) success (five jobs).
 
-M5.03/04 pending CI: optional innovation reports and gate using backend-specific moments. Default path skips extra diagnostics. No independent attribution from NIS. [4dd20e4](https://github.com/ARDev1161/libodom/commit/4dd20e425981f65749b62c26b8f810d4c747ba12); [CI 46217359665](https://github.com/ARDev1161/libodom/actions/runs/46217359665) queued at recording.
+M5.03/04 verified: optional innovation reports and gate using backend-specific moments. Default path skips extra diagnostics. No independent attribution from NIS. [4dd20e4](https://github.com/ARDev1161/libodom/commit/4dd20e425981f65749b62c26b8f810d4c747ba12); [CI 46217359665](https://github.com/ARDev1161/libodom/actions/runs/46217359665) success (five jobs).
+
+M5.05 pending CI: optional adaptive covariance multiplier tracked separately from source health, configured scale and future cross-source trust. No independent fault attribution. [bc20b51](https://github.com/ARDev1161/libodom/commit/bc20b515206cb6638ce42920a7a9a81c59b9111d); [CI 46217605729](https://github.com/ARDev1161/libodom/actions/runs/46217605729) queued at recording.
