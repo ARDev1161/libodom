@@ -1,6 +1,7 @@
 #include "odom/planar_motion_model.hpp"
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 namespace odom {
 namespace {
 class ConstantBodyVelocity final:public IMotionModel {
@@ -37,5 +38,31 @@ private:
 }
 std::unique_ptr<const IMotionModel> make_constant_body_velocity_model(double linear,double angular){
     return std::make_unique<ConstantBodyVelocity>(linear,angular);
+}
+Status MotionModelRegistry::add(MotionModelInfo info,MotionModelFactory factory){
+    if(info.id.empty()||info.state_layout.empty()||!factory||entries_.count(info.id))
+        return Status::invalid_configuration;
+    auto id=info.id;
+    entries_.emplace(std::move(id),Entry{std::move(info),std::move(factory)});
+    return Status::ok;
+}
+std::vector<MotionModelInfo> MotionModelRegistry::available() const{
+    std::vector<MotionModelInfo> out;
+    for(const auto& entry:entries_)out.push_back(entry.second.info);
+    return out;
+}
+std::unique_ptr<const IMotionModel> MotionModelRegistry::create(const std::string& id,
+    const std::string& required_layout) const{
+    auto it=entries_.find(id);
+    if(it==entries_.end()||it->second.info.state_layout!=required_layout)return nullptr;
+    auto model=it->second.factory();
+    if(!model||!model->state_layout()||required_layout!=model->state_layout())return nullptr;
+    return model;
+}
+MotionModelRegistry default_motion_models(double linear,double angular){
+    MotionModelRegistry registry;
+    registry.add({"planar.constant_body_velocity",planar_state_layout},
+        [linear,angular]{return make_constant_body_velocity_model(linear,angular);});
+    return registry;
 }
 }

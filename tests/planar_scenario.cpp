@@ -16,13 +16,36 @@ struct ScaledMotion final:IMotionModel{
     MotionPrediction transition(const PlanarState& x,double dt)const override{return delegate->transition(x,2.*dt);}
     PlanarCovariance process_noise(const PlanarState& x,double dt)const override{return delegate->process_noise(x,2.*dt);}
 };
+struct WrongLayout final:IMotionModel{
+    const char* state_layout()const noexcept override{return "other6";}
+    MotionPrediction transition(const PlanarState& x,double)const override{return {x,PlanarCovariance::Identity()};}
+    PlanarCovariance process_noise(const PlanarState&,double)const override{return PlanarCovariance::Zero();}
+};
 void custom_motion_scenario(){
 #ifdef TEST_UKF
     auto filter=make_mherb_ukf();
 #else
     auto filter=make_mherb_ekf();
 #endif
-    PlanarEstimator estimator(std::move(filter),{},default_planar_models(),std::make_unique<ScaledMotion>());
+    auto registry=default_motion_models();
+    check(bool(registry.create("planar.constant_body_velocity")));
+    check(registry.add({"custom.scaled",planar_state_layout},[]{return std::make_unique<ScaledMotion>();})==Status::ok);
+    check(registry.add({"wrong","other6"},[]{return std::make_unique<WrongLayout>();})==Status::ok);
+    check(registry.add({"misdeclared",planar_state_layout},[]{return std::make_unique<WrongLayout>();})==Status::ok);
+    check(!registry.create("wrong")&&!registry.create("misdeclared")&&!registry.create("unknown"));
+    check(registry.available().size()==4);
+    bool rejected=false;
+    try{
+#ifdef TEST_UKF
+        PlanarEstimator invalid(make_mherb_ukf(),{},default_planar_models(),std::make_unique<WrongLayout>());
+#else
+        PlanarEstimator invalid(make_mherb_ekf(),{},default_planar_models(),std::make_unique<WrongLayout>());
+#endif
+    }catch(const std::invalid_argument&){rejected=true;}
+    check(rejected);
+    auto selected=registry.create("custom.scaled");
+    check(bool(selected)); // never pass a failed selection as the default-model sentinel
+    PlanarEstimator estimator(std::move(filter),{},default_planar_models(),std::move(selected));
     SourceConfig cfg{"twist","wheel_planar_twist","base","odom"};
     ResolvedMeasurement m{{{"twist",1},0,{},0,{.5,0.,0.},{.0001,0.,0.,0.,.0001,0.,0.,0.,.0001}},cfg,{},{}};
     check(estimator.update(m)==Status::ok);

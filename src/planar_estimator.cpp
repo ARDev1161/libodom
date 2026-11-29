@@ -15,6 +15,8 @@ PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,Pla
        !positive(options_.initial_pose_variance)||!positive(options_.validity_timeout)||!positive(options_.max_time_gap)||options_.max_time_gap>60.)
         throw std::invalid_argument("invalid planar options");
     if(!motion_)motion_=make_constant_body_velocity_model(options_.linear_accel_noise,options_.angular_accel_noise);
+    if(!motion_->state_layout()||std::string(motion_->state_layout())!=planar_state_layout)
+        throw std::invalid_argument("incompatible motion state layout");
     p_.topLeftCorner<3,3>().diagonal().setConstant(options_.initial_pose_variance);
     p_.bottomRightCorner<3,3>().diagonal().setConstant(options_.initial_velocity_variance);
 }
