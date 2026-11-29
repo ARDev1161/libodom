@@ -3,7 +3,7 @@
 #include <cmath>
 namespace odom {
 namespace {
-enum class Kind {wheel,twist,gyro_z,gyro_xyz,flow,heading,lateral_constraint};
+enum class Kind {wheel,twist,gyro_z,gyro_xyz,flow,heading,lateral_constraint,position,landmark,range,bearing};
 std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasurement& m,const PlanarState& x) {
     if(m.measurement.start_stamp || !m.config.rigid_mount) return std::nullopt;
     const auto& t=m.base_from_sensor;
@@ -18,7 +18,49 @@ std::optional<ObservationPrediction> evaluate(Kind kind,const ResolvedMeasuremen
     Eigen::Matrix<double,3,6> w=Eigen::Matrix<double,3,6>::Zero();
     w.col(5)=a.col(2);
     ObservationPrediction o;
+    if(kind==Kind::position||kind==Kind::landmark||kind==Kind::range||kind==Kind::bearing){
+        const Eigen::Rotation2Dd rot(x(2));
+        const Eigen::Matrix2d R=rot.toRotationMatrix();
+        const Eigen::Vector2d offset=R*r.head<2>();
+        const Eigen::Vector2d offset_derivative(-offset.y(),offset.x());
+        const Eigen::Vector2d sensor=x.head<2>()+offset;
+        Eigen::Matrix<double,2,6> J=Eigen::Matrix<double,2,6>::Zero();
+        J.leftCols<2>().setIdentity();J.col(2)=offset_derivative;
+        if(kind==Kind::position){o.value=sensor;o.jacobian=J;return o;}
+        if(!m.config.fixed_anchor)return std::nullopt;
+        const auto& anchor=*m.config.fixed_anchor;
+        const Eigen::Vector2d delta=Eigen::Vector2d(anchor.position[0],anchor.position[1])-sensor;
+        const double dz=anchor.position[2]-r.z();
+        if(kind==Kind::range){
+            const double distance=std::hypot(delta.norm(),dz);
+            if(!std::isfinite(distance)||distance<1e-6||m.measurement.value.size()!=1||m.measurement.value[0]<=0.)return std::nullopt;
+            o.value=Eigen::VectorXd::Constant(1,distance);
+            o.jacobian=-(delta.transpose()*J)/distance;
+            return o;
+        }
+        // These are planar horizontal sensor coordinates, not a projection
+        // of raw tilted camera pixels or a general SE(3) marker pose.
+        if((b.col(2)-Eigen::Vector3d::UnitZ()).norm()>1e-6)return std::nullopt;
+        const double sensor_yaw=x(2)+std::atan2(b(1,0),b(0,0));
+        if(kind==Kind::bearing){
+            const double d2=delta.squaredNorm();
+            if(!std::isfinite(d2)||d2<1e-12)return std::nullopt;
+            o.value=Eigen::VectorXd::Constant(1,std::atan2(delta.y(),delta.x())-sensor_yaw);
+            const Eigen::RowVector2d grad(-delta.y()/d2,delta.x()/d2);
+            o.jacobian=-grad*J;o.jacobian(0,2)-=1.;
+            return o;
+        }
+        const Eigen::Matrix2d S=Eigen::Rotation2Dd(-sensor_yaw).toRotationMatrix();
+        const Eigen::Vector2d relative=S*delta;
+        o.value=Eigen::Vector3d(relative.x(),relative.y(),anchor.yaw-sensor_yaw);
+        o.jacobian=Eigen::MatrixXd::Zero(3,6);
+        o.jacobian.topRows(2)=-S*J;
+        o.jacobian(0,2)+=relative.y();o.jacobian(1,2)-=relative.x();
+        o.jacobian(2,2)=-1.;
+        return o;
+    }
     switch(kind) {
+    case Kind::position:case Kind::landmark:case Kind::range:case Kind::bearing:return std::nullopt;
     case Kind::wheel:
         o.jacobian.resize(2,6);o.jacobian.row(0)=v.row(0);o.jacobian.row(1)=w.row(2);break;
     case Kind::twist:
@@ -82,6 +124,13 @@ PlanarModelRegistry default_planar_models() {
     for(const auto* id:{"metric_twist_se2","camera_twist_se2","vio_twist_se2","lidar_twist_se2"})
         add(id,Kind::twist,{C::velocity_x,C::velocity_y,C::angular_z});
     add("ahrs_yaw",Kind::heading,{C::heading},{0},ObservationFrame::aligned_reference);
+    add("absolute_position_xy",Kind::position,{C::position_x,C::position_y},{},ObservationFrame::aligned_reference);
+    add("landmark_pose_se2",Kind::landmark,{C::landmark_x,C::landmark_y,C::landmark_yaw},{2});
+    add("anchor_range",Kind::range,{C::range});
+    add("anchor_bearing",Kind::bearing,{C::bearing},{0});
+    // Different anchor geometries must not be compared as identical raw components.
+    for(const auto* id:{"absolute_position_xy","landmark_pose_se2","anchor_range","anchor_bearing"})
+        r.at(id).descriptor.direct_component_payload=false;
     // Opt-in source at the axle/control frame: finite variance, never a hard zero.
     add("nonholonomic_lateral",Kind::lateral_constraint,{C::velocity_y});
     auto& constraint=r.at("nonholonomic_lateral");

@@ -27,6 +27,18 @@ struct SourceProvenance;
 struct CrossValidationPolicy;
 struct UncertaintyContext;
 class ISourceBeliefProvider;
+// Surveyed, fixed geometry in SourceConfig::reference_frame. Its uncertainty
+// is NOT estimated by the local Gaussian filter; do not use an uncertain map
+// landmark as independent repeated evidence.
+struct FixedAnchor {
+    std::string id;
+    std::array<double,3> position{};
+    double yaw{};
+    bool operator==(const FixedAnchor& other) const {
+        return id==other.id&&position==other.position&&yaw==other.yaw;
+    }
+    bool operator!=(const FixedAnchor& other) const {return !(*this==other);}
+};
 struct SourceConfig {
     SourceId id;
     std::string model;
@@ -48,6 +60,7 @@ struct SourceConfig {
     std::shared_ptr<const ISourceBeliefProvider> belief_provider;
     Stamp belief_horizon_ns{1000000000};
     std::optional<Stamp> max_interval_ns; // optional producer-specific duration bound
+    std::optional<FixedAnchor> fixed_anchor; // one surveyed anchor per source instance
 };
 struct SourceHandle { SourceId id; std::uint64_t generation{}; };
 struct EvidenceId {
@@ -63,6 +76,7 @@ struct Measurement {
     std::vector<double> covariance; // row-major; model defines dimensions and tangent space
     std::optional<Stamp> arrival_stamp; // same application clock as acquisition, optional
     std::vector<EvidenceId> evidence_ids; // explicit upstream identities, optional
+    bool ambiguous{false}; // producer cannot select one unambiguous observation hypothesis
 };
 struct ResolvedMeasurement {
     Measurement measurement;

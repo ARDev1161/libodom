@@ -36,4 +36,36 @@ int main(){
     angle.descriptor.periodic_rows={1};require(!valid_planar_model(angle));
     require(models.at("nonholonomic_lateral").descriptor.pseudo_observation);
     require(!models.at("wheel_twist").descriptor.pseudo_observation);
+    // Surveyed anchor geometry with nonzero translated and rotated sensor mount.
+    m.config.fixed_anchor=FixedAnchor{"tag42",{3.,2.,.7},.9};
+    m.base_from_sensor.translation={.4,-.2,.3};
+    x<<.7,-.3,.4,.5,.2,.1;
+    for(const auto* id:{"landmark_pose_se2","anchor_range","anchor_bearing","absolute_position_xy"}){
+        const auto& model=models.at(id);
+        const auto n=model.descriptor.payload_dimension;
+        m.config.model=id;m.measurement.value.assign(n,1.);
+        m.measurement.covariance.assign(n*n,0.);
+        for(std::size_t i=0;i<n;++i)m.measurement.covariance[i*n+i]=.01;
+        auto pred=model.predict(m,x);require(bool(pred));
+        m.measurement.value.assign(pred->value.data(),pred->value.data()+pred->value.size());
+        auto lin=linearize_observation(model,m,x);require(lin&&lin->residual.norm()<1e-12);
+        for(int i=0;i<6;++i){
+            auto p=x,q=x;p(i)+=1e-6;q(i)-=1e-6;
+            auto a=model.predict(m,p),b=model.predict(m,q);
+            require(a&&b&&((a->value-b->value)/2e-6-lin->jacobian.col(i)).norm()<1e-7);
+        }
+        for(auto row:model.descriptor.periodic_rows){
+            m.measurement.value[row]+=2.*std::acos(-1.);
+            auto wrapped=linearize_observation(model,m,x);
+            require(wrapped&&std::abs(wrapped->residual(row))<1e-12);
+        }
+        m.measurement.ambiguous=true;require(!linearize_observation(model,m,x));m.measurement.ambiguous=false;
+    }
+    m.base_from_sensor=Transform{};x.setZero();m.config.fixed_anchor=FixedAnchor{"coincident",{0.,0.,0.},0.};
+    m.measurement.value={1.};m.measurement.covariance={.01};
+    require(!linearize_observation(models.at("anchor_range"),m,x));
+    require(!linearize_observation(models.at("anchor_bearing"),m,x));
+    m.config.fixed_anchor->position[2]=2.;
+    require(bool(linearize_observation(models.at("anchor_range"),m,x)));
+    require(!linearize_observation(models.at("anchor_bearing"),m,x));
 }

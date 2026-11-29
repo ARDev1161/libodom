@@ -13,7 +13,7 @@ bool finite(const std::vector<double>& v) {
 }
 bool valid_measurement(const Measurement& m, const std::optional<MeasurementDescriptor>& d) {
     const auto n = d?d->residual_dimension:m.value.size();
-    if(d&&!matches_descriptor(m,*d))return false;
+    if(m.ambiguous||(d&&!matches_descriptor(m,*d)))return false;
     if(!d&&m.start_stamp)return false;
     if (m.value.empty() || m.value.size()>64 || !n || n > 64 || m.covariance.size() != n*n ||
         !finite(m.value) || !finite(m.covariance) || !valid_evidence_ids(m.evidence_ids) ||
@@ -44,7 +44,7 @@ bool valid_config(const SourceConfig& c) {
 bool same_config(const SourceConfig& a,const SourceConfig& b){
     return a.id==b.id&&a.model==b.model&&a.sensor_frame==b.sensor_frame&&a.reference_frame==b.reference_frame&&
         a.target==b.target&&a.enabled==b.enabled&&a.noise_scale==b.noise_scale&&
-        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise&&a.provenance==b.provenance&&a.cross_validation==b.cross_validation&&a.report_uncertainty==b.report_uncertainty&&a.belief_provider==b.belief_provider&&a.belief_horizon_ns==b.belief_horizon_ns&&a.max_interval_ns==b.max_interval_ns;
+        a.rigid_mount==b.rigid_mount&&a.uncertainty==b.uncertainty&&a.freshness_timeout_ns==b.freshness_timeout_ns&&a.health_policy==b.health_policy&&a.report_innovation==b.report_innovation&&a.innovation_gate_nis==b.innovation_gate_nis&&a.adaptive_noise==b.adaptive_noise&&a.provenance==b.provenance&&a.cross_validation==b.cross_validation&&a.report_uncertainty==b.report_uncertainty&&a.belief_provider==b.belief_provider&&a.belief_horizon_ns==b.belief_horizon_ns&&a.max_interval_ns==b.max_interval_ns&&a.fixed_anchor==b.fixed_anchor;
 }
 bool valid_transform(const Transform& t) {
     double norm=0;

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 namespace odom {
-enum class ObservationComponent { position_x, position_y, heading, velocity_x, velocity_y, velocity_z, angular_x, angular_y, angular_z, relative_x, relative_y, relative_yaw };
+enum class ObservationComponent { position_x, position_y, heading, velocity_x, velocity_y, velocity_z, angular_x, angular_y, angular_z, relative_x, relative_y, relative_yaw, range, bearing, landmark_x, landmark_y, landmark_yaw };
 enum class ObservationFrame { sensor, aligned_reference, start_sensor };
 enum class ObservationTime { instantaneous, interval };
 struct MeasurementDescriptor {
@@ -28,7 +28,7 @@ inline bool valid_descriptor(const MeasurementDescriptor& d) {
     return true;
 }
 inline bool matches_descriptor(const Measurement& m,const MeasurementDescriptor& d){
-    return valid_descriptor(d)&&m.value.size()==d.payload_dimension&&
+    return !m.ambiguous&&valid_descriptor(d)&&m.value.size()==d.payload_dimension&&
         std::all_of(m.value.begin(),m.value.end(),[](double v){return std::isfinite(v);})&&
         m.covariance.size()==d.residual_dimension*d.residual_dimension&&
         (d.time==ObservationTime::interval?bool(m.start_stamp)&&*m.start_stamp<m.stamp:!m.start_stamp);

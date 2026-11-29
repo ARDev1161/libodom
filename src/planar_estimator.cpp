@@ -24,6 +24,9 @@ PlanarEstimator::PlanarEstimator(std::unique_ptr<const IPlanarFilter> filter,Pla
 }
 bool PlanarEstimator::supports(const SourceConfig& c)const{
     auto i=models_.find(c.model);
+    const bool anchored=c.model=="landmark_pose_se2"||c.model=="anchor_range"||c.model=="anchor_bearing";
+    if(anchored&&(!c.fixed_anchor||c.fixed_anchor->id.empty()||c.fixed_anchor->id.size()>128||
+        !std::isfinite(c.fixed_anchor->yaw)||!std::all_of(c.fixed_anchor->position.begin(),c.fixed_anchor->position.end(),[](double v){return std::isfinite(v);})))return false;
     return c.target==Target::local&&c.rigid_mount&&c.reference_frame==options_.reference_frame&&i!=models_.end()&&valid_planar_model(i->second)&&
         i->second.descriptor.time==ObservationTime::instantaneous&&filter_->supports_dimension(i->second.descriptor.residual_dimension)&&
         (!c.innovation_gate_nis||(positive(*c.innovation_gate_nis)&&filter_->supports_innovation()))&&
