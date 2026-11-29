@@ -111,6 +111,12 @@ public:
         return "mherb_ukf";
 #endif
     }
+    Status accept_gaussian_posterior(const GaussianPosterior& p)const override{
+        if(p.layout!=planar_state_layout||p.reference_frame.empty())return Status::invalid_configuration;
+        if(!p.mean.allFinite()||!positive_covariance(p.covariance)||
+           std::sqrt(6.*p.covariance(2,2))>=pi)return Status::numerical_failure;
+        return Status::ok;
+    }
     bool supports_dimension(std::size_t n)const noexcept override{return n>=1&&n<=3;}
     Status predict(PlanarState& x,PlanarCovariance& p,const MotionFunction& fn,const PlanarCovariance& q)const override{
         if(!x.allFinite()||!positive_covariance(p)||!q.allFinite()||!q.isApprox(q.transpose(),1e-10))return Status::numerical_failure;
