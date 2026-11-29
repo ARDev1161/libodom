@@ -10,8 +10,8 @@
 | M1 | Core facade and registry foundation | Compilable facade, independent same-type sources, generations, time/TF validation, injectable estimator, compiler CI | PASS |
 | M2 | Lightweight recursive estimator and composable model foundation | EKF/UKF from upstream, independent optional build targets, interchangeable motion/model contracts, numerical and nominal trajectory checks | PASS |
 | M3 | Runtime configuration, chronology and bounded recovery | Atomic source changes, bounded queues, explicit late/overflow handling, reset epochs and replay capability | PASS |
-| M4 | Local/global estimator composition | Independent global alignment, map correction, uncertainty and one continuous odom output | PLANNED |
-| M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | IN PROGRESS |
+| M4 | Local/global estimator composition | Independent global alignment, map correction, uncertainty and one continuous odom output | IN PROGRESS |
+| M5 | Fault tolerance, adaptive trust and observability | No mandatory sensor, safe partial validity, independent cross-validation, source-specific uncertainty, source recovery, correlation policy, measurable fault scenarios | PASS |
 | M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PLANNED |
 | M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | PLANNED |
 | M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PLANNED |
@@ -92,3 +92,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - M5.12/13/13a/14 dropout, biased-sensor fault replay and CPU baseline awaiting CI. [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) pending.
 
 - M5.12/13/13a/14 verified all five jobs; actual fault replay and benchmark results in [validation](validation.md). M5.15 synthetic acceptance review pending site CI.
+
+- M5.15 verified, M5 synthetic planar fault-tolerance acceptance PASS. [5dbdcf1](https://github.com/ARDev1161/libodom/commit/5dbdcf14b37f038024ccd22dab4f8243180b3cf7); [site CI 46257855217](https://github.com/ARDev1161/libodom/actions/runs/46257855217) success. M4 active.

@@ -2,13 +2,13 @@
 
 ## Current position — update on every run
 
-- Active milestone: **M5 — fault tolerance, adaptive trust and observability**
-- Current substep: **M5.15 — WAIT CI (documentation acceptance)**
-- Next permitted action: verify this M5 acceptance documentation site CI; on success mark M5.15/M5 PASS and begin M4.01/02.
+- Active milestone: **M4 — local/global estimator composition**
+- Current substep: **M4.01 — TODO**
+- Next permitted action: M4.01/02 local/global contracts and bounded local pose lookup, then M4.03 planar anchor normalization.
 - Last verified implementation: [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) success (all five jobs).
-- Pending CI for current step: M5 acceptance documentation site build on this commit.
+- Pending CI for current step: none.
 - Blockers: none known; implementation gaps are mapped in the baseline audit.
-- Last update: 2026-11-29, M5.12/13/13a/14 verified PASS; M5.15 acceptance documentation pending site CI; hourly task paused.
+- Last update: 2026-11-29, M5.15 verified and M5 closed; M4 next; hourly task paused.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -122,7 +122,7 @@ Milestone acceptance: No mandatory sensor, safe partial validity, source recover
 | M5.13 | PASS | Add plausible biased wheel/slip and low-texture camera-quality scenarios | Deterministic ground-truth straight trajectory with biased wheel slip or camera measurements plus objective occlusion evidence; compare adaptive vs fixed multi-source and wheel-only baseline, assert reduced velocity MAE and final pose error, recover weight. [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) success (all five jobs; see validation for measured results). |
 | M5.13a | PASS | Replay leave-one-out fault attribution, contradictory peers and recovery | Fault replay freezes attribution when references disagree or are missing, rejects reused/upstream correlated evidence and VIO/IMU dependency, restores confidence after consistent peer observations; late replay does not vote twice. [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) success (all five jobs; see validation for measured results). |
 | M5.14 | PASS | Add low-overhead benchmark for healthy and degraded EKF/UKF paths | Opt-in benchmark executables for healthy/degraded EKF/UKF, synthetic 100 Hz groups with 3 metric twists, quality and trust, 100 Hz snapshots, measured process CPU per simulated second, p95/p99 group wall latency and peak RSS; CI logs CPU/compiler and results. Actual RK3588 and concurrent SLAM benchmark remains manual M12. [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) success (all five jobs; see validation for measured results). |
-| M5.15 | WAIT CI | Close fault-tolerance acceptance and review remaining safety limitations | M5 synthetic acceptance evidence and limitations in validation.md; verified code CI 46257583856, site CI pending. |
+| M5.15 | PASS | Close fault-tolerance acceptance and review remaining safety limitations| Synthetic acceptance evidence and remaining limitations in validation.md; code CI 46257583856 green; [5dbdcf1](https://github.com/ARDev1161/libodom/commit/5dbdcf14b37f038024ccd22dab4f8243180b3cf7); [site CI 46257855217](https://github.com/ARDev1161/libodom/actions/runs/46257855217) success. |
 
 ### M6 — Extended sensor and motion models
 Milestone acceptance: Camera/relative odometry, pose/range/bearing models and independent sensor instances.
@@ -328,3 +328,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-29: M5.09/10/11 exact CI 46257216599 all five jobs green and docs CI 46257284014 green. Continued manual run M5.12/13/13a/14. [77393c6](https://github.com/ARDev1161/libodom/commit/77393c64146135781c9c861426f7be5396c38808); [CI 46257583856](https://github.com/ARDev1161/libodom/actions/runs/46257583856) pending. Benchmark results not yet measured/recorded. No target hardware claim.
 
 - 2026-11-29: M5.12/13/13a/14 exact CI 46257583856 all five jobs green, prior site CI 46257662054 green. Retrieved actual GCC/Clang job logs, recorded fault errors and CPU/RSS/latency in validation.md. M5.15 acceptance review pending documentation CI; no RK3588 measurement or robot safety certification.
+
+- 2026-11-29: M5.15 acceptance site CI 46257855217 confirmed successful, M5 PASS. M4.01 next. Synthetic prototype acceptance only, no real robot safety certification.
