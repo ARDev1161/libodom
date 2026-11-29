@@ -33,9 +33,11 @@ int main(){
         return s;
     };
     check(send("g",0,0,{.5})==Status::ok&&!f.snapshot().local_valid);
+    check(std::abs(f.snapshot().body_twist[5]-.5)<.001);
     check(send("w",0,0,{.6,.5})==Status::ok&&!f.snapshot().local_valid);
     // Sensor offset v_sensor = v_base + omega x lever arm.
     check(send("f",0,0,{.65,.2})==Status::ok&&f.snapshot().local_valid);
+    check(std::abs(f.snapshot().body_twist[0]-.6)<.001&&std::abs(f.snapshot().body_twist[1]-.1)<.001);
     for(unsigned i=1;i<=60;++i){
         const Stamp t=i*20000000LL;
         check(send("w",t,i,{.6,.5})==Status::ok&&send("g",t,i,{.5})==Status::ok&&send("f",t,i,{.65,.2})==Status::ok);

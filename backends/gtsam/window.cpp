@@ -59,7 +59,9 @@ public:
         auto o=fn_(x);
         if(!o||o->residual.size()!=n_||o->jacobian.rows()!=n_||o->jacobian.cols()!=6||
            !o->residual.allFinite()||!o->jacobian.allFinite())throw std::domain_error("invalid graph observation");
-        if(H)*H=-o->jacobian;
+        // Shared model returns z-h(x) and derivative of h(x).
+        // GTSAM error is h(x)-z, whose derivative is +H.
+        if(H)*H=o->jacobian;
         return -o->residual;
     }
     gtsam::NonlinearFactor::shared_ptr clone()const override{return std::make_shared<ObservationFactor>(*this);}
