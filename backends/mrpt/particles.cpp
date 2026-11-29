@@ -1,4 +1,5 @@
 #include "odom/backends/mrpt_particles.hpp"
+#include "odom/provenance.hpp"
 #include <mrpt/bayes/CParticleFilter.h>
 #include <mrpt/bayes/CParticleFilterData.h>
 #include <mrpt/random/RandomGenerators.h>
@@ -85,6 +86,26 @@ Status admit(State& s,const EvidenceId& e){
     }
     return Status::ok;
 }
+Status admit_many(State& s,const EvidenceId& e,const std::vector<EvidenceId>& upstream){
+    if(upstream.size()>=16)return Status::invalid_measurement;
+    auto ids=upstream;ids.push_back(e);
+    if(!valid_evidence_ids(ids))return Status::invalid_measurement;
+    // All known shared contributors are consumed in the same transaction.
+    // No split vote through a different transport or derived source ID.
+    for(const auto& id:ids){const auto status=admit(s,id);if(status!=Status::ok)return status;}
+    return Status::ok;
+}
+double log_mixture(double t,double good,double bad){
+    if(t==0)return bad;
+    if(t==1)return good;
+    const double a=std::log(t)+good,b=std::log1p(-t)+bad,m=std::max(a,b);
+    if(m==neg_inf)return m;
+    return m+std::log(std::exp(a-m)+std::exp(b-m));
+}
+double range_log_pdf(double residual,double variance){
+    const double r=residual/std::sqrt(variance);
+    return -.5*r*r-.5*(std::log(2*pi)+std::log(variance));
+}
 Status check_key(const State& s,const GlobalObservationKey& k){
     if(k.timeline_epoch!=s.epoch||k.map_frame!=s.map||k.base_frame!=s.base)return Status::invalid_configuration;
     return k.stamp==s.stamp?Status::ok:Status::history_unavailable;
@@ -113,7 +134,7 @@ struct GlobalParticleEstimator::Impl {
         if(auto s=check_key(*state,key);s!=Status::ok)return s;
         try {
             auto next=std::make_unique<State>(*state);
-            if(auto s=admit(*next,key.evidence);s!=Status::ok)return s;
+            if(auto s=admit_many(*next,key.evidence,key.upstream_evidence);s!=Status::ok)return s;
             run(*next,options.resample_ess_fraction,[&](Cloud& c){
                 for(auto& p:c.m_particles)p.log_w+=likelihood(p.d);
             });
@@ -153,7 +174,7 @@ Status GlobalParticleEstimator::predict(const GlobalParticleMotion& m){
     if(!pose_ok(m.delta)||!l)return Status::invalid_measurement;
     try {
         auto next=std::make_unique<State>(*state);
-        if(auto s=admit(*next,m.evidence);s!=Status::ok)return s;
+        if(auto s=admit_many(*next,m.evidence,m.upstream_evidence);s!=Status::ok)return s;
         run(*next,0,[&](Cloud& c){
             auto& rng=mrpt::random::getRandomGenerator();
             for(auto& p:c.m_particles){
@@ -173,11 +194,16 @@ Status GlobalParticleEstimator::predict(const GlobalParticleMotion& m){
 Status GlobalParticleEstimator::observe(const GlobalRangeObservation& o){
     if(!finite(o.map_anchor)||!finite(o.base_sensor)||!std::isfinite(o.range)||o.range<0||
        !std::isfinite(o.variance)||o.variance<=0)return Status::invalid_measurement;
+    if(o.fault&&(!std::isfinite(o.fault->good_probability)||o.fault->good_probability<0||o.fault->good_probability>1||
+       !std::isfinite(o.fault->bias)||!std::isfinite(o.fault->variance)||o.fault->variance<=0))
+        return Status::invalid_measurement;
     return impl_->correct(o.key,[&](const Pose& p){
         const auto s=compose(p,{o.base_sensor[0],o.base_sensor[1],0});
         const double d=std::hypot(s[0]-o.map_anchor[0],s[1]-o.map_anchor[1],o.base_sensor[2]-o.map_anchor[2]);
-        const double r=(d-o.range)/std::sqrt(o.variance);
-        return -0.5*r*r;
+        const double residual=d-o.range;
+        if(!o.fault)return range_log_pdf(residual,o.variance);
+        return log_mixture(o.fault->good_probability,range_log_pdf(residual,o.variance),
+                           range_log_pdf(residual+o.fault->bias,o.fault->variance));
     });
 }
 Status GlobalParticleEstimator::observe(const GlobalLandmarkObservation& o){
@@ -211,7 +237,7 @@ Status GlobalParticleEstimator::observe(const GlobalLandmarkObservation& o){
 Status GlobalParticleEstimator::observe(const RadioFingerprintObservation& o){
     const auto status=validate_radio_fingerprint(o);
     if(status!=Status::ok)return status;
-    const GlobalObservationKey key{o.stamp,o.timeline_epoch,o.map_frame,o.base_frame,o.evidence};
+    const GlobalObservationKey key{o.stamp,o.timeline_epoch,o.map_frame,o.base_frame,o.evidence,o.upstream_evidence};
     return impl_->correct(key,[&](const Pose& p){
         const auto q=evaluate_validated_radio_fingerprint(o,p);
         if(q.status!=Status::ok||!q.log_likelihood)throw std::runtime_error("invalid fingerprint likelihood");
