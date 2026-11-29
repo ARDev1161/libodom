@@ -12,4 +12,5 @@ struct CeresWindowOptions {
     unsigned max_iterations{25};
     std::size_t max_residual_rows{4096};
 };
+Status register_ceres_fixed_lag(BackendRegistry&,CeresWindowOptions={},PlanarOptions={});
 }
