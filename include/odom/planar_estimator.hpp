@@ -51,6 +51,16 @@ InnovationQuery make_innovation_statistics(const Eigen::VectorXd&,const Eigen::M
 // Null means no initialized bank (initialization/reset/gap).
 class IPlanarFilterState {public: virtual ~IPlanarFilterState()=default;};
 using PlanarFilterState=std::shared_ptr<const IPlanarFilterState>;
+// Full, non-lossy numerical Gaussian posterior in the declared state chart.
+// Not a checkpoint: source history and timeline ownership stay with the estimator.
+struct GaussianPosterior {
+    std::string layout;
+    FrameId reference_frame;
+    std::optional<Stamp> stamp;
+    std::uint64_t timeline_epoch{};
+    PlanarState mean;
+    PlanarCovariance covariance;
+};
 class IPlanarFilter {
 public:
     virtual ~IPlanarFilter()=default;
@@ -58,6 +68,8 @@ public:
     virtual const char* state_layout()const noexcept{return planar_state_layout;}
     virtual bool supports_dimension(std::size_t n) const noexcept=0;
     virtual bool supports_innovation()const noexcept{return false;}
+    // Opt-in: no hidden numerical state; accept the complete posterior without mutation.
+    virtual Status accept_gaussian_posterior(const GaussianPosterior&)const{return Status::unsupported;}
     virtual InnovationQuery innovation(const PlanarState&,const PlanarCovariance&,
         const ObservationFunction&,const Eigen::MatrixXd&)const{return {};}
     // On failure leave x and p unchanged. No hidden posterior or mutable filter state.
@@ -94,6 +106,10 @@ public:
     explicit PlanarEstimator(std::unique_ptr<const IPlanarFilter>,PlanarOptions={},
         PlanarModelRegistry=default_planar_models(),std::unique_ptr<const IMotionModel> motion=nullptr,
         std::optional<FrameId> reference_linear_base=std::nullopt);
+    std::optional<GaussianPosterior> gaussian_posterior()const;
+    // Switch only numerical strategy; motion, measurement models, sources and
+    // entire estimator state are preserved. Invalidates instance checkpoints.
+    Status switch_filter(std::unique_ptr<const IPlanarFilter>);
     const char* filter_name() const noexcept {return filter_->name();}
     FrameId local_reference_frame()const override{return options_.reference_frame;}
     bool supports(const SourceConfig&) const override;
