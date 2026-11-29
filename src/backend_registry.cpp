@@ -23,7 +23,7 @@ std::unique_ptr<IEstimatorBackend> BackendRegistry::create(const std::string& id
     if(auto c=backend->capabilities()){
         const auto& info=it->second.info;auto t=backend->temporal_capabilities();
         if(!valid_backend_capabilities(*c)||c->state_layout!=info.state_layout||
-           c->temporal.delayed_replay!=t.delayed_replay||c->temporal.fixed_lag!=t.fixed_lag||c->temporal.joint_intervals!=t.joint_intervals||
+           c->temporal.delayed_replay!=t.delayed_replay||c->temporal.fixed_lag!=t.fixed_lag||c->temporal.joint_intervals!=t.joint_intervals||c->temporal.process_intervals!=t.process_intervals||
            c->adaptive_noise!=backend->supports_adaptive_noise()||
            (info.capabilities&&!same_backend_capabilities(*c,*info.capabilities)))return nullptr;
     }else if(it->second.info.capabilities)return nullptr;

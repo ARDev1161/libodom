@@ -30,6 +30,7 @@ public:
     InertialCorrectionQuery correct(const InertialObservation&,std::uint64_t timeline_epoch,
         const EvidenceId& primary,const std::vector<EvidenceId>& upstream,InertialCorrectionOptions={});
     Status declare_gap(Stamp now,std::uint64_t timeline_epoch);
+    void invalidate_core_imu()noexcept{gap_=true;last_imu_.reset();}
     InertialSessionSnapshot snapshot(Stamp now)const;
 private:
     InertialSessionOptions options_;

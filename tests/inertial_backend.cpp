@@ -1,0 +1,46 @@
+#include "odom/backends/inertial.hpp"
+#include <stdexcept>
+using namespace odom;
+#define check(v) do{if(!(v))throw std::runtime_error("inertial backend line "+std::to_string(__LINE__)+": " #v);}while(false)
+struct TF final:ITransformProvider{
+    std::optional<Transform> lookup(const FrameId&,const FrameId& child,Stamp)const override{
+        Transform t;if(child=="offset")t.translation[0]=1;return t;
+    }
+};
+SourceConfig source(const char* id,const char* model,const char* physical){
+    SourceConfig c{id,model,"base","odom"};auto p=std::make_shared<SourceProvenance>();p->complete=true;p->physical_sources={physical};c.provenance=p;return c;
+}
+int main(){
+    InertialBackendOptions o;o.session.core_imu_stream="imu";o.session.independent_correction_streams={"vel","att"};
+    BackendRegistry r;check(register_inertial_backend(r,o)==Status::ok);
+    BackendRequirements req;req.process_intervals=true;check(bool(r.create("inertial.gtsam_combined",req)));
+    req.joint_intervals=true;check(!r.create("inertial.gtsam_combined",req));
+    Fusion f("base",r.create("inertial.gtsam_combined"),std::make_shared<TF>());
+    auto imu=source("imu","inertial_imu_interval","imu-physical");
+    auto vel=source("vel","inertial_velocity","wheel-physical");vel.report_innovation=true;
+    auto att=source("att","inertial_attitude","imu-physical");
+    check(f.configure_sources({vel})==Status::unsupported);
+    check(f.configure_sources({imu,vel,att})==Status::correlated_evidence);
+    check(f.configure_sources({imu,vel})==Status::ok);
+    check(f.configure_temporal({TemporalPolicy::reorder})==Status::unsupported);
+    check(!f.snapshot().local_valid);
+    Measurement m;m.source=*f.source("imu");m.stamp=10000000;m.start_stamp=0;m.sequence=1;
+    m.value={0,0,9.81,0,0,0};m.covariance.assign(36,0);
+    for(int i=0;i<6;++i)m.covariance[i*7]=i<3?.01:.0001;
+    m.evidence_ids={{"imu",1,1}};
+    check(f.submit(m)==Status::ok&&f.snapshot().local_valid);
+    check(f.snapshot().inertial_status->imu_fresh&&f.snapshot().pose_covariance&&!f.snapshot().twist_covariance);
+    check(f.advance(20000000)==Status::pending_measurements&&f.snapshot().stamp==10000000);
+    Measurement z;z.source=*f.source("vel");z.stamp=m.stamp;z.sequence=1;z.value={0,0,0};z.covariance={.01,0,0,0,.01,0,0,0,.01};
+    z.evidence_ids={{"vel",1,1},{"imu",1,100}};check(f.submit(z)==Status::correlated_evidence);
+    z.evidence_ids.pop_back();check(f.submit(z)==Status::ok);
+    m.start_stamp=m.stamp;m.stamp+=10000000;m.sequence=2;m.evidence_ids={{"imu",1,2}};
+    check(f.submit(m)==Status::ok);
+    check(f.advance(200000000)==Status::ok&&!f.snapshot().local_valid&&f.snapshot().trajectory_gap&&f.snapshot().stamp==20000000);
+    check(!f.snapshot().pose_covariance);
+    check(f.reset_timeline(ResetMode::preserve_local_pose)==Status::unsupported);
+    check(f.reset_timeline(ResetMode::reset_local_origin)==Status::ok);
+    m.source=*f.source("imu");m.start_stamp=0;m.stamp=10000000;m.sequence=1;m.evidence_ids={{"imu",2,1}};
+    check(f.submit(m)==Status::ok&&f.snapshot().local_valid);
+    check(f.reset_source("imu")==Status::ok&&!f.snapshot().local_valid&&f.snapshot().trajectory_gap);
+}

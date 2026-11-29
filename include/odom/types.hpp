@@ -140,6 +140,10 @@ struct SpatialObservability {
     unsigned physical_twist_rank{};
     bool motion_valid{false};
 };
+struct InertialStatus {
+    bool imu_fresh{}; // propagation evidence, not absolute observability
+    std::array<double,3> reference_velocity{},accelerometer_bias{},gyro_bias{};
+};
 struct Estimate {
     Stamp stamp{};
     Transform odom_from_base;
@@ -154,6 +158,7 @@ struct Estimate {
     bool trajectory_gap{false}; // unresolved missing interval; full pose covariance unavailable
     std::uint64_t timeline_epoch{}; // changes on explicit clock/odometry reset
     std::optional<SpatialObservability> spatial_observability;
+    std::optional<InertialStatus> inertial_status;
     std::optional<MotionModeDistribution> motion_modes; // absent before initialization or during held prediction
 };
 struct EstimateQuery {

@@ -12,12 +12,14 @@
 #include <odom/spatial_gaussian.hpp>
 #include <odom/backends/spatial.hpp>
 #include <odom/inertial_gaussian.hpp>
+#include <odom/backends/inertial.hpp>
 #include <stdexcept>
 using namespace odom;
 void require(Status s){if(s!=Status::ok)throw std::runtime_error("installed backend registration");}
 int main(){
     BackendRegistry registry;
 #ifdef HAS_inertial_motion
+    InertialBackendOptions io;io.session.core_imu_stream="imu";require(register_inertial_backend(registry,io));
     InertialInterval imu{0,10000000,{0,0,9.81},{0,0,0}};
     auto inertial=predict_inertial_combined(InertialPosterior{},imu,InertialNoise{});
     if(inertial.status!=Status::ok)return 1;
