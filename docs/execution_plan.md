@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M0 — architecture and execution baseline**
-- Current substep: **M0.03 — TODO**
-- Next permitted action: audit the current dev API against goals and contracts.
+- Current substep: **M0.03 — WAIT CI**
+- Next permitted action: verify Documentation site CI for the M0.03 audit commit; on success close M0 and set M2.05 next.
 - Last verified implementation: [e5be85b](https://github.com/ARDev1161/libodom/commit/e5be85bc29405ecb606b7e2a11cfc8450f58d28f); [CI 46203726870](https://github.com/ARDev1161/libodom/actions/runs/46203726870) success.
-- Pending CI for current step: none.
-- Blockers: none known; detailed architecture review remains open.
-- Last update: 2026-11-29, initial plan.
+- Pending CI for current step: Documentation site for the commit containing this audit; resolve by exact commit SHA.
+- Blockers: none known; implementation gaps are mapped in the baseline audit.
+- Last update: 2026-11-29, M0.03 static audit committed; site CI pending.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 → M10; M1 already PASS.
 
 ## Execution protocol
@@ -28,7 +28,7 @@ Milestone acceptance: Approved project direction; documented API, safety, backen
 |---|---|---|---|
 | M0.01 | PASS | Define scope, branch separation, normalized observations and transform conventions | Existing architecture and contracts; documentation commits 6be0e3e, 3e15fb9. |
 | M0.02 | PASS | Approve lightweight, fault-tolerant, sensor-agnostic, composable-backend direction | Owner approved direction in conversation; goals and backends catalog committed. This does not approve unreviewed implementation details. |
-| M0.03 | TODO | Audit current dev API against goals and measurement contracts; publish concise gap list and resolve noncontroversial discrepancies in docs | Document checked interfaces, exact gaps and decisions; any safety/contract ambiguity requiring owner input is BLOCKED. No implementation changes in this step. |
+| M0.03 | WAIT CI | Audit current dev API against goals and measurement contracts; publish concise gap list and resolve noncontroversial discrepancies in docs | [Baseline audit](baseline_audit.md); exact gaps and owner steps recorded. Existing dev CI green; audit site CI pending. No implementation changes. |
 
 ### M1 — Core facade and registry foundation
 Milestone acceptance: Compilable facade, independent same-type sources, generations, time/TF validation, injectable estimator, compiler CI.
@@ -50,7 +50,7 @@ Milestone acceptance: EKF/UKF from upstream, independent optional build targets,
 | M2.04 | PASS | Make EKF default, UKF opt-in; validate independent builds | e5be85b; CI 46203726870. |
 | M2.05 | TODO | Extract current constant-body-velocity transition and process noise behind IMotionModel; preserve numerical behavior | Inject existing model through constructor; same EKF/UKF scenario remains green. |
 | M2.06 | TODO | Introduce motion-model factory/metadata and state-layout compatibility | Custom compatible motion model can be selected; incompatible layout rejected; no fixed sensor requirement. |
-| M2.07 | TODO | Define measurement model descriptor with dimension, periodic rows, frames, temporal requirements and observed components | Built-in descriptors and custom registration; dimension/capability mismatch rejected before fusion. |
+| M2.07 | TODO | Define measurement model descriptor with payload and residual/covariance dimensions, periodic rows, frames, temporal requirements and observed components | Built-in descriptors and custom registration; dimension/capability mismatch rejected before fusion. |
 | M2.08 | TODO | Separate pure observation prediction/residual/Jacobian contract and adapt existing models without regressions | EKF/UKF share same model; retain circular residual semantics; finite-difference check of representative nonlinear model. |
 | M2.09 | TODO | Add differential-drive constraint as optional uncertain pseudo-observation; retain unconstrained planar default | Configurable lateral noise, no mandatory zero lateral velocity; test slip and disabled constraint. |
 | M2.10 | TODO | Add deterministic nominal replay fixtures for straight, rotation, arc, stationary and rotated/offset sensors | Both filters replay same observations; compare truth and finite covariance; include AHRS angle wrap. |
@@ -100,7 +100,7 @@ Milestone acceptance: No mandatory sensor, safe partial validity, source recover
 | M5.08 | TODO | Reject known duplicate evidence and unsupported correlations conservatively | Tests use shared provenance; no independent fusion of known duplicated data. |
 | M5.09 | TODO | Implement planar observed-subspace/axis validity and uncertainty tracking | Use recent information and motion-model assumptions; no false full validity from gyro-only or stale predictions. |
 | M5.10 | TODO | Handle no-source prediction, bounded outage and recovery without deadlocking at max_time_gap | Explicit degraded/invalid status, uncertainty growth, controlled resume/reanchor contract. |
-| M5.11 | TODO | Add wheel-only and complete camera-twist-only cold start and continuous replay | Each sufficient source works without IMU; partial flow or gyro reports only observed components. |
+| M5.11 | TODO | Add wheel-only and complete camera-twist-only cold start and continuous replay | Use current generic metric planar twist observation for wheel/camera fixtures; no dependence on M6 image adapters. Each sufficient source works without IMU; partial flow or gyro reports only observed components. |
 | M5.12 | TODO | Add systematic dropout/reconnect matrix across supported source combinations | Disable all but one then recover; shared camera+IMU outage; no unannounced reset. |
 | M5.13 | TODO | Add plausible biased wheel/slip and low-texture camera-quality scenarios | Compare adaptive vs fixed-trust and wheel-only baselines; record when fault attribution is impossible. |
 | M5.14 | TODO | Add low-overhead benchmark for healthy and degraded EKF/UKF paths | Report CPU/RAM, p95/p99 latency, scenario rates and machine; do not invent target thresholds. |
@@ -201,3 +201,5 @@ Milestone acceptance: Extensible 3D state/manifold, optional ESKF, no mandatory 
 
 ## Run log
 - 2026-11-29: plan initialized; prior M1 and M2.01–04 evidence retained. First task M0.03. Project goals and backend split approved by owner; detailed implementation choices remain subject to review. No code changed by this planning commit.
+
+- 2026-11-29: M0.03 static audit against e5be85b completed; site CI required before marking PASS. No dev changes. Next implementation substep M2.05 after audit acceptance.

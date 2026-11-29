@@ -1,4 +1,6 @@
 # Architecture
+## Current versus target
+This page describes target architecture unless explicitly identified as implemented. See [M0.03 baseline audit](baseline_audit.md) for verified API and tracked gaps. In the current prototype local_valid is a freshness flag only, not full observability or permission to move.
 ## Goal
 Continuous robot odometry and independent global localization from heterogeneous, asynchronous observations, for mobile robots. First release planar; SE(3) frame and pose contracts from the outset. No manipulation, mapping, driver or planner functionality.
 ## Top-down data flow

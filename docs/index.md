@@ -37,6 +37,7 @@ measurements
 runtime_configuration
 roadmap
 execution_plan
+baseline_audit
 validation
 adr/0001-scope
 adr/0002-numerical-backends
