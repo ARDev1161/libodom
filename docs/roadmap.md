@@ -183,3 +183,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Independent draft #15 c20289de 22/22 verified; registered spatial.gaussian 18926a5 isolated 18/18. Latest fde8c371 adds 6DoF replay and spatial ARM64 CI (pending), no M10 merge or acceptance; M9 gates unchanged.
 
 - fde8c371 noninertial draft native 22/22, ARM64 spatial 58/58, ideal 10s replay verified. Conditional inertial candidate uses existing GTSAM Combined IMU plus kalman-cpp, 15D numerical prediction/correction submitted f63538f; CI pending, no lifecycle or M10 merge/acceptance.
+
+- Inertial numeric draft f63538f isolated 17/17; standalone lifecycle and noisy inertial replay in 11a18d4 pending. No Fusion integration, M10 merge or gate acceptance.
