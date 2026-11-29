@@ -4,3 +4,5 @@ Documentation branch contains documentation and its site-build configuration/wor
 Scheduled execution: follow docs/execution_plan.md as the single progress ledger. Exactly one bounded substep per run; update current pointer and evidence at end. No progression past pending/failed CI or owner/hardware blocker. Follow execution order in roadmap rather than numeric milestone order.
 
 Sensor producer boundary: no raw CV, scan matching, device-specific signal processing or vendor SDK in default core. Optional stock transport-neutral numeric processors may handle wheel, IMU, GNSS and LiDAR evidence; raw hardware access stays external and full scan registration is separately optional pending review. Consume normalized observations and objective typed timestamped quality/context evidence; final trust belongs to libodom. Keep ROS messages/subscriptions in odom_ros2. Follow docs/sensor_producer_contract.md.
+
+LiDAR processing scope: evaluate lightweight planar scan-to-scan odometry only, no SLAM, scan-to-map or loop closure in libodom. RF2O is a candidate, not a selected implementation. Maintain lineage for shared scans/priors.

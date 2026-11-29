@@ -36,3 +36,5 @@ Target SensorInstance owns an IDataSource lifecycle, configuration/state, measur
 
 ## Sensor producer boundary
 Upstream nodes or optional stock ISourceProcessor modules produce physical observations/covariance and objective typed evidence. Core performs generic consistency, timing, uncertainty and final trust. Stock numeric modules handle common wheel/IMU/GNSS/LiDAR inputs without requiring custom user plugins; CV remains upstream and full scan registration separately optional. See [sensor producer contract](sensor_producer_contract.md).
+
+Optional local LiDAR processor estimates relative motion from consecutive scans only. External SLAM owns map-based localization, map construction and loop closure. Shared scans and fused motion priors must be reflected in provenance; do not feed dependent SLAM corrections back as independent local measurements.

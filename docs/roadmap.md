@@ -40,3 +40,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Owner-approved sensor producer boundary: [sensor producer contract](sensor_producer_contract.md). M3/M5/M6/M9 include typed optional quality evidence and legacy-compatible ROS mappings; no raw perception or sensor signal processing in core. Current implementation pointer unchanged (M2.06).
 
 - Refined [sensor producer contract](sensor_producer_contract.md): stock optional numeric processors for common typed sensor inputs, configurable objective metric mappings, no mandatory CV/scan-matching dependencies, and final trust evaluated by libodom. Actual optional LiDAR registration dependency subject to review. M2.06 unchanged.
+
+- LiDAR refinement: M6.05b evaluates lightweight scan-to-scan relative planar odometry (RF2O first candidate), not map registration or SLAM. See [sensor producer contract](sensor_producer_contract.md). No backend selection or implementation claimed.
