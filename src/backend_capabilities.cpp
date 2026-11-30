@@ -10,12 +10,12 @@ bool known(BackendOutput o){
     switch(o){
     case BackendOutput::local_pose:case BackendOutput::body_twist:case BackendOutput::pose_covariance:
     case BackendOutput::twist_covariance:case BackendOutput::planar_observability:case BackendOutput::forecast:
-    case BackendOutput::multiple_hypotheses:case BackendOutput::offline_trajectory:case BackendOutput::motion_modes:return true;
+    case BackendOutput::multiple_hypotheses:case BackendOutput::offline_trajectory:case BackendOutput::motion_modes:case BackendOutput::spatial_observability:case BackendOutput::inertial_status:return true;
     }
     return false;
 }
 bool same_temporal(TemporalCapabilities a,TemporalCapabilities b){
-    return a.delayed_replay==b.delayed_replay&&a.fixed_lag==b.fixed_lag&&a.joint_intervals==b.joint_intervals;
+    return a.delayed_replay==b.delayed_replay&&a.fixed_lag==b.fixed_lag&&a.joint_intervals==b.joint_intervals&&a.process_intervals==b.process_intervals;
 }
 }
 bool valid_backend_capabilities(const BackendCapabilities& c){
@@ -37,7 +37,8 @@ bool same_backend_capabilities(const BackendCapabilities& a,const BackendCapabil
 bool supports_backend_requirements(const BackendCapabilities& c,const BackendRequirements& r){
     if(!valid_backend_capabilities(c)||(!r.state_layout.empty()&&r.state_layout!=c.state_layout)||
        (r.joint_intervals&&!c.temporal.joint_intervals)||(r.innovation_statistics&&!c.innovation_statistics)||
-       (r.adaptive_noise&&!c.adaptive_noise))return false;
+       (r.adaptive_noise&&!c.adaptive_noise)||(r.process_intervals&&!c.temporal.process_intervals)||
+       (c.temporal.process_intervals&&r.temporal!=TemporalPolicy::reject_late))return false;
     switch(r.temporal){
     case TemporalPolicy::reject_late:case TemporalPolicy::reorder:break;
     case TemporalPolicy::rewind_and_replay:if(!c.temporal.delayed_replay)return false;break;

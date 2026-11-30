@@ -60,7 +60,7 @@ Fusion::Fusion(FrameId base, std::unique_ptr<IEstimatorBackend> backend,
     if(auto c=backend_->capabilities()){
         const auto t=backend_->temporal_capabilities();
         if(!valid_backend_capabilities(*c)||c->temporal.delayed_replay!=t.delayed_replay||
-           c->temporal.fixed_lag!=t.fixed_lag||c->temporal.joint_intervals!=t.joint_intervals||
+           c->temporal.fixed_lag!=t.fixed_lag||c->temporal.joint_intervals!=t.joint_intervals||c->temporal.process_intervals!=t.process_intervals||
            c->adaptive_noise!=backend_->supports_adaptive_noise())throw std::invalid_argument("inconsistent backend capabilities");
     }
 }
@@ -82,7 +82,8 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
         auto descriptor=backend_->descriptor(c);
         if(caps&&(!descriptor||descriptor->state_layout!=caps->state_layout||
             ((c.innovation_gate_nis||c.report_innovation||(c.adaptive_noise&&c.adaptive_noise->baseline_nis))&&!caps->innovation_statistics)))return Status::unsupported;
-        if(descriptor&&(!valid_descriptor(*descriptor)||(descriptor->time==ObservationTime::interval&&!backend_->temporal_capabilities().joint_intervals)))return Status::unsupported;
+        if(descriptor&&(!valid_descriptor(*descriptor)||(descriptor->time==ObservationTime::interval&&!backend_->temporal_capabilities().joint_intervals)||
+            (descriptor->time==ObservationTime::process_interval&&!backend_->temporal_capabilities().process_intervals)))return Status::unsupported;
         auto old=sources_.find(c.id);
         if(old!=sources_.end()&&same_config(c,old->second.config)){
             candidate.emplace(c.id,old->second);
@@ -106,6 +107,15 @@ Status Fusion::configure_sources(const std::vector<SourceConfig>& configs){
         for(;b!=candidate.end();++b)if(b->second.config.enabled&&
             provenance_relation(a->first,a->second.lineage,b->first,b->second.lineage)==ProvenanceRelation::correlated)
             return Status::correlated_evidence;
+    }
+    if(backend_->temporal_capabilities().process_intervals){
+        for(const auto& a:candidate)if(a.second.config.enabled){
+            const auto d=backend_->descriptor(a.second.config);
+            if(!d||d->time!=ObservationTime::process_interval)continue;
+            for(const auto& b:candidate)if(b.second.config.enabled&&a.first!=b.first&&
+                provenance_relation(a.first,a.second.lineage,b.first,b.second.lineage)!=ProvenanceRelation::declared_independent)
+                return Status::correlated_evidence;
+        }
     }
     if(!changed)return Status::ok;
     for(auto& item:candidate)item.second.latest_comparable.reset();
@@ -355,6 +365,7 @@ void Fusion::note_receipt(Entry& e,const Measurement& m){
     }
 }
 Status Fusion::configure_temporal(const TemporalOptions& o){
+    if(backend_->temporal_capabilities().process_intervals&&o.policy!=TemporalPolicy::reject_late)return Status::unsupported;
     if(o.policy==TemporalPolicy::fixed_lag&&!backend_->temporal_capabilities().fixed_lag)return Status::unsupported;
     if(o.policy==TemporalPolicy::rewind_and_replay&&
        (!backend_->temporal_capabilities().delayed_replay||!backend_->checkpoint()))return Status::unsupported;
@@ -372,7 +383,8 @@ Status Fusion::ingest(const Measurement& m){
     if(!e.config.enabled)return reject(Status::disabled);
     note_receipt(e,m);
     if(m.start_stamp){
-        if(!backend_->temporal_capabilities().joint_intervals)return reject(Status::unsupported);
+        const auto d=backend_->descriptor(e.config);if(!d||
+           (d->time==ObservationTime::process_interval?!backend_->temporal_capabilities().process_intervals:!backend_->temporal_capabilities().joint_intervals))return reject(Status::unsupported);
         if(e.interval_floor&&*m.start_stamp<*e.interval_floor)return reject(Status::history_unavailable);
         if(e.config.max_interval_ns&&static_cast<long double>(m.stamp)-*m.start_stamp>*e.config.max_interval_ns)return reject(Status::time_gap);
     }
@@ -409,7 +421,8 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
     if(!e.config.enabled) return reject(Status::disabled);
     if(record_receipt)note_receipt(e,m);
     if(m.start_stamp){
-        if(!backend_->temporal_capabilities().joint_intervals)return reject(Status::unsupported);
+        const auto d=backend_->descriptor(e.config);if(!d||
+           (d->time==ObservationTime::process_interval?!backend_->temporal_capabilities().process_intervals:!backend_->temporal_capabilities().joint_intervals))return reject(Status::unsupported);
         if(e.interval_floor&&*m.start_stamp<*e.interval_floor)return reject(Status::history_unavailable);
         if(e.config.max_interval_ns&&static_cast<long double>(m.stamp)-*m.start_stamp>*e.config.max_interval_ns)return reject(Status::time_gap);
     }
@@ -701,6 +714,8 @@ PairConsistency Fusion::compare_sources(const SourceId& a,const SourceId& b,doub
 }
 Status Fusion::configure_pose_history(PoseHistoryOptions o){
     if(o.capacity&&backend_->local_reference_frame().empty())return Status::unsupported;
+    if(auto c=backend_->capabilities();o.capacity&&c&&(std::find(c->outputs.begin(),c->outputs.end(),BackendOutput::spatial_observability)!=c->outputs.end()||std::find(c->outputs.begin(),c->outputs.end(),BackendOutput::inertial_status)!=c->outputs.end()))
+        return Status::unsupported; // existing history interpolator is planar only
     const auto s=local_pose_history_.configure(o);
     if(s==Status::ok)record_local_pose();
     return s;
@@ -724,6 +739,8 @@ LocalPoseQuery Fusion::local_for_global(Stamp t)const{
 }
 Status Fusion::configure_global_alignment(std::unique_ptr<GlobalAlignment> alignment){
     if(alignment&&backend_->local_reference_frame().empty())return Status::unsupported;
+    if(auto c=backend_->capabilities();alignment&&c&&(std::find(c->outputs.begin(),c->outputs.end(),BackendOutput::spatial_observability)!=c->outputs.end()||std::find(c->outputs.begin(),c->outputs.end(),BackendOutput::inertial_status)!=c->outputs.end()))
+        return Status::unsupported; // do not project a spatial pose into planar alignment
     global_alignment_=std::move(alignment);return Status::ok;
 }
 Status Fusion::submit_global_pose(AbsolutePlanarPose z,bool relocalize){

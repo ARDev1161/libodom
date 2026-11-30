@@ -20,3 +20,9 @@ The Apache-2.0 project license does not replace dependency licenses. The pinned 
 - Optional MRPT particle estimator uses the same pinned mrpt_bayes 3.6.2 closure and its upstream standard-proposal filter, log-weight normalization, ESS and systematic resampling; no additional dependency or vendored implementation.
 
 Optional bounded Gaussian-mixture adapter uses the same exact MRPT 3.6.2 revision above, additionally linking mrpt_poses (BSD-3-Clause). Uses upstream CPosePDFGaussian composition and correction, and Bayes log-weight normalization; no vendored code or direct CPosePDFSOG weighting. The association bookkeeping is bounded and does not silently reduce modes.
+
+- Optional spatial-motion prototype uses [Sophus 1.24.6 d0b7315](https://github.com/strasdat/Sophus/tree/d0b7315a0d90fc6143defa54596a3a95d9fa10ec), MIT-style license, private unmodified headers, Eigen 3.4. No upstream types or include paths exported. Original license in licenses/sophus-MIT.txt; preserve notices. No mandatory dependency in planar/core profiles.
+
+- Optional spatial Gaussian numerical prototype reuses the existing pinned kalman-cpp MIT header implementation (Joseph update and Cholesky solve) in a 12D zero-mean tangent error, with Sophus geometry/retraction. C++20 private target, no new upstream pin or public upstream type. The spatial.gaussian adapter is registered explicitly in the development draft; release acceptance remains pending.
+
+- Optional inertial profile reuses pinned GTSAM CombinedImuFactor/PreintegratedCombinedMeasurements and the existing pinned kalman-cpp Joseph update. No additional upstream dependency or copied filter implementation. GTSAM's native Pose3 chart remains distinct from Sophus spatial12. No default dependency change.

@@ -4,7 +4,7 @@ namespace odom {
 // Supported output contracts, not promises of current validity/observability.
 // In particular covariance can become unavailable after a trajectory gap.
 enum class BackendOutput { local_pose, body_twist, pose_covariance, twist_covariance,
-    planar_observability, forecast, multiple_hypotheses, offline_trajectory, motion_modes };
+    planar_observability, forecast, multiple_hypotheses, offline_trajectory, motion_modes, spatial_observability, inertial_status };
 struct BackendCapabilities {
     std::string state_layout;
     std::vector<std::string> measurement_models;
@@ -24,6 +24,7 @@ struct BackendRequirements {
     bool joint_intervals{false};
     bool innovation_statistics{false};
     bool adaptive_noise{false};
+    bool process_intervals{false};
 };
 bool valid_backend_capabilities(const BackendCapabilities&);
 bool same_backend_capabilities(const BackendCapabilities&,const BackendCapabilities&);

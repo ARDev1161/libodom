@@ -132,6 +132,18 @@ struct MotionModeDistribution {
     std::vector<MotionModeProbability> modes;
     bool measurement_updated{false};
 };
+// Recent instantaneous body-twist evidence only; not nonlinear trajectory
+// observability or evidence of an absolute reference pose.
+struct SpatialObservability {
+    std::array<bool,6> physical_twist_axes{};
+    std::array<double,6> twist_standard_deviation{};
+    unsigned physical_twist_rank{};
+    bool motion_valid{false};
+};
+struct InertialStatus {
+    bool imu_fresh{}; // propagation evidence, not absolute observability
+    std::array<double,3> reference_velocity{},accelerometer_bias{},gyro_bias{};
+};
 struct Estimate {
     Stamp stamp{};
     Transform odom_from_base;
@@ -145,6 +157,8 @@ struct Estimate {
     bool prediction_held{false}; // no continued extrapolation beyond bounded coast
     bool trajectory_gap{false}; // unresolved missing interval; full pose covariance unavailable
     std::uint64_t timeline_epoch{}; // changes on explicit clock/odometry reset
+    std::optional<SpatialObservability> spatial_observability;
+    std::optional<InertialStatus> inertial_status;
     std::optional<MotionModeDistribution> motion_modes; // absent before initialization or during held prediction
 };
 struct EstimateQuery {

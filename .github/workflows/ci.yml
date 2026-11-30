@@ -51,6 +51,17 @@ jobs:
             ukf: 'OFF'
             lidar: 'OFF'
             linear_kf: 'ON'
+          - profile: spatial-gaussian-only
+            ekf: 'OFF'
+            ukf: 'OFF'
+            lidar: 'OFF'
+            spatial: 'ON'
+            spatial_gaussian: 'ON'
+          - profile: spatial-motion-only
+            ekf: 'OFF'
+            ukf: 'OFF'
+            lidar: 'OFF'
+            spatial: 'ON'
           - profile: core-only
             ekf: 'OFF'
             ukf: 'OFF'
@@ -96,9 +107,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y libeigen3-dev
-      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB=${{ matrix.ekf }} -DLIBODOM_WITH_MHERB_UKF=${{ matrix.ukf }} -DLIBODOM_WITH_LIDAR_EVIDENCE=${{ matrix.lidar }} -DLIBODOM_WITH_GNSS=${{ matrix.gnss || 'OFF' }} -DLIBODOM_WITH_ENCODER=${{ matrix.encoder || 'OFF' }} -DLIBODOM_WITH_IMU_EVIDENCE=${{ matrix.imu || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_EKF=${{ matrix.sr_ekf || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_UKF=${{ matrix.sr_ukf || 'OFF' }} -DLIBODOM_WITH_LINEAR_KF=${{ matrix.linear_kf || 'OFF' }} -DLIBODOM_WITH_CUBATURE_CKF=${{ matrix.ckf || 'OFF' }} -DLIBODOM_WITH_IMM=${{ matrix.imm || 'OFF' }}
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DLIBODOM_WITH_MHERB=${{ matrix.ekf }} -DLIBODOM_WITH_MHERB_UKF=${{ matrix.ukf }} -DLIBODOM_WITH_LIDAR_EVIDENCE=${{ matrix.lidar }} -DLIBODOM_WITH_GNSS=${{ matrix.gnss || 'OFF' }} -DLIBODOM_WITH_ENCODER=${{ matrix.encoder || 'OFF' }} -DLIBODOM_WITH_IMU_EVIDENCE=${{ matrix.imu || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_EKF=${{ matrix.sr_ekf || 'OFF' }} -DLIBODOM_WITH_MHERB_SR_UKF=${{ matrix.sr_ukf || 'OFF' }} -DLIBODOM_WITH_LINEAR_KF=${{ matrix.linear_kf || 'OFF' }} -DLIBODOM_WITH_CUBATURE_CKF=${{ matrix.ckf || 'OFF' }} -DLIBODOM_WITH_IMM=${{ matrix.imm || 'OFF' }} -DLIBODOM_WITH_SPATIAL_MOTION=${{ matrix.spatial || 'OFF' }} -DLIBODOM_WITH_SPATIAL_GAUSSIAN=${{ matrix.spatial_gaussian || 'OFF' }}
       - run: cmake --build build --parallel 2
       - run: ctest --test-dir build --output-on-failure
+      - if: matrix.spatial_gaussian == 'ON'
+        run: ctest --test-dir build -V -R '^spatial_replay$'
 
   mrpt:
     runs-on: ubuntu-24.04
@@ -152,7 +165,11 @@ jobs:
           ctest --test-dir build -V -R 'mrpt_gaussian|mrpt_particles|mrpt_mixture|heterogeneous_replay|fault_replay'
 
   gtsam:
-    name: gtsam (dependency-only)
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [graph, inertial]
+    name: gtsam (${{ matrix.profile }}-only)
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -197,10 +214,10 @@ jobs:
           du -sh "$RUNNER_TEMP/gtsam-install"
           export LD_LIBRARY_PATH="$RUNNER_TEMP/gtsam-install/lib:$RUNNER_TEMP/gtsam-install/lib64:${LD_LIBRARY_PATH:-}"
           find "$RUNNER_TEMP/gtsam-install" -name "libcephes-gtsam.so*"
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/gtsam-install" -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_GTSAM=ON
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$RUNNER_TEMP/gtsam-install" -DLIBODOM_WITH_MHERB=OFF -DLIBODOM_WITH_GTSAM=${{ matrix.profile == 'graph' && 'ON' || 'OFF' }} -DLIBODOM_WITH_INERTIAL_MOTION=${{ matrix.profile == 'inertial' && 'ON' || 'OFF' }}
           cmake --build build --parallel 2
           ctest --test-dir build --output-on-failure
-          ctest --test-dir build -V -R gtsam_dependency
+          ctest --test-dir build -V -R 'gtsam_dependency|inertial_replay'
 
   ceres:
     name: ceres (dependency-only)
