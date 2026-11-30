@@ -3,12 +3,12 @@
 ## Current position — update on every run
 
 - Active milestone: **M10 — SE(3) and advanced motion models (next)**. M9 automated implementation PASS.
-- Current substep: **M10.01–08 exact candidate PASS; core merged, integrated dev and wrapper compatibility WAIT CI.**
-- Next permitted action: confirm merged libodom dev 6f95b78 CI 46408684777 / 46408685019 / 46408684788, and wrapper #17 exact 89515dd CI 46408176826. Repair red. If wrapper green, merge exact tested head (core pin ancestor and identical tree verified), confirm wrapper dev CI, then record M10 PASS and MANUAL HANDOFF. Do not start M11/M12 automatically.
-- Last verified implementation: M9 automated PASS; M10 exact 25f647c CI 46407987509 23/23, QEMU 46407987486 2/2, native ARM64 46407987619 1/1 (25/25 tests), merged 6f95b781b6ea9c71e8f0db357ae7f8edc9723d35; exact tested tree equals merged tree.
-- Pending CI for current step: libodom integrated dev [CI 46408684777](https://github.com/ARDev1161/libodom/actions/runs/46408684777), [QEMU 46408685019](https://github.com/ARDev1161/libodom/actions/runs/46408685019), [native ARM64 46408684788](https://github.com/ARDev1161/libodom/actions/runs/46408684788); odom_ros2 [CI 46408176826](https://github.com/ARDev1161/odom_ros2/actions/runs/46408176826).
+- Current substep: **M10.01–08 exact candidate PASS; core and planar wrapper merged; final dev CI WAIT.**
+- Next permitted action: confirm merged libodom dev 6f95b78 CI 46408684777 / 46408685019 / 46408684788 and merged odom_ros2 dev cd1cf44 CI 46408939580. Repair red; then record M10 PASS and MANUAL HANDOFF. M11/M12 only owner-led; no deployment/release.
+- Last verified implementation: M10 exact 25f647c CI 46407987509 23/23, QEMU 46407987486 2/2, native ARM64 46407987619 1/1 (25/25 tests), merged 6f95b78. Wrapper exact 89515dd CI 46408176826 3/3, RELATIVE_GRAPH_PASS and RF2O_GRAPH_END_TO_END_PASS; merged cd1cf44. Both merged trees equal exact tested trees.
+- Pending CI for current step: libodom integrated dev [CI 46408684777](https://github.com/ARDev1161/libodom/actions/runs/46408684777), [QEMU 46408685019](https://github.com/ARDev1161/libodom/actions/runs/46408685019), [native ARM64 46408684788](https://github.com/ARDev1161/libodom/actions/runs/46408684788); odom_ros2 integrated dev [CI 46408939580](https://github.com/ARDev1161/odom_ros2/actions/runs/46408939580).
 - Blockers: M10 integrated CI pending; M11/M12 owner-led. No release, OS/SDK or 6DoF ROS transport in the current M10 scope.
-- Last update: 2026-11-30 — M10 core accepted at PR gate and merged; final integrated CI in progress.
+- Last update: 2026-11-30 — M10 core and planar ROS compatibility merged, final dev CI pending.
 - Execution order (not numerical order): M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation only) → M10 → MANUAL HANDOFF; M1 already PASS. M11/M12 and deferred M9.10/M9.12 require interactive owner approval.
 
 ## Execution protocol
@@ -502,3 +502,5 @@ Owner operates the real robot, approves each test and controls emergency stop. A
 - 2026-11-30: Integrated exact M10 candidate [PR #15](https://github.com/ARDev1161/libodom/pull/15) 25f647ce3e8affaebfaca376d335a5a5a85eb409, two-parent merge of accepted core dev f76b179; preserves M9 graph fixes and removes excluded packaging. [CI 46407987509](https://github.com/ARDev1161/libodom/actions/runs/46407987509), [QEMU 46407987486](https://github.com/ARDev1161/libodom/actions/runs/46407987486), [native ARM64 46407987619](https://github.com/ARDev1161/libodom/actions/runs/46407987619); all pending. Wrapper [PR #17](https://github.com/ARDev1161/odom_ros2/pull/17) 89515dd [CI 46408176826](https://github.com/ARDev1161/odom_ros2/actions/runs/46408176826) pins exact candidate and repeats M9 ROS/RF2O regression. M10 profiles are C++ core-only; no 6DoF ROS transport claim. No merge or hardware acceptance yet.
 
 - 2026-11-30: exact M10 #15 25f647ce3e8affaebfaca376d335a5a5a85eb409 native CI 46407987509 23/23, ARM64 QEMU 46407987486 2/2, native ARM64 46407987619 1/1 (25/25 tests). Merged 6f95b781b6ea9c71e8f0db357ae7f8edc9723d35, tree equality verified. Final merged CI 46408684777 / 46408685019 / 46408684788 started. Wrapper compatibility #17 89515dd CI 46408176826 pending. No formal M10 PASS yet.
+
+- 2026-11-30: wrapper #17 89515dd74b21795eaee1561e66a819426301ba17 [CI 46408176826](https://github.com/ARDev1161/odom_ros2/actions/runs/46408176826) 3/3 PASS, both native relative graph and actual RF2O markers verified, merged cd1cf44b2fee76aa106811ba4cdcdac9ed9000f5; identical tested tree confirmed. Final dev [CI 46408939580](https://github.com/ARDev1161/odom_ros2/actions/runs/46408939580) started. No ROS 6DoF transport implementation or M11/M12 acceptance claim.
