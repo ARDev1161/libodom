@@ -42,6 +42,7 @@ ros2_integration
 operator_validation
 global_recovery_comparison
 spatial_contract_draft
+m11_benchmark
 linear_ckf_review
 imm_backend_review
 gtsam_backend_review

@@ -2,7 +2,7 @@
 
 **Goal:** lightweight, fault-tolerant, sensor-agnostic, composable odometry and localization library. The default local estimator must not require any particular sensor. Advanced optional modules advertise their requirements. Prioritize health/trust, observability, and runtime lifecycle before heavyweight backends.
 
-**Execution:** [Detailed execution plan](execution_plan.md) owns substep statuses and next permitted action. Execute in order M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation) → M10 (M1 already complete), then stop for interactive M11/M12; M5 moves ahead of M4 because fault tolerance is core value. M2 establishes nominal lightweight filters; slip/failure acceptance is deliberately moved to M5. Every milestone requires real evidence, not just scaffolding. No automatic main merge.
+**Execution:** [Detailed execution plan](execution_plan.md) owns substep statuses and next permitted action. Execute in order M0 → M2 → M3 → M5 → M4 → M6 → M7 → M8 → M9 (automated implementation) → M10 (M1 already complete), then M11 owner-approved headless CI simulation and interactive acceptance, M12 manual-only; M5 moves ahead of M4 because fault tolerance is core value. M2 establishes nominal lightweight filters; slip/failure acceptance is deliberately moved to M5. Every milestone requires real evidence, not just scaffolding. No automatic main merge.
 
 | ID | Scope | Acceptance | Status |
 |---|---|---|---|
@@ -53,9 +53,9 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 - M2.06 WAIT CI: [497de7c](https://github.com/ARDev1161/libodom/commit/497de7c26560f59ed60e5be07973394809b82d88); [CI 46209091483](https://github.com/ARDev1161/libodom/actions/runs/46209091483) in_progress/pending. Registry checks declared and actual semantic layout, custom model replay on EKF/UKF; construction-time only. Unknown selection returns null; caller must check before passing to constructor (null intentionally defaults).
 
-**Manual handoff:** hourly implementation ends after M10 (M9.10/M9.12 physical validation and release readiness are deferred to M12, not waived). M11 and M12 begin only in an interactive owner-led session. No automatic release.
+**Manual handoff:** hourly implementation ends after M10 (M9.10/M9.12 physical validation and release readiness are deferred to M12, not waived). M11 was initiated by the owner on 2026-11-30 and headless CI runs are now authorized; M12 remains manual-only. No automatic release.
 
-**Accelerated prototype delivery:** owner targets implementation through M10 within 72 hours (2026-12-02). Each hourly run verifies/fixes preceding CI and continues compatible implementation immediately; coherent multi-row batches and independent parallel work are permitted. Acceptance evidence remains mandatory, no automatic M11/M12. See execution protocol.
+**Accelerated prototype delivery:** owner targets implementation through M10 within 72 hours (2026-12-02). Each hourly run verifies/fixes preceding CI and continues compatible implementation immediately; coherent multi-row batches and independent parallel work are permitted. Acceptance evidence remains mandatory; M11 now has separate explicit owner approval for CI simulation, no automatic M12. See execution protocol.
 
 - M2.07/08/08a implementation batch: measurement metadata, common prediction/residual linearizer and optional per-source observation covariance hook. [5a4a740](https://github.com/ARDev1161/libodom/commit/5a4a740486db1f1ef296312df3ad760c1ce185d3); [CI 46210100844](https://github.com/ARDev1161/libodom/actions/runs/46210100844) success (all five jobs). M2 remains in progress.
 
