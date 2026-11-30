@@ -205,3 +205,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - 2026-11-30: owner created [odom_ros2](https://github.com/ARDev1161/odom_ros2); M9.03 authorization resolved. Initial planar lifecycle package and ROS graph smoke in [odom_ros2 PR #1](https://github.com/ARDev1161/odom_ros2/pull/1), [Jazzy CI 46326774755](https://github.com/ARDev1161/odom_ros2/actions/runs/46326774755) pending. Libodom #16 cleanup merged; M9 stays active.
 
 - Initial odom_ros2 package [odom_ros2 PR #1](https://github.com/ARDev1161/odom_ros2/pull/1) [CI 46326774755](https://github.com/ARDev1161/odom_ros2/actions/runs/46326774755) 2/2 and actual ROS graph smoke both architectures PASS, merged f9f9d0c3. M9.03 PASS; runtime [odom_ros2 PR #2](https://github.com/ARDev1161/odom_ros2/pull/2) pending [CI 46327210530](https://github.com/ARDev1161/odom_ros2/actions/runs/46327210530). Remaining M9 integration work is open.
+
+- odom_ros2 runtime PR #2 native 2/2, integrated 2/2, M9.07 PASS. Typed quality/status and rosbag PR #3 pending [CI 46327898369](https://github.com/ARDev1161/odom_ros2/actions/runs/46327898369).
