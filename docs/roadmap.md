@@ -201,3 +201,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - 2026-11-30: M7 closed after explicit owner approval of M7.20 NOT APPLICABLE / NO-GO; all retained tasks have verified evidence. Holistic Fusion is not planned for integration; no fork or registered backend. See [final decision](holistic_fusion_review.md). M9 remains active.
 
 - Owner scope clarification (2026-11-30): M9 is ROS 2 only; M9.09 portable ARM64 CMake verification PASS, M9.09b NOT APPLICABLE. Yocto/BitBake/SDK deployment belongs to robot projects, not libodom or odom_ros2. Historical SDK blockers superseded. Cleanup PR #16 pending CI.
+
+- 2026-11-30: owner created [odom_ros2](https://github.com/ARDev1161/odom_ros2); M9.03 authorization resolved. Initial planar lifecycle package and ROS graph smoke in [odom_ros2 PR #1](https://github.com/ARDev1161/odom_ros2/pull/1), [Jazzy CI 46326774755](https://github.com/ARDev1161/odom_ros2/actions/runs/46326774755) pending. Libodom #16 cleanup merged; M9 stays active.
