@@ -207,3 +207,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - Initial odom_ros2 package [odom_ros2 PR #1](https://github.com/ARDev1161/odom_ros2/pull/1) [CI 46326774755](https://github.com/ARDev1161/odom_ros2/actions/runs/46326774755) 2/2 and actual ROS graph smoke both architectures PASS, merged f9f9d0c3. M9.03 PASS; runtime [odom_ros2 PR #2](https://github.com/ARDev1161/odom_ros2/pull/2) pending [CI 46327210530](https://github.com/ARDev1161/odom_ros2/actions/runs/46327210530). Remaining M9 integration work is open.
 
 - odom_ros2 runtime PR #2 native 2/2, integrated 2/2, M9.07 PASS. Typed quality/status and rosbag PR #3 pending [CI 46327898369](https://github.com/ARDev1161/odom_ros2/actions/runs/46327898369).
+
+- PR #3 odom_ros2 [CI 46327898369](https://github.com/ARDev1161/odom_ros2/actions/runs/46327898369) 2/2 including real rosbag SQLite fixture and typed status/evidence; merged 308440ad. M9.04/05/08 PASS. Installed backend catalog [odom_ros2 PR #4](https://github.com/ARDev1161/odom_ros2/pull/4) pending [CI 46328154032](https://github.com/ARDev1161/odom_ros2/actions/runs/46328154032). M9 still active.
