@@ -107,3 +107,21 @@ Owner-approved M7.20 NO-GO / NOT APPLICABLE supersedes all earlier Holistic Fusi
 ## Platform scope clarification (2026-11-30)
 
 Owner removed Yocto/BitBake/SDK from M9 and M10 acceptance. Historical references to target SDK blockers are superseded. Portable x86-64/AArch64 CMake and ROS 2 build/replay remain in scope. M10 formal acceptance still follows portable M9 ROS integration; no hardware deployment claim.
+
+## M10 integrated candidate 25f647c — measured synthetic replay
+
+M9 accepted dev f76b179 is a parent of M10 candidate 25f647ce3e8affaebfaca376d335a5a5a85eb409; graph endpoint fixes and generic platform scope preserved. Same-head Release isolated x86 jobs 141811203452/141811203546 and combined native AArch64 job 141811203411 passed.
+
+| Metric | x86-64 | Native AArch64 |
+|---|---:|---:|
+| Noninertial replay, 10 s / 201 groups, wall ms | 3.97666 | 4.0686 |
+| Noninertial max position error, m | 1.16947e-7 | 1.16947e-7 |
+| Noninertial max rotation error, rad | 6.8046e-8 | 6.8046e-8 |
+| Noninertial process peak RSS, KiB | 4512 | 3488 |
+| Inertial replay, 6 s / 600 intervals, Fusion admission ms | 13.3279 | 14.3165 |
+| Inertial fused final position error, m | .0085979 | .00825975 |
+| Inertial raw final position error, m | 5.65632 | 5.59892 |
+| Inertial maximum fused error, m | .0370625 | .0371023 |
+| Inertial process peak RSS, KiB | 9136 | 8060 |
+
+x86 standalone spatial 19/19 and inertial 20/20 tests; native ARM64 combined 25/25, ELF AArch64 verified. QEMU planar/spatial both passed. Not identical stochastic draws across architectures; single synthetic run, runner-specific timings and process RSS. No real sensor data, target A55 budget or real-world accuracy claim. Full native matrix and ROS compatibility still pending at recording. The ROS package remains a planar adapter; exposing 6DoF requires explicit spatial covariance/initialization interface design rather than treating the existing planar adapter as spatial.
