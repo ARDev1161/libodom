@@ -49,3 +49,9 @@ PR smoke: 4 robots × 4 maps, 1 seed, short representative route, all/leave-one-
 ## Implementation boundaries
 
 M11 is simulation and analysis, not live deployment. M10 spatial modules are C++ API only. X500 requires an actual 6DoF normalization/replay adapter with IMU interval semantics, no planar ROS wrapper masquerade. Missing external flow/VIO/UWB/ArUco producers are development items to verify, not measured sensors. New permanent repo owner approval pending. M11 final acceptance owner review, M12 still manual.
+
+## Implementation staging update
+
+Owner approved separate public odom_benchmark on 2026-11-30. Connector lacks repository creation and repo GET is 404; stage portable files under odom_ros2 experiment/m11-gazebo-headless only, never merge into production dev. Initial headless CI 46421766254 failed apt HTTP Ubuntu mirror connections before Gazebo, not rendering. HTTPS strict retry a835439 CI 46423159316: matrix tests 5/5, 80 recordings / 1200 evaluations planned. e18a28f CI 46423316893: 12/12 (matrix + fixed-frame SE2/SE3 evaluator and validity/missing accounting). c2da0432008004dfabf6326466d1648c55ff55f7 [CI 46423511792](https://github.com/ARDev1161/odom_ros2/actions/runs/46423511792): four generated SDF common worlds, structural checks green, sensor probe pending. No actual robot spawn, source availability, route, physical slip or estimator end-to-end acceptance yet.
+
+Files: [experiment branch](https://github.com/ARDev1161/odom_ros2/tree/experiment/m11-gazebo-headless/experiments/m11). Current manifest is prospective, not detected sensor availability; separate planned producers excluded from masks. Evaluator counts missing output on truth grid, no post-hoc alignment; RPE, NIS/NEES, latency, paired statistics and real bag conversion pending. Four generated simple worlds replace asset downloads for first bring-up; final routes and map features remain subject to real Gazebo verification.
