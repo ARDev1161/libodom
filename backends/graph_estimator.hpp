@@ -245,14 +245,23 @@ private:
             auto s=next.window.initialize(start,next.x,next.p);if(s!=Status::ok)return result(s);
             next.stamp=start;next.held=false;
         }
-        if(next.window.at(start).status!=Status::ok)return result(Status::history_unavailable);
         const Stamp live=late?*next.stamp:end;
         if(!late&&end>*next.stamp){
             if(seconds(end,*next.stamp)>std::min(options_.max_time_gap,options_.coast_timeout)||
                (next.last_update&&seconds(end,*next.last_update)>std::min(options_.max_time_gap,options_.coast_timeout)))
                 return result(Status::time_gap);
+            // A disjoint live interval can start AFTER the last graph key.
+            // Extend the same trajectory using motion factors to its exact
+            // start, then its exact end. No new independent prior or fake
+            // measurement in the gap. The candidate is transactional.
+            if(start>*next.stamp){
+                auto s=next.window.append(start);if(s!=Status::ok)return result(s);
+            }
+            // Past missing keys still reject: never interpolate a posterior
+            // or insert an unsupported historical state.
+            if(next.window.at(start).status!=Status::ok)return result(Status::history_unavailable);
             auto s=next.window.append(end);if(s!=Status::ok)return result(s);
-        }
+        }else if(next.window.at(start).status!=Status::ok)return result(Status::history_unavailable);
         auto s=next.window.observe_relative(*normalized.pose);if(s!=Status::ok)return result(s);
         auto q=next.window.latest();if(q.status!=Status::ok||!q.state)return result(Status::numerical_failure);
         next.x=q.state->x;next.p=q.state->p;next.stamp=live;
