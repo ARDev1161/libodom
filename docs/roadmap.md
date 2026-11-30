@@ -209,3 +209,5 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - odom_ros2 runtime PR #2 native 2/2, integrated 2/2, M9.07 PASS. Typed quality/status and rosbag PR #3 pending [CI 46327898369](https://github.com/ARDev1161/odom_ros2/actions/runs/46327898369).
 
 - PR #3 odom_ros2 [CI 46327898369](https://github.com/ARDev1161/odom_ros2/actions/runs/46327898369) 2/2 including real rosbag SQLite fixture and typed status/evidence; merged 308440ad. M9.04/05/08 PASS. Installed backend catalog [odom_ros2 PR #4](https://github.com/ARDev1161/odom_ros2/pull/4) pending [CI 46328154032](https://github.com/ARDev1161/odom_ros2/actions/runs/46328154032). M9 still active.
+
+- Integrated PR #3 ARM discovery timeout; M9.04/08 reopened, isolation [odom_ros2 PR #6](https://github.com/ARDev1161/odom_ros2/pull/6) pending. Catalog [odom_ros2 PR #4](https://github.com/ARDev1161/odom_ros2/pull/4) and global alignment [odom_ros2 PR #5](https://github.com/ARDev1161/odom_ros2/pull/5) stacked drafts pending. No M9 acceptance until regression green.
