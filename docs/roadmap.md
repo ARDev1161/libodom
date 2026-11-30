@@ -16,8 +16,8 @@
 | M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | PASS |
 | M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PASS |
 | M9 | Portable ROS 2 integration | Separate odom_ros2 integration, TF ownership, synthetic bag replay, x86-64/AArch64 ROS 2 builds; no robot OS packaging | PASS (automated; hardware deferred) |
-| M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | IN PROGRESS (draft integration next) |
-| M11 | Simulation acceptance | Gazebo or Isaac Sim; two robot models, sensors, ground truth, nominal/fault replay and owner review | MANUAL ONLY |
+| M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | PASS |
+| M11 | Simulation acceptance | Gazebo Harmonic, four robots × four common worlds, sensor ablation, repeatable fault replay and statistics, GitHub-hosted headless CI | IN PROGRESS (owner-approved) |
 | M12 | BeerBot acceptance | Owner-operated real robot, recorded evidence, CPU under SLAM load, fixes and release readiness review | MANUAL ONLY |
 
 Release readiness requires actual hardware evidence, install/export consumer test, performance and diagnostics. Optional algorithm candidates require license/API/footprint review and a verified integration; do not claim all possible combinations work. See [backend catalog](backends.md) and [validation](validation.md).
@@ -214,3 +214,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 
 
 - M9 automated implementation PASS (2026-11-30). Final merged code: libodom dev f76b179b2fea3557c25781c4e26ec3241c940722 [CI 46341879809](https://github.com/ARDev1161/libodom/actions/runs/46341879809) 20/20, [ARM64 CI 46341879820](https://github.com/ARDev1161/libodom/actions/runs/46341879820) 1/1; RF2O dev 64a994f285a0b8d4f44822ba93440db73573efb6 [CI 46341372384](https://github.com/ARDev1161/rf2o_laser_odometry/actions/runs/46341372384) 3/3; odom_ros2 dev fac262920e969a2908872c617b3f5713fde6fe59 [CI 46342062972](https://github.com/ARDev1161/odom_ros2/actions/runs/46342062972) 3/3, RELATIVE_GRAPH_PASS and RF2O_GRAPH_END_TO_END_PASS. Exact tested PR trees equal merged trees. M9.10/M9.12 remain TODO until owner-led M12; M9.09b NOT APPLICABLE by owner decision. Missing historical graph keys still reject; no real calibration or hardware accuracy claim. M10 draft next; no release or main changes.
+
+
+- M10 automated acceptance PASS: core dev 6f95b781b6ea9c71e8f0db357ae7f8edc9723d35 [CI 46408684777](https://github.com/ARDev1161/libodom/actions/runs/46408684777) 23/23, [QEMU 46408685019](https://github.com/ARDev1161/libodom/actions/runs/46408685019) 2/2, [native ARM64 46408684788](https://github.com/ARDev1161/libodom/actions/runs/46408684788) 1/1; wrapper dev cd1cf44b2fee76aa106811ba4cdcdac9ed9000f5 [CI 46408939580](https://github.com/ARDev1161/odom_ros2/actions/runs/46408939580) 3/3, actual RF2O and relative graph PASS. M10 6DoF profiles are C++ only; existing ROS adapter planar. No hardware acceptance. [M11 benchmark protocol](m11_benchmark.md), explicitly approved for automatic headless simulation; M12 remains manual.

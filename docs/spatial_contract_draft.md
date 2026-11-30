@@ -125,3 +125,6 @@ M9 accepted dev f76b179 is a parent of M10 candidate 25f647ce3e8affaebfaca376d33
 | Inertial process peak RSS, KiB | 9136 | 8060 |
 
 x86 standalone spatial 19/19 and inertial 20/20 tests; native ARM64 combined 25/25, ELF AArch64 verified. QEMU planar/spatial both passed. Not identical stochastic draws across architectures; single synthetic run, runner-specific timings and process RSS. No real sensor data, target A55 budget or real-world accuracy claim. Full native matrix and ROS compatibility still pending at recording. The ROS package remains a planar adapter; exposing 6DoF requires explicit spatial covariance/initialization interface design rather than treating the existing planar adapter as spatial.
+
+
+M10 automated acceptance PASS: core dev 6f95b781b6ea9c71e8f0db357ae7f8edc9723d35 [CI 46408684777](https://github.com/ARDev1161/libodom/actions/runs/46408684777) 23/23, [QEMU 46408685019](https://github.com/ARDev1161/libodom/actions/runs/46408685019) 2/2, [native ARM64 46408684788](https://github.com/ARDev1161/libodom/actions/runs/46408684788) 1/1; wrapper dev cd1cf44b2fee76aa106811ba4cdcdac9ed9000f5 [CI 46408939580](https://github.com/ARDev1161/odom_ros2/actions/runs/46408939580) 3/3, actual RF2O and relative graph PASS. M10 6DoF profiles are C++ only; existing ROS adapter planar. No hardware acceptance.
