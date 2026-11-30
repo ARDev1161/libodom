@@ -83,6 +83,16 @@ void relative(){
     check(delta(550000000,600000000,2)==Status::history_unavailable);
     check(f.reset_timeline(ResetMode::reset_local_origin)==Status::ok);
     check(delta(0,100000000,0)==Status::ok);
+    // Disjoint live pairs: exact future start key, no shared scan. Reset
+    // retains posterior and rotates source generation, not graph history.
+    check(f.reset_source("r")==Status::ok);
+    check(delta(140000000,200000000,1)==Status::ok);
+    check(f.snapshot().stamp==200000000&&!f.snapshot().local_valid);
+    auto before_gap=f.snapshot();
+    check(delta(300000000,600000000,2)==Status::time_gap);
+    check(f.snapshot().stamp==before_gap.stamp&&f.snapshot().odom_from_base.translation==before_gap.odom_from_base.translation);
+    check(delta(225000000,275000000,2)==Status::ok);
+    check(f.snapshot().stamp==275000000&&f.snapshot().planar_observability->physical_rank==0);
     std::cout<<"CERES_RELATIVE joint endpoint, offset, delayed, expiry and relative-only passed\n";
 }
 int main(){
