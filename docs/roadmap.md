@@ -15,8 +15,8 @@
 | M6 | Extended sensor and motion models | Camera/relative odometry, pose/range/bearing models and independent sensor instances | PASS |
 | M7 | Optional advanced Gaussian and graph backend modules | Independent dependencies, capability negotiation, reusable replay and measured cost/accuracy | PASS |
 | M8 | Multi-hypothesis global localization | Gaussian sum/particle output, radio fingerprints, explicit ambiguity and on-demand probability diagnostics | PASS |
-| M9 | Portable ROS 2 integration | Separate odom_ros2 integration, TF ownership, synthetic bag replay, x86-64/AArch64 ROS 2 builds; no robot OS packaging | IN PROGRESS |
-| M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | PLANNED |
+| M9 | Portable ROS 2 integration | Separate odom_ros2 integration, TF ownership, synthetic bag replay, x86-64/AArch64 ROS 2 builds; no robot OS packaging | PASS (automated; hardware deferred) |
+| M10 | SE(3) and additional advanced motion models | Extensible 3D state/manifold, optional ESKF, no mandatory IMU for compatible noninertial profiles | IN PROGRESS (draft integration next) |
 | M11 | Simulation acceptance | Gazebo or Isaac Sim; two robot models, sensors, ground truth, nominal/fault replay and owner review | MANUAL ONLY |
 | M12 | BeerBot acceptance | Owner-operated real robot, recorded evidence, CPU under SLAM load, fixes and release readiness review | MANUAL ONLY |
 
@@ -211,3 +211,6 @@ Release readiness requires actual hardware evidence, install/export consumer tes
 - PR #3 odom_ros2 [CI 46327898369](https://github.com/ARDev1161/odom_ros2/actions/runs/46327898369) 2/2 including real rosbag SQLite fixture and typed status/evidence; merged 308440ad. M9.04/05/08 PASS. Installed backend catalog [odom_ros2 PR #4](https://github.com/ARDev1161/odom_ros2/pull/4) pending [CI 46328154032](https://github.com/ARDev1161/odom_ros2/actions/runs/46328154032). M9 still active.
 
 - Integrated PR #3 ARM discovery timeout; M9.04/08 reopened, isolation [odom_ros2 PR #6](https://github.com/ARDev1161/odom_ros2/pull/6) pending. Catalog [odom_ros2 PR #4](https://github.com/ARDev1161/odom_ros2/pull/4) and global alignment [odom_ros2 PR #5](https://github.com/ARDev1161/odom_ros2/pull/5) stacked drafts pending. No M9 acceptance until regression green.
+
+
+- M9 automated implementation PASS (2026-11-30). Final merged code: libodom dev f76b179b2fea3557c25781c4e26ec3241c940722 [CI 46341879809](https://github.com/ARDev1161/libodom/actions/runs/46341879809) 20/20, [ARM64 CI 46341879820](https://github.com/ARDev1161/libodom/actions/runs/46341879820) 1/1; RF2O dev 64a994f285a0b8d4f44822ba93440db73573efb6 [CI 46341372384](https://github.com/ARDev1161/rf2o_laser_odometry/actions/runs/46341372384) 3/3; odom_ros2 dev fac262920e969a2908872c617b3f5713fde6fe59 [CI 46342062972](https://github.com/ARDev1161/odom_ros2/actions/runs/46342062972) 3/3, RELATIVE_GRAPH_PASS and RF2O_GRAPH_END_TO_END_PASS. Exact tested PR trees equal merged trees. M9.10/M9.12 remain TODO until owner-led M12; M9.09b NOT APPLICABLE by owner decision. Missing historical graph keys still reject; no real calibration or hardware accuracy claim. M10 draft next; no release or main changes.
