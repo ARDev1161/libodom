@@ -479,7 +479,8 @@ Status Fusion::submit_impl(const Measurement& m,bool record_receipt) {
             e.diag.last_noise_observation_sequence=m.sequence;e.diag.last_noise_status=report.status;
         }
         if(e.config.report_innovation||e.config.innovation_gate_nis||(e.config.adaptive_noise&&e.config.adaptive_noise->baseline_nis)){
-            e.diag.last_innovation=report.innovation;e.diag.last_innovation_stamp=m.stamp;e.diag.last_innovation_sequence=m.sequence;
+            e.diag.last_innovation=report.innovation;e.diag.last_baseline_innovation=report.baseline_innovation;
+            e.diag.last_innovation_stamp=m.stamp;e.diag.last_innovation_sequence=m.sequence;
         }
     };
     if(late){

@@ -218,7 +218,12 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
     Eigen::LLT<Eigen::MatrixXd> noise(r);if(noise.info()!=Eigen::Success)return {Status::invalid_measurement,{}};
     ObservationFunction observe=[&](const PlanarState& candidate){return linearize_observation(model,m,candidate,layout_);};
     InnovationQuery stats,baseline;
-    const bool needs_baseline=m.config.adaptive_noise&&m.config.adaptive_noise->baseline_nis;
+    // Admission must not be relaxed by a penalty derived from bad evidence.
+    // Compute the gate against configured/context R, before either adaptive
+    // noise or cross-validation trust inflation. Keep effective NIS separately
+    // for diagnostics and use effective R only for the numerical correction.
+    const bool needs_baseline=m.config.innovation_gate_nis.has_value()||
+        (m.config.adaptive_noise&&m.config.adaptive_noise->baseline_nis);
     if(needs_baseline){
         baseline=filter_->innovation_with_state(x,p,observe,r,bank);
         if(baseline.status!=Status::ok)return {baseline.status,{},std::move(baseline)};
@@ -233,8 +238,8 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
         stats=needs_baseline&&m.adaptive_noise_scale==1.?baseline:filter_->innovation_with_state(x,p,observe,r,bank);
         if(stats.status!=Status::ok&&stats.status!=Status::unsupported)return {stats.status,std::move(stats),std::move(baseline),std::move(observation_noise)};
         if(m.config.innovation_gate_nis){
-            if(!stats.statistics)return {Status::unsupported,std::move(stats),std::move(baseline),std::move(observation_noise)};
-            if(stats.statistics->nis>*m.config.innovation_gate_nis)return {Status::outlier,std::move(stats),std::move(baseline),std::move(observation_noise)};
+            if(!baseline.statistics)return {Status::unsupported,std::move(stats),std::move(baseline),std::move(observation_noise)};
+            if(baseline.statistics->nis>*m.config.innovation_gate_nis)return {Status::outlier,std::move(stats),std::move(baseline),std::move(observation_noise)};
         }
     }
     Eigen::LLT<Eigen::MatrixXd> effective_noise(r);
