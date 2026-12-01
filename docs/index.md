@@ -6,6 +6,10 @@ Middleware-independent core for continuous local odometry and global pose correc
 
 Project-authored code and documentation: [Apache-2.0](https://github.com/ARDev1161/libodom/blob/dev/LICENSE). Third-party licenses remain separate; [dependency notices](https://github.com/ARDev1161/libodom/blob/dev/THIRD_PARTY.md).
 
+## Mathematical foundations
+
+The Russian-language [AMR theory handbook](https://github.com/ARDev1161/amr_architecture/tree/main/docs/theory) is the central reference for probability, SE(2)/SE(3), sensor models, Bayesian estimation, NIS/NEES, observability, source correlation, fault recovery and LiDAR quality. This repository remains the source of truth for libodom implementation contracts, configuration and validation.
+
 ## Project goals
 
 **Lightweight, fault-tolerant, sensor-agnostic odometry fusion.**

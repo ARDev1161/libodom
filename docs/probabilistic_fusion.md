@@ -2,6 +2,8 @@
 
 Owner-approved design direction, 2026-11-29. These are target contracts, not existing implemented features. Keep default EKF lightweight. Implement gradually through [execution plan](execution_plan.md); no detailed fault thresholds or new algorithms are frozen here.
 
+For the general mathematical derivations, see the [AMR theory handbook](https://github.com/ARDev1161/amr_architecture/tree/main/docs/theory), especially chapters 09–13. The handbook distinguishes nominal noise adaptation, statistical consistency, fault attribution and recovery from actual libodom implementation status.
+
 ## Independent components
 
 Each SensorInstance owns a transport-independent IDataSource lifecycle (ROS 2 topic, file, serial or application implementation), instance configuration/state, an IMeasurementModel, an optional IUncertaintyModel and an ITrustPolicy. Shared stateless models are allowed; state and calibration are per instance. Direct submit remains supported. ROS 2 subscriptions, message decoding and perception algorithms live outside the core. The TemporalCoordinator serializes timestamped observations and manages bounded late-data policies. Read-only forecast queries must not advance the committed estimator cursor.
