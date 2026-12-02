@@ -2,6 +2,10 @@
 
 Owner decision 2026-11-30: four robots, each on every selected world, vary available sensors for each pair, collect statistical results, automate in GitHub-hosted headless CI where feasible. CM3588 available if necessary. No real robot operation or autonomous release. Separate benchmark repository preferred; do not add Gazebo dependency to core or production ROS wrapper. Initial isolated feasibility branch in odom_ros2 is disposable, not merged.
 
+## Active scope amendment — GNSS deferred (2026-12-02)
+
+Owner decision: GNSS fusion, calibration, fault/spoofing detection and recovery are TODO until remaining local odometry sources and their baseline are complete. This supersedes earlier GNSS evaluation requirements below; historical results and raw GNSS recordings are retained. GNSS is excluded from the active source-mask plan and M11 acceptance gates. Keep AHRS and IMU work active. Jackal uses wheel, IMU and RF2O; X500 uses IMU-only propagation and missing-IMU invalidity tests, without claiming bounded absolute accuracy. VIO or metric downward flow with height remain separate future producer candidates. PX4's normal isolated flight-controller GNSS inputs may remain; its internal estimate is never benchmark fusion evidence. Revisit GNSS as optional global/reference localization after the other sources are validated. See [benchmark scope PR #65](https://github.com/ARDev1161/odom_benchmark/pull/65). No production API changes.
+
 ## Platform and model selection
 
 Ubuntu 24.04, ROS 2 Jazzy, Gazebo Harmonic, ros_gz bridge. Pin packages, upstream source SHAs, world and robot assets, solver options, physics step, sensor noise seeds and producer versions. Record license attribution. Use [ROBOTIS simulations](https://github.com/ROBOTIS-GIT/turtlebot3_simulations/tree/jazzy), [Clearpath simulator](https://github.com/clearpathrobotics/clearpath_simulator/tree/jazzy), [PX4 Gazebo SITL](https://docs.px4.io/main/en/sim_gazebo_gz/). Verify actual package availability, model behavior and sensors; additions below are planned configurations, not stock promises.
