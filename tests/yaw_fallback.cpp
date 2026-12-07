@@ -34,7 +34,17 @@ int main(){
     f.reset();
     check(!f.variance(1600*ms));
     pair(1600);pair(1620);pair(1640);
-    check(f.variance(1642*ms).has_value()); // wheel+gyro-only startup
+    check(!f.variance(1642*ms)); // default: not armed before the first physical flow
+    {
+        YawFallbackOptions startup=o;startup.require_flow_before_model=false;
+        YawFallback g(startup);
+        g.wheel(1600*ms,.1);g.gyro(1602*ms,.1);g.wheel(1620*ms,.1);g.gyro(1622*ms,.1);
+        g.wheel(1640*ms,.1);g.gyro(1642*ms,.1);
+        check(g.variance(1642*ms).has_value()); // explicit wheel+gyro-only startup profile
+    }
+    f.flow(1650*ms);
+    pair(2160);pair(2180);pair(2200);
+    check(f.variance(2202*ms).has_value()); // armed by flow after reset
     f.reset();
     f.wheel(1700*ms,.1);f.gyro(1750*ms,.1); // skew outside budget
     pair(1760);pair(1780);
