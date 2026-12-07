@@ -798,6 +798,19 @@ void Fusion::decorate_global(Estimate& e)const{
     if(g.status==Status::ok&&g.pose&&g.pose->valid){e.global_valid=true;e.map_from_odom=a.anchor->map_from_odom;}
 }
 Estimate Fusion::snapshot() const {auto e=backend_->snapshot();decorate_global(e);return e;}
+Status Fusion::add_lateral_position_variance(double variance_m2){
+    if(!std::isfinite(variance_m2)||variance_m2<0.)return Status::invalid_measurement;
+    if(replay_enabled()||fixed_lag_enabled())return Status::unsupported;
+    if(variance_m2==0.)return Status::ok;
+    const auto e=backend_->snapshot();
+    if(!e.stamp)return Status::uninitialized;
+    const auto& q=e.odom_from_base.rotation_xyzw;
+    const double yaw=std::atan2(2.*(q[3]*q[2]+q[0]*q[1]),1.-2.*(q[1]*q[1]+q[2]*q[2]));
+    const double nx=-std::sin(yaw),ny=std::cos(yaw);   // body +y (lateral) in the reference frame
+    const auto s=backend_->add_position_variance({variance_m2*nx*nx,variance_m2*nx*ny,variance_m2*nx*ny,variance_m2*ny*ny});
+    if(s==Status::ok)lateral_variance_added_+=variance_m2;
+    return s;
+}
 EstimateQuery Fusion::predict_at(Stamp stamp)const{auto q=backend_->predict_at(stamp);if(q.estimate)decorate_global(*q.estimate);return q;}
 TrajectoryQuery Fusion::predict_trajectory(Stamp horizon,Stamp step)const{auto q=backend_->predict_trajectory(horizon,step);for(auto& e:q.estimates)decorate_global(e);return q;}
 std::vector<SourceDiagnostics> Fusion::diagnostics() const {
