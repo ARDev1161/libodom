@@ -58,6 +58,11 @@ public:
     virtual Status reset(ResetMode){return Status::unsupported;}
     // Remove recent observability evidence, not historical posterior contributions.
     virtual void forget_source(const SourceHandle&)noexcept{}
+    // Add a symmetric PSD 2x2 block (row-major, m^2) to the covariance of the planar position
+    // (x, y in the local reference frame) of the current posterior. Used for explicitly
+    // modelled, otherwise unrepresented position risk (e.g. unknown persistent lateral drift
+    // while only a model supports vy). Backends without a planar position state: unsupported.
+    virtual Status add_position_variance(const std::array<double,4>&){return Status::unsupported;}
     virtual EstimateQuery predict_at(Stamp)const{return {};}
     virtual TrajectoryQuery predict_trajectory(Stamp,Stamp)const{return {};}
 };
@@ -77,6 +82,12 @@ public:
     // Validate a proposed profile before using it; no backend replacement/fallback.
     Status check_backend_requirements(const BackendRequirements&)const;
     Status reset_source(const SourceId&);
+    // Unknown persistent lateral motion of the base (axle) during a model-only interval:
+    // adds variance_m2 (m^2) along the current body-lateral axis of the estimate, expressed in
+    // the local reference frame. Not stored in replay history, so it is unsupported with
+    // rewind_and_replay / fixed_lag. It only adds uncertainty; it never moves the estimate.
+    Status add_lateral_position_variance(double variance_m2);
+    double lateral_position_variance_added()const noexcept{return lateral_variance_added_;}
     // Explicit new clock epoch. Stops transports, discards pending measurements,
     // rotates all handles, and invalidates checkpoints; no implicit time rewind.
     Status reset_timeline(ResetMode);
@@ -160,6 +171,7 @@ private:
         std::optional<ResolvedMeasurement> observation;
         std::shared_ptr<const IBackendCheckpoint> before;
     };
+    double lateral_variance_added_{};
     bool replay_enabled()const noexcept{return temporal_.options().policy==TemporalPolicy::rewind_and_replay;}
     bool fixed_lag_enabled()const noexcept{return temporal_.options().policy==TemporalPolicy::fixed_lag;}
     Status graph_late(const ResolvedMeasurement&,UpdateReport&);

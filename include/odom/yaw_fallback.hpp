@@ -15,6 +15,11 @@ struct YawFallbackOptions {
     // Arm the model only after at least one accepted physical flow sample since the last
     // reset. false = explicit wheel+gyro-only startup profile (no camera ever seen).
     bool require_flow_before_model{true};
+    // Unknown persistent lateral speed of the axle while the model is active, 1-sigma (m/s).
+    // Modelled as a constant b ~ N(0, sigma^2) per outage: lateral displacement b*tau, so the
+    // position variance grows as sigma^2*tau^2 (tau = time in model). Negative = use
+    // sqrt(base_lateral_variance). 0 disables the budget. Not a calibrated value.
+    double lateral_drift_std_m_s{-1.};
 };
 
 class YawFallback {
@@ -27,6 +32,11 @@ public:
     // Evaluate in the same clock as the input stamps, including before publication.
     // Returns the variance of a soft axle vy=0 prior, in (m/s)^2.
     std::optional<double> variance(Stamp now) noexcept;
+    // Lateral position variance (m^2) to add for the model time elapsed since the previous call
+    // in this outage: sigma^2*(tau_now^2 - tau_prev^2), tau capped by max_model_duration.
+    // Zero when the model is not active; the per-outage sum is sigma^2*tau_end^2.
+    double drift_variance_increment(Stamp now) noexcept;
+    double drift_std() const noexcept;
     void reset() noexcept;
 private:
     struct Sample { Stamp stamp{}; double wz{}; };
@@ -34,7 +44,7 @@ private:
     void compare() noexcept;
     YawFallbackOptions o_;
     Sample wheel_,gyro_;
-    Stamp paired_wheel_{},paired_gyro_{},flow_{},started_{};
+    Stamp paired_wheel_{},paired_gyro_{},flow_{},started_{},drift_started_{},drift_tau_{};
     unsigned good_{};
 };
 }

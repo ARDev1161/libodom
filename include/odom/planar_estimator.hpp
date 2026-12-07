@@ -39,6 +39,10 @@ struct PlanarOptions {
     Stamp forecast_horizon_ns{1000000000};
     double coast_timeout{1.0}; // max seconds from last physical correction, additionally bounded by max_time_gap
     double observability_relative_threshold{1e-8};
+    // false: a pseudo observation (model constraint such as nonholonomic_lateral) may constrain
+    // velocities but must not shrink the pose (x, y, yaw) covariance through its correlation
+    // with them; the pose block is restored to its pre-update value (a PSD addition).
+    bool pseudo_observations_reduce_pose_uncertainty{true};
 };
 // Nonlinear callbacks are evaluated at arbitrary candidate states, not only at the
 // current mean. Angular innovations use explicit periodic rows.
@@ -125,6 +129,7 @@ public:
     Status restore(const IBackendCheckpoint&)override;
     Status reset(ResetMode)override;
     void forget_source(const SourceHandle&)noexcept override;
+    Status add_position_variance(const std::array<double,4>&)override;
     EstimateQuery predict_at(Stamp)const override;
     TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const override;
 private:

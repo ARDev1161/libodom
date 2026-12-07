@@ -10,11 +10,11 @@ YawFallback::YawFallback(YawFallbackOptions o):o_(o){
        o.max_model_duration_ns<=0||o.max_model_duration_ns>30000000000LL||
        !std::isfinite(o.max_yaw_disagreement_rad_s)||o.max_yaw_disagreement_rad_s<=0.||
        !std::isfinite(o.base_lateral_variance)||o.base_lateral_variance<1e-6||
-       o.base_lateral_variance>100.)
+       o.base_lateral_variance>100.||!std::isfinite(o.lateral_drift_std_m_s)||o.lateral_drift_std_m_s>10.)
         throw std::invalid_argument("invalid yaw-only fallback bounds");
 }
 void YawFallback::reset() noexcept{
-    wheel_={};gyro_={};paired_wheel_=paired_gyro_=flow_=started_=0;good_=0;
+    wheel_={};gyro_={};paired_wheel_=paired_gyro_=flow_=started_=drift_started_=drift_tau_=0;good_=0;
 }
 void YawFallback::wheel(Stamp t,double z) noexcept{observe(wheel_,t,z);}
 void YawFallback::gyro(Stamp t,double z) noexcept{observe(gyro_,t,z);}
@@ -29,6 +29,19 @@ void YawFallback::compare() noexcept{
        std::abs(wheel_.stamp-gyro_.stamp)>o_.pair_skew_ns)return;
     paired_wheel_=wheel_.stamp;paired_gyro_=gyro_.stamp;
     good_=std::abs(wheel_.wz-gyro_.wz)>o_.max_yaw_disagreement_rad_s?0:std::min(3u,good_+1);
+}
+double YawFallback::drift_std()const noexcept{
+    return o_.lateral_drift_std_m_s<0.?std::sqrt(o_.base_lateral_variance):o_.lateral_drift_std_m_s;
+}
+double YawFallback::drift_variance_increment(Stamp now) noexcept{
+    // Active only while the model supports vy in this outage (started_ set by variance()).
+    if(!started_||now<started_)return 0.;
+    if(drift_started_!=started_){drift_started_=started_;drift_tau_=0;}
+    const Stamp tau=std::min(now-started_,o_.max_model_duration_ns);
+    if(tau<=drift_tau_)return 0.;
+    const double sigma=drift_std(),a=double(drift_tau_)*1e-9,b=double(tau)*1e-9;
+    drift_tau_=tau;
+    return sigma*sigma*(b*b-a*a);
 }
 std::optional<double> YawFallback::variance(Stamp now) noexcept{
     const auto fresh=[now](Stamp t,Stamp age){return t>0&&now>=t&&now-t<=age;};

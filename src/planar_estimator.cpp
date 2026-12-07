@@ -254,7 +254,17 @@ UpdateReport PlanarEstimator::update_report(const ResolvedMeasurement& m){
         if(!expired)return {Status::queue_overflow,std::move(stats),std::move(baseline),std::move(observation_noise)};
     }
     auto previous_bank=bank;
+    const Eigen::Matrix3d pose_before=p.topLeftCorner<3,3>();
     status=filter_->correct_with_state(x,p,observe,r,bank);if(status!=Status::ok)return {status,std::move(stats),std::move(baseline),std::move(observation_noise)};
+    if(model.descriptor.pseudo_observation&&!options_.pseudo_observations_reduce_pose_uncertainty&&!reference_linear_base_){
+        // Model constraints are not position evidence: keep the pre-update pose uncertainty.
+        Eigen::Matrix3d added=pose_before-p.topLeftCorner<3,3>();
+        added=.5*(added+added.transpose());
+        Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> eig(added);
+        if(eig.info()!=Eigen::Success)return {Status::numerical_failure,std::move(stats),std::move(baseline),std::move(observation_noise)};
+        const Eigen::Vector3d ev=eig.eigenvalues().cwiseMax(0.);
+        p.topLeftCorner<3,3>()+=eig.eigenvectors()*ev.asDiagonal()*eig.eigenvectors().transpose();
+    }
     if(!valid_bank(previous_bank,bank,true))return {Status::numerical_failure,std::move(stats),std::move(baseline),std::move(observation_noise)};
     if(!reference_linear_base_&&!filter_->supports_mode_bank())x(2)=std::remainder(x(2),2.*std::acos(-1.));
     if(!finite(x,p))return {Status::numerical_failure,std::move(stats),std::move(baseline),std::move(observation_noise)};
@@ -321,6 +331,18 @@ struct PlanarEstimator::Checkpoint final:IBackendCheckpoint{
 };
 std::shared_ptr<const IBackendCheckpoint> PlanarEstimator::checkpoint()const{
     return std::make_shared<Checkpoint>(checkpoint_owner_,x_,p_,stamp_,last_update_,recent_,bank_,held_,gap_);
+}
+Status PlanarEstimator::add_position_variance(const std::array<double,4>& a){
+    // Only for the planar6 chart (x, y in the reference frame); not for a held/gapped estimate,
+    // whose pose uncertainty is already explicitly unknown.
+    if(reference_linear_base_)return Status::unsupported;
+    if(!stamp_||held_||gap_)return Status::uninitialized;
+    Eigen::Matrix2d m;m<<a[0],a[1],a[2],a[3];
+    if(!m.allFinite()||std::abs(m(0,1)-m(1,0))>1e-12)return Status::invalid_measurement;
+    Eigen::SelfAdjointEigenSolver<Eigen::Matrix2d> eig(m);
+    if(eig.info()!=Eigen::Success||eig.eigenvalues().minCoeff()<-1e-15)return Status::invalid_measurement;
+    p_.topLeftCorner<2,2>()+=m;
+    return Status::ok;
 }
 Status PlanarEstimator::restore(const IBackendCheckpoint& c){
     const auto* saved=dynamic_cast<const Checkpoint*>(&c);
