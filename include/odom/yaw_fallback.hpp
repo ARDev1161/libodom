@@ -12,6 +12,9 @@ struct YawFallbackOptions {
     Stamp max_model_duration_ns{3000000000LL};
     double max_yaw_disagreement_rad_s{.12};
     double base_lateral_variance{.01};
+    // Arm the model only after at least one accepted physical flow sample since the last
+    // reset. false = explicit wheel+gyro-only startup profile (no camera ever seen).
+    bool require_flow_before_model{true};
 };
 
 class YawFallback {

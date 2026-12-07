@@ -33,6 +33,7 @@ void YawFallback::compare() noexcept{
 std::optional<double> YawFallback::variance(Stamp now) noexcept{
     const auto fresh=[now](Stamp t,Stamp age){return t>0&&now>=t&&now-t<=age;};
     if(flow_>now||wheel_.stamp>now||gyro_.stamp>now||fresh(flow_,o_.flow_age_ns))return {};
+    if(o_.require_flow_before_model&&!flow_)return {}; // not armed: no physical vy seen yet
     if(!fresh(paired_wheel_,o_.physical_age_ns)||!fresh(paired_gyro_,o_.physical_age_ns)){
         good_=0;return {};
     }
