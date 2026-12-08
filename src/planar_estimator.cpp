@@ -344,6 +344,17 @@ Status PlanarEstimator::add_position_variance(const std::array<double,4>& a){
     p_.topLeftCorner<2,2>()+=m;
     return Status::ok;
 }
+Status PlanarEstimator::adjust_position_covariance(const std::array<double,4>& a){
+    if(reference_linear_base_)return Status::unsupported;
+    if(!stamp_||held_||gap_)return Status::uninitialized;
+    Eigen::Matrix2d d;d<<a[0],a[1],a[2],a[3];
+    if(!d.allFinite()||std::abs(d(0,1)-d(1,0))>1e-12)return Status::invalid_measurement;
+    PlanarCovariance next=p_;next.topLeftCorner<2,2>()+=d;
+    next=.5*(next+next.transpose());
+    Eigen::SelfAdjointEigenSolver<PlanarCovariance> eig(next);
+    if(eig.info()!=Eigen::Success||eig.eigenvalues().minCoeff()<-1e-12)return Status::invalid_measurement;
+    p_=next;return Status::ok;
+}
 Status PlanarEstimator::restore(const IBackendCheckpoint& c){
     const auto* saved=dynamic_cast<const Checkpoint*>(&c);
     if(!saved||saved->owner!=checkpoint_owner_)return Status::invalid_configuration;

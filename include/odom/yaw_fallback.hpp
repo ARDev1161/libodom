@@ -35,7 +35,10 @@ public:
     // Lateral position variance (m^2) to add for the model time elapsed since the previous call
     // in this outage: sigma^2*(tau_now^2 - tau_prev^2), tau capped by max_model_duration.
     // Zero when the model is not active; the per-outage sum is sigma^2*tau_end^2.
-    double drift_variance_increment(Stamp now) noexcept;
+    double drift_variance_increment(Stamp now) noexcept;   // straight-line form (stage 2), kept for reference
+    // Model time (s) elapsed in this outage since the previous call, capped by the budget;
+    // *new_interval is set when a new outage started since the last call.
+    double drift_time_increment(Stamp now,bool* new_interval=nullptr) noexcept;
     double drift_std() const noexcept;
     void reset() noexcept;
 private:
@@ -44,7 +47,7 @@ private:
     void compare() noexcept;
     YawFallbackOptions o_;
     Sample wheel_,gyro_;
-    Stamp paired_wheel_{},paired_gyro_{},flow_{},started_{},drift_started_{},drift_tau_{};
+    Stamp paired_wheel_{},paired_gyro_{},flow_{},started_{},drift_started_{},drift_tau_{},time_started_{},time_tau_{};
     unsigned good_{};
 };
 }
