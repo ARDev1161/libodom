@@ -63,6 +63,9 @@ public:
     // modelled, otherwise unrepresented position risk (e.g. unknown persistent lateral drift
     // while only a model supports vy). Backends without a planar position state: unsupported.
     virtual Status add_position_variance(const std::array<double,4>&){return Status::unsupported;}
+    // Add a symmetric (possibly indefinite) 2x2 change to the planar position covariance; the
+    // backend rejects it unless the full covariance stays positive semidefinite.
+    virtual Status adjust_position_covariance(const std::array<double,4>&){return Status::unsupported;}
     virtual EstimateQuery predict_at(Stamp)const{return {};}
     virtual TrajectoryQuery predict_trajectory(Stamp,Stamp)const{return {};}
 };
@@ -88,6 +91,17 @@ public:
     // rewind_and_replay / fixed_lag. It only adds uncertainty; it never moves the estimate.
     Status add_lateral_position_variance(double variance_m2);
     double lateral_position_variance_added()const noexcept{return lateral_variance_added_;}
+    // Rotation-aware model-drift budget. An unknown lateral axle speed b ~ N(0, sigma^2), constant
+    // over one model-only interval, displaces the base by b*m with m = integral of the body-lateral
+    // axis n(t) (reference frame) over model time. The covariance of that displacement is
+    // sigma^2*m*m^T, NOT a sum of per-step lateral terms: after a 180 deg turn m points along
+    // the INITIAL heading. Each call adds n(current heading)*dtau_s to m and moves the interval's
+    // block in the position covariance to sigma^2*m*m^T. Blocks of closed intervals stay.
+    // Unsupported with replay/fixed_lag. Never moves the mean.
+    Status accumulate_lateral_drift(double sigma_m_s,double dtau_s);
+    void begin_lateral_drift_interval()noexcept{drift_m_={0.,0.};drift_block_={0.,0.,0.,0.};}
+    std::array<double,4> lateral_drift_block()const noexcept{return drift_block_;}   // current interval, m^2
+    std::array<double,2> lateral_drift_vector()const noexcept{return drift_m_;}       // m (s), reference frame
     // Explicit new clock epoch. Stops transports, discards pending measurements,
     // rotates all handles, and invalidates checkpoints; no implicit time rewind.
     Status reset_timeline(ResetMode);
@@ -172,6 +186,8 @@ private:
         std::shared_ptr<const IBackendCheckpoint> before;
     };
     double lateral_variance_added_{};
+    std::array<double,2> drift_m_{};
+    std::array<double,4> drift_block_{};
     bool replay_enabled()const noexcept{return temporal_.options().policy==TemporalPolicy::rewind_and_replay;}
     bool fixed_lag_enabled()const noexcept{return temporal_.options().policy==TemporalPolicy::fixed_lag;}
     Status graph_late(const ResolvedMeasurement&,UpdateReport&);

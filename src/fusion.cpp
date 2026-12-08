@@ -798,6 +798,25 @@ void Fusion::decorate_global(Estimate& e)const{
     if(g.status==Status::ok&&g.pose&&g.pose->valid){e.global_valid=true;e.map_from_odom=a.anchor->map_from_odom;}
 }
 Estimate Fusion::snapshot() const {auto e=backend_->snapshot();decorate_global(e);return e;}
+Status Fusion::accumulate_lateral_drift(double sigma,double dtau){
+    if(!std::isfinite(sigma)||sigma<0.||!std::isfinite(dtau)||dtau<0.)return Status::invalid_measurement;
+    if(replay_enabled()||fixed_lag_enabled())return Status::unsupported;
+    if(dtau==0.||sigma==0.)return Status::ok;
+    const auto e=backend_->snapshot();
+    if(!e.stamp)return Status::uninitialized;
+    const auto& q=e.odom_from_base.rotation_xyzw;
+    const double yaw=std::atan2(2.*(q[3]*q[2]+q[0]*q[1]),1.-2.*(q[1]*q[1]+q[2]*q[2]));
+    const std::array<double,2> m{drift_m_[0]-std::sin(yaw)*dtau,drift_m_[1]+std::cos(yaw)*dtau};
+    const double s2=sigma*sigma;
+    const std::array<double,4> target{s2*m[0]*m[0],s2*m[0]*m[1],s2*m[0]*m[1],s2*m[1]*m[1]};
+    const std::array<double,4> delta{target[0]-drift_block_[0],target[1]-drift_block_[1],
+                                     target[2]-drift_block_[2],target[3]-drift_block_[3]};
+    const auto s=backend_->adjust_position_covariance(delta);
+    if(s!=Status::ok)return s;
+    lateral_variance_added_+=(target[0]+target[3])-(drift_block_[0]+drift_block_[3]);  // trace (m^2)
+    drift_m_=m;drift_block_=target;
+    return Status::ok;
+}
 Status Fusion::add_lateral_position_variance(double variance_m2){
     if(!std::isfinite(variance_m2)||variance_m2<0.)return Status::invalid_measurement;
     if(replay_enabled()||fixed_lag_enabled())return Status::unsupported;

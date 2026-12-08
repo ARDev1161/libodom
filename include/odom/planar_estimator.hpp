@@ -130,6 +130,7 @@ public:
     Status reset(ResetMode)override;
     void forget_source(const SourceHandle&)noexcept override;
     Status add_position_variance(const std::array<double,4>&)override;
+    Status adjust_position_covariance(const std::array<double,4>&)override;
     EstimateQuery predict_at(Stamp)const override;
     TrajectoryQuery predict_trajectory(Stamp horizon_ns,Stamp step_ns)const override;
 private:

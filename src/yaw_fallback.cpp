@@ -7,14 +7,16 @@ namespace odom {
 YawFallback::YawFallback(YawFallbackOptions o):o_(o){
     if(o.pair_skew_ns<=0||o.pair_skew_ns>o.physical_age_ns||
        o.physical_age_ns>500000000||o.flow_age_ns<=0||o.flow_age_ns>2000000000||
-       o.max_model_duration_ns<=0||o.max_model_duration_ns>30000000000LL||
+       o.max_model_duration_ns<=0||
+       // explicit model-only profile (no flow ever required) may run longer than a fallback
+       o.max_model_duration_ns>(o.require_flow_before_model?30000000000LL:3600000000000LL)||
        !std::isfinite(o.max_yaw_disagreement_rad_s)||o.max_yaw_disagreement_rad_s<=0.||
        !std::isfinite(o.base_lateral_variance)||o.base_lateral_variance<1e-6||
        o.base_lateral_variance>100.||!std::isfinite(o.lateral_drift_std_m_s)||o.lateral_drift_std_m_s>10.)
         throw std::invalid_argument("invalid yaw-only fallback bounds");
 }
 void YawFallback::reset() noexcept{
-    wheel_={};gyro_={};paired_wheel_=paired_gyro_=flow_=started_=drift_started_=drift_tau_=0;good_=0;
+    wheel_={};gyro_={};paired_wheel_=paired_gyro_=flow_=started_=drift_started_=drift_tau_=time_started_=time_tau_=0;good_=0;
 }
 void YawFallback::wheel(Stamp t,double z) noexcept{observe(wheel_,t,z);}
 void YawFallback::gyro(Stamp t,double z) noexcept{observe(gyro_,t,z);}
@@ -42,6 +44,14 @@ double YawFallback::drift_variance_increment(Stamp now) noexcept{
     const double sigma=drift_std(),a=double(drift_tau_)*1e-9,b=double(tau)*1e-9;
     drift_tau_=tau;
     return sigma*sigma*(b*b-a*a);
+}
+double YawFallback::drift_time_increment(Stamp now,bool* new_interval) noexcept{
+    if(new_interval)*new_interval=false;
+    if(!started_||now<started_)return 0.;
+    if(time_started_!=started_){time_started_=started_;time_tau_=0;if(new_interval)*new_interval=true;}
+    const Stamp tau=std::min(now-started_,o_.max_model_duration_ns);
+    if(tau<=time_tau_)return 0.;
+    const double dt=double(tau-time_tau_)*1e-9;time_tau_=tau;return dt;
 }
 std::optional<double> YawFallback::variance(Stamp now) noexcept{
     const auto fresh=[now](Stamp t,Stamp age){return t>0&&now>=t&&now-t<=age;};
